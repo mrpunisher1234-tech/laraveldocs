@@ -1,0 +1,138 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\DocGroup;
+use App\Models\DocPage;
+use App\Models\User;
+use Database\Seeders\DocsSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class AdminTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DocsSeeder::class);
+    }
+
+    public function test_guests_cannot_open_the_admin_panel(): void
+    {
+        $this->get('/admin')->assertRedirect(route('login'));
+        $this->get('/admin/pages')->assertRedirect(route('login'));
+        $this->get('/admin/groups')->assertRedirect(route('login'));
+        $this->get('/admin/login')->assertOk()->assertSeeText('پنل مدیریت مستندات');
+    }
+
+    public function test_admin_can_log_in_and_log_out(): void
+    {
+        $user = $this->makeUser();
+
+        $this->post('/admin/login', [
+            'email' => 'owner@example.com',
+            'password' => 'secret-password',
+        ])->assertRedirect(route('admin.dashboard'));
+
+        $this->assertAuthenticatedAs($user);
+        $this->get('/admin')->assertOk()->assertSeeText('داشبورد');
+
+        $this->post('/admin/logout')->assertRedirect(route('admin.login'));
+        $this->assertGuest();
+    }
+
+    public function test_invalid_credentials_show_the_persian_error(): void
+    {
+        $this->makeUser();
+
+        $this->from('/admin/login')->post('/admin/login', [
+            'email' => 'owner@example.com',
+            'password' => 'wrong-password',
+        ])->assertRedirect('/admin/login')->assertSessionHasErrors('email');
+
+        $this->get('/admin/login')->assertSeeText('ایمیل یا رمز عبور درست نیست');
+    }
+
+    public function test_admin_can_create_update_publish_and_delete_content(): void
+    {
+        $this->actingAs($this->makeUser());
+
+        $this->post('/admin/groups', [
+            'title' => 'بخش آزمایشی',
+            'slug' => 'test-group',
+            'sort_order' => 99,
+        ])->assertRedirect(route('admin.groups.index'));
+
+        $group = DocGroup::where('slug', 'test-group')->firstOrFail();
+
+        $this->post('/admin/pages', [
+            'group_id' => $group->id,
+            'title' => 'صفحه آزمایشی',
+            'slug' => 'test-page',
+            'summary' => 'خلاصه آزمایشی',
+            'content' => "## عنوان داخلی\n\nمتن آزمایشی",
+            'sort_order' => 10,
+            'is_published' => '1',
+        ])->assertRedirect(route('admin.pages.index'));
+
+        $page = DocPage::where('slug', 'test-page')->firstOrFail();
+        $this->get($page->url())->assertOk()->assertSeeText('عنوان داخلی');
+
+        $this->put('/admin/pages/'.$page->id, [
+            'group_id' => $group->id,
+            'title' => 'صفحه ویرایش‌شده',
+            'slug' => 'test-page',
+            'summary' => 'پیش‌نویس',
+            'content' => 'متن تازه',
+            'sort_order' => 20,
+        ])->assertRedirect(route('admin.pages.index'));
+
+        $page->refresh();
+        $this->assertFalse($page->is_published);
+        $this->assertSame('صفحه ویرایش‌شده', $page->title);
+        $this->get($page->url())->assertNotFound();
+        $this->get('/admin/pages/'.$page->id.'/edit')->assertDontSeeText('مشاهده در سایت');
+
+        $this->delete('/admin/pages/'.$page->id)->assertRedirect(route('admin.pages.index'));
+        $this->assertDatabaseMissing('doc_pages', ['id' => $page->id]);
+
+        $this->delete('/admin/groups/'.$group->id)->assertRedirect(route('admin.groups.index'));
+        $this->assertDatabaseMissing('doc_groups', ['id' => $group->id]);
+    }
+
+    public function test_invalid_slug_is_rejected(): void
+    {
+        $this->actingAs($this->makeUser());
+        $group = DocGroup::firstOrFail();
+
+        $this->from('/admin/pages/create')->post('/admin/pages', [
+            'group_id' => $group->id,
+            'title' => 'عنوان معتبر',
+            'slug' => 'bad slug!',
+            'content' => 'متن',
+            'is_published' => '1',
+        ])->assertRedirect('/admin/pages/create')->assertSessionHasErrors('slug');
+    }
+
+    public function test_first_page_requires_a_group(): void
+    {
+        $this->actingAs($this->makeUser());
+        DocPage::query()->delete();
+        DocGroup::query()->delete();
+
+        $this->get('/admin/pages/create')
+            ->assertRedirect(route('admin.groups.create'))
+            ->assertSessionHas('success');
+    }
+
+    private function makeUser(): User
+    {
+        return User::factory()->create([
+            'email' => 'owner@example.com',
+            'password' => Hash::make('secret-password'),
+        ]);
+    }
+}

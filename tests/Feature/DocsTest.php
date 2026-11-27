@@ -1,0 +1,103 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\DocGroup;
+use App\Models\DocPage;
+use Database\Seeders\DocsSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class DocsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(DocsSeeder::class);
+    }
+
+    public function test_home_redirects_to_the_first_published_page(): void
+    {
+        $this->get('/')->assertRedirect(route('docs.index'));
+        $this->get('/docs')->assertRedirect(route('docs.page', ['group' => 'start', 'page' => 'welcome']));
+
+        $this->get(route('docs.page', ['group' => 'start', 'page' => 'welcome']))
+            ->assertOk()
+            ->assertSee('lang="fa" dir="rtl"', false)
+            ->assertSeeText('معرفی اپ ساز وردپرس')
+            ->assertSee('css/docs.css', false)
+            ->assertSee('fonts/vazirmatn', false);
+    }
+
+    public function test_every_seeded_page_renders_successfully(): void
+    {
+        $pages = DocPage::with('group')->get();
+
+        // این عدد آینهٔ تعداد صفحه‌های موجود در database/seeders/docs-content است
+        // و با هر بخش تازه باید به‌روز شود (اینجا پس از افزودن بخش وب‌ویو و نیتیو).
+        $this->assertSame(35, $pages->count());
+
+        foreach ($pages as $page) {
+            $this->get($page->url())
+                ->assertOk()
+                ->assertSeeText($page->title)
+                ->assertSeeText($page->group->title);
+        }
+    }
+
+    public function test_pager_continues_from_one_group_to_the_next(): void
+    {
+        $lastStartPage = DocPage::where('slug', 'desktop-app')->firstOrFail();
+        $nextPage = DocPage::where('slug', 'install')->firstOrFail();
+
+        $this->get($lastStartPage->url())
+            ->assertOk()
+            ->assertSee($nextPage->url(), false);
+    }
+
+    public function test_search_finds_published_pages_in_html_and_json(): void
+    {
+        $this->get('/search?q='.urlencode('درگاه پرداخت'))
+            ->assertOk()
+            ->assertSeeText('تنظیم درگاه پرداخت');
+
+        $this->getJson('/api/search?q='.urlencode('درگاه پرداخت'))
+            ->assertOk()
+            ->assertJsonFragment(['title' => 'تنظیم درگاه پرداخت']);
+    }
+
+    public function test_unpublished_pages_are_not_public_or_searchable(): void
+    {
+        $page = DocPage::where('slug', 'welcome')->firstOrFail();
+        $page->update([
+            'content' => $page->content."\n\nQzxUniqueDraft",
+            'is_published' => false,
+        ]);
+
+        $this->get($page->url())->assertNotFound();
+        $this->get('/docs')->assertRedirect(route('docs.page', ['group' => 'start', 'page' => 'plugin']));
+
+        $this->getJson('/api/search?q=QzxUniqueDraft')
+            ->assertOk()
+            ->assertExactJson(['results' => []]);
+    }
+
+    public function test_empty_documentation_has_a_working_empty_state(): void
+    {
+        DocPage::query()->delete();
+        DocGroup::query()->delete();
+
+        $this->get('/docs')
+            ->assertOk()
+            ->assertSeeText('هنوز صفحه‌ای منتشر نشده است');
+    }
+
+    public function test_long_search_queries_receive_a_clear_message(): void
+    {
+        $this->get('/search?q='.str_repeat('a', 101))
+            ->assertOk()
+            ->assertSeeText('عبارت جستجو باید حداکثر ۱۰۰ نویسه باشد.');
+    }
+}

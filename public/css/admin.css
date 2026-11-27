@@ -1,0 +1,677 @@
+/* پنل مدیریت مستندات | تم روشن | راست‌به‌چپ */
+
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('../fonts/vazirmatn/Vazirmatn-Regular.woff2') format('woff2');
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('../fonts/vazirmatn/Vazirmatn-Medium.woff2') format('woff2');
+    font-weight: 500;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('../fonts/vazirmatn/Vazirmatn-SemiBold.woff2') format('woff2');
+    font-weight: 600;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('../fonts/vazirmatn/Vazirmatn-Bold.woff2') format('woff2');
+    font-weight: 700;
+    font-display: swap;
+}
+
+:root {
+    --bg: #ffffff;
+    --fg: #09090b;
+    --muted: #f4f4f5;
+    --muted-fg: #71717a;
+    --faint: #a1a1aa;
+    --border: #e4e4e7;
+    --border-soft: #f4f4f5;
+    --primary: #0284c7;
+    --primary-strong: #0369a1;
+    --danger: #dc2626;
+    --radius: 8px;
+    --font-sans: 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--fg);
+    background: #fafafa;
+    min-height: 100vh;
+}
+
+a { color: var(--primary); text-decoration: none; }
+a:hover { color: var(--primary-strong); text-decoration: underline; }
+
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* ---------- نوار بالا ---------- */
+
+.admin-topbar {
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+}
+
+.admin-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.admin-logo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--fg);
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.admin-logo:hover { text-decoration: none; }
+
+.admin-logo-mark {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    background: #18181b;
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.admin-logo-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+}
+
+.admin-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--fg);
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.btn:hover { background: var(--muted); text-decoration: none; color: var(--fg); }
+
+.btn-primary {
+    background: var(--fg);
+    color: #fff;
+    border-color: var(--fg);
+}
+
+.btn-primary:hover { background: #27272a; color: #fff; }
+
+.btn-danger {
+    color: var(--danger);
+    border-color: #fecaca;
+    background: #fff;
+}
+
+.btn-danger:hover { background: #fef2f2; color: var(--danger); text-decoration: none; }
+
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+
+/* ---------- بدنه ادمین ---------- */
+
+.admin-body {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 28px 24px 64px;
+}
+
+.admin-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.admin-title { font-size: 20px; font-weight: 600; margin: 0; }
+
+.admin-sub { color: var(--muted-fg); font-size: 13px; margin: 4px 0 0; }
+
+/* ---------- کارت آمار ---------- */
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 28px;
+}
+
+.stat-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+}
+
+.stat-num { font-size: 26px; font-weight: 700; }
+
+.stat-label { font-size: 12.5px; color: var(--muted-fg); margin-top: 2px; }
+
+/* ---------- جدول ---------- */
+
+.panel {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.table-scroll { overflow-x: auto; }
+
+table.grid {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+}
+
+table.grid th {
+    text-align: start;
+    font-weight: 600;
+    font-size: 12.5px;
+    color: var(--muted-fg);
+    background: #fafafa;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+}
+
+table.grid td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-soft);
+    vertical-align: middle;
+}
+
+table.grid tr:last-child td { border-bottom: 0; }
+
+.badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--muted);
+    color: var(--muted-fg);
+}
+
+.badge-green {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+    color: #15803d;
+}
+
+.badge-gray {
+    background: var(--muted);
+    color: var(--muted-fg);
+}
+
+.row-actions { display: flex; gap: 6px; align-items: center; }
+
+/* ---------- فرم ---------- */
+
+.form-panel {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    max-width: 860px;
+}
+
+.field { margin-bottom: 18px; }
+
+.field label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.field .hint {
+    font-size: 12px;
+    color: var(--muted-fg);
+    margin-top: 5px;
+    font-weight: 400;
+}
+
+.field input[type='text'],
+.field input[type='email'],
+.field input[type='password'],
+.field input[type='number'],
+.field select {
+    width: 100%;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--fg);
+}
+
+.field textarea {
+    width: 100%;
+    font-family: 'Cascadia Code', Consolas, monospace;
+    font-size: 13px;
+    line-height: 1.8;
+    direction: rtl;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+    color: var(--fg);
+    min-height: 420px;
+    resize: vertical;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+    outline: 2px solid var(--primary);
+    outline-offset: -1px;
+    border-color: transparent;
+}
+
+.field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+@media (max-width: 640px) {
+    .field-row { grid-template-columns: 1fr; }
+}
+
+.checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.checkbox-row input { width: 16px; height: 16px; accent-color: var(--primary); }
+
+.form-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+}
+
+/* ---------- پیام‌ها ---------- */
+
+.flash {
+    border: 1px solid #bbf7d0;
+    background: #f0fdf4;
+    color: #15803d;
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 13px;
+    margin-bottom: 20px;
+}
+
+.errors-box {
+    border: 1px solid #fecaca;
+    background: #fef2f2;
+    color: var(--danger);
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 13px;
+    margin-bottom: 20px;
+}
+
+.errors-box ul { margin: 0; padding-inline-start: 18px; }
+
+/* ---------- صفحه ورود ---------- */
+
+.login-wrap {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.login-card {
+    width: 100%;
+    max-width: 380px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 32px;
+}
+
+.login-logo {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 20px;
+}
+
+.login-title {
+    text-align: center;
+    font-size: 18px;
+    font-weight: 700;
+    margin: 0 0 4px;
+}
+
+.login-sub {
+    text-align: center;
+    font-size: 13px;
+    color: var(--muted-fg);
+    margin: 0 0 24px;
+}
+
+/* ---------- صفحه‌بندی ---------- */
+
+.pagination {
+    display: flex;
+    gap: 4px;
+    padding: 14px;
+    align-items: center;
+    justify-content: center;
+}
+
+.pagination a,
+.pagination span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 30px;
+    height: 30px;
+    padding: 0 8px;
+    font-size: 13px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    color: var(--fg);
+}
+
+.pagination a:hover { background: var(--muted); text-decoration: none; }
+
+.pagination .current {
+    background: var(--fg);
+    color: #fff;
+    border-color: var(--fg);
+}
+
+.pagination .disabled { color: var(--faint); border-color: transparent; }
+
+/* ---------- فیلتر ---------- */
+
+.filter-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.filter-row select {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg);
+}
+
+/* ---------- ناوبری و جزئیات تکمیلی ---------- */
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.admin-nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-inline-start: 8px;
+}
+
+.admin-nav a {
+    padding: 5px 10px;
+    border-radius: 5px;
+    color: var(--muted-fg);
+    font-size: 13px;
+}
+
+.admin-nav a:hover,
+.admin-nav a.active {
+    color: var(--fg);
+    background: var(--muted);
+    text-decoration: none;
+}
+
+.admin-topbar-left form,
+.row-actions form {
+    margin: 0;
+}
+
+.row-actions {
+    flex-wrap: wrap;
+}
+
+.admin-section-head {
+    margin-top: 30px;
+    margin-bottom: 12px;
+}
+
+.admin-section-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.table-empty {
+    padding: 28px 14px !important;
+    text-align: center;
+    color: var(--muted-fg);
+}
+
+.grid code {
+    direction: ltr;
+    unicode-bidi: embed;
+    font-family: Consolas, monospace;
+    font-size: 12px;
+}
+
+.btn-block {
+    width: 100%;
+    justify-content: center;
+}
+
+.admin-login-mark {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+}
+
+.checkbox-label {
+    margin: 0 !important;
+}
+
+.login-back {
+    display: block;
+    margin-top: 20px;
+    text-align: center;
+    color: var(--muted-fg);
+    font-size: 12.5px;
+}
+
+.field textarea {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 2;
+}
+
+.field input[dir='ltr'],
+.field textarea[dir='ltr'] {
+    direction: ltr;
+    text-align: left;
+}
+
+@media (max-width: 760px) {
+    .admin-topbar {
+        min-height: 52px;
+        height: auto;
+        padding: 10px 12px;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    .admin-topbar-right {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .admin-nav {
+        order: 3;
+        width: 100%;
+        margin-inline-start: 0;
+        overflow-x: auto;
+    }
+
+    .admin-topbar-left {
+        margin-inline-start: auto;
+    }
+
+    .admin-body {
+        padding: 22px 14px 48px;
+    }
+
+    .form-panel {
+        padding: 18px;
+    }
+
+    .grid {
+        min-width: 650px;
+    }
+
+    .admin-head .row-actions {
+        width: 100%;
+    }
+}
+
+@media (max-width: 420px) {
+    .admin-logo {
+        font-size: 13px;
+    }
+
+    .admin-topbar-left .btn {
+        padding-inline: 9px;
+    }
+
+    .login-card {
+        padding: 24px 20px;
+    }
+
+    .form-actions {
+        flex-wrap: wrap;
+    }
+}
+
+/* ---------- تنظیمات دانلود ---------- */
+
+.field input[type='file'] {
+    display: block;
+    width: 100%;
+    padding: 9px 12px;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    background: var(--muted);
+    color: var(--muted-fg);
+    cursor: pointer;
+}
+
+.current-download {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    background: var(--muted);
+    font-size: 12.5px;
+}
+
+.current-download-label {
+    color: var(--muted-fg);
+    font-weight: 600;
+}
+
+.current-download-url {
+    font-family: 'Cascadia Code', Consolas, monospace;
+    font-size: 12px;
+    color: var(--primary);
+    word-break: break-all;
+    text-decoration: none;
+}
+
+.current-download-url:hover {
+    text-decoration: underline;
+}
+
+.form-panel code {
+    display: inline-block;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: var(--muted);
+    font-family: 'Cascadia Code', Consolas, monospace;
+    font-size: 12px;
+    direction: ltr;
+}

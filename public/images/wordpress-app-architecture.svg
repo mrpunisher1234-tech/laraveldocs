@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc">
+  <title id="title">نمودار معماری اپ ساز وردپرس</title>
+  <desc id="desc">افزونه وردپرس در مرکز است و به اپ فلاتر، برنامه دسکتاپ الکترون، سرویس ساخت، درگاه پرداخت و سایت مستندات متصل می‌شود.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/>
+    </marker>
+    <style>
+      .text { font-family: Vazirmatn, Vazir, Tahoma, Arial, sans-serif; fill: #172033; }
+      .title { font-size: 31px; font-weight: 700; }
+      .subtitle { font-size: 18px; fill: #64748b; }
+      .box-title { font-size: 23px; font-weight: 700; }
+      .box-title-main { font-size: 26px; font-weight: 700; fill: #1d4ed8; }
+      .box-subtitle { font-size: 17px; fill: #526174; }
+      .edge-label { font-size: 16px; font-weight: 500; fill: #64748b; }
+      .small { font-size: 14px; fill: #64748b; }
+      .box { fill: #ffffff; stroke: #cbd5e1; stroke-width: 2; }
+      .main-box { fill: #eff6ff; stroke: #2563eb; stroke-width: 3; }
+      .edge { fill: none; stroke: #94a3b8; stroke-width: 2; }
+      .support { fill: none; stroke: #a5b4c4; stroke-width: 2; stroke-dasharray: 8 8; }
+      .rtl { direction: rtl; unicode-bidi: embed; }
+      .ltr { direction: ltr; unicode-bidi: embed; }
+    </style>
+  </defs>
+
+  <rect width="1440" height="900" fill="#ffffff"/>
+
+  <g class="text rtl" text-anchor="middle">
+    <text x="720" y="58" class="title">معماری اپ ساز وردپرس | همه اجزا به هم متصل‌اند</text>
+    <text x="720" y="96" class="subtitle">از مدیریت سایت و تجربه مشتری تا ساخت، امضا، انتشار و بازگشت پرداخت</text>
+  </g>
+
+  <!-- Main boxes -->
+  <rect x="520" y="165" width="400" height="140" rx="20" class="main-box"/>
+  <rect x="60" y="175" width="340" height="120" rx="18" class="box"/>
+  <rect x="1040" y="175" width="340" height="120" rx="18" class="box"/>
+  <rect x="60" y="660" width="340" height="120" rx="18" class="box"/>
+  <rect x="550" y="660" width="340" height="120" rx="18" class="box"/>
+  <rect x="1040" y="660" width="340" height="120" rx="18" class="box"/>
+
+  <!-- 1: WordPress to Electron -->
+  <path d="M920 207 H1040" class="edge" marker-end="url(#arrow)"/>
+  <text x="980" y="184" class="edge-label rtl" text-anchor="middle">خروجی JSON</text>
+
+  <!-- 7: Electron access verification to WordPress -->
+  <path d="M1040 263 H920" class="edge" marker-end="url(#arrow)"/>
+  <text x="980" y="290" class="edge-label rtl" text-anchor="middle">تأیید دسترسی</text>
+
+  <!-- 5: WordPress and Flutter REST API -->
+  <path d="M520 235 H400" class="edge" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="460" y="211" class="edge-label rtl" text-anchor="middle">REST API</text>
+
+  <!-- 2: Electron dispatches build -->
+  <path d="M1245 295 V660" class="edge" marker-end="url(#arrow)"/>
+  <text x="1265" y="420" class="edge-label rtl" text-anchor="start">ارسال ساخت</text>
+
+  <!-- 4: Build monitoring and artifacts -->
+  <path d="M1168 660 V295" class="edge" marker-end="url(#arrow)"/>
+  <text x="1148" y="530" class="edge-label rtl" text-anchor="end">پیگیری و دریافت</text>
+
+  <!-- 6: Flutter and payment gateway -->
+  <path d="M230 295 V660" class="edge" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="252" y="468" class="edge-label rtl" text-anchor="start">پرداخت و بازگشت</text>
+
+  <!-- 6: Payment callback to WordPress -->
+  <path d="M400 660 L594 305" class="edge" marker-end="url(#arrow)"/>
+  <text x="440" y="520" class="edge-label rtl" text-anchor="middle">ثبت نتیجه پرداخت</text>
+
+  <!-- Documentation and support links -->
+  <path d="M720 660 V305" class="support" marker-end="url(#arrow)"/>
+  <text x="740" y="520" class="edge-label rtl" text-anchor="start">آموزش و پشتیبانی</text>
+  <path d="M890 720 H1040" class="support" marker-end="url(#arrow)"/>
+  <text x="965" y="695" class="edge-label rtl" text-anchor="middle">راهنما و لینک دریافت</text>
+
+  <!-- Box labels -->
+  <g class="text" text-anchor="middle">
+    <text x="720" y="222" class="box-title-main rtl">افزونه وردپرس</text>
+    <text x="720" y="260" class="box-subtitle rtl">REST API | تنظیمات | سفارش و خروجی ساخت</text>
+
+    <text x="230" y="224" class="box-title ltr">Flutter</text>
+    <text x="230" y="260" class="box-subtitle rtl">اپلیکیشن اندروید مشتری</text>
+
+    <text x="1210" y="224" class="box-title ltr">Electron</text>
+    <text x="1210" y="260" class="box-subtitle rtl">تأیید، ارسال، پیگیری و دانلود</text>
+
+    <text x="230" y="710" class="box-title rtl">درگاه پرداخت</text>
+    <text x="230" y="746" class="box-subtitle rtl">WebView یا مرورگر و بازگشت نتیجه</text>
+
+    <text x="720" y="710" class="box-title rtl">مستندات Laravel</text>
+    <text x="720" y="746" class="box-subtitle rtl">آموزش، مدیریت محتوا و لینک‌های دریافت</text>
+
+    <text x="1210" y="710" class="box-title rtl">سرور ساخت</text>
+    <text x="1210" y="746" class="box-subtitle rtl">خروجی گرفتن بیلد و امضای APK / AAB</text>
+  </g>
+
+  <g class="text rtl" text-anchor="middle">
+    <text x="720" y="845" class="small">خطوط ساده: جریان اجرایی داده، ساخت و پرداخت | خطوط چین: آموزش، پشتیبانی و لینک دریافت</text>
+    <text x="720" y="875" class="small">وردپرس مرکز مدیریت است و سایت مستندات وابستگی اجرایی به فرایند ساخت ندارد.</text>
+  </g>
+</svg>

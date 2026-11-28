@@ -21,14 +21,15 @@ class DocsTest extends TestCase
     public function test_home_redirects_to_the_first_published_page(): void
     {
         $this->get('/')->assertRedirect(route('docs.index'));
-        $this->get('/docs')->assertRedirect(route('docs.page', ['group' => 'start', 'page' => 'welcome']));
+        $this->get('/docs')->assertRedirect(route('docs.page', ['group' => 'start', 'page' => 'introduction']));
 
-        $this->get(route('docs.page', ['group' => 'start', 'page' => 'welcome']))
+        $this->get(route('docs.page', ['group' => 'start', 'page' => 'introduction']))
             ->assertOk()
             ->assertSee('lang="fa" dir="rtl"', false)
-            ->assertSeeText('معرفی اپ ساز وردپرس')
+            ->assertSeeText('سایت وردپرس شما تبدیل به یک اپ موبایل همه‌کاره می‌شود.')
             ->assertSee('css/docs.css', false)
-            ->assertSee('fonts/vazirmatn', false);
+            ->assertSee('fonts/vazirmatn', false)
+            ->assertSee('/images/wordpress-app-architecture.png', false);
     }
 
     public function test_every_seeded_page_renders_successfully(): void
@@ -36,8 +37,8 @@ class DocsTest extends TestCase
         $pages = DocPage::with('group')->get();
 
         // این عدد آینهٔ تعداد صفحه‌های موجود در database/seeders/docs-content است
-        // و با هر بخش تازه باید به‌روز شود (اینجا پس از افزودن بخش وب‌ویو و نیتیو).
-        $this->assertSame(35, $pages->count());
+        // و با هر صفحه تازه باید به‌روز شود.
+        $this->assertSame(74, $pages->count());
 
         foreach ($pages as $page) {
             $this->get($page->url())
@@ -70,14 +71,14 @@ class DocsTest extends TestCase
 
     public function test_unpublished_pages_are_not_public_or_searchable(): void
     {
-        $page = DocPage::where('slug', 'welcome')->firstOrFail();
+        $page = DocPage::where('slug', 'introduction')->firstOrFail();
         $page->update([
             'content' => $page->content."\n\nQzxUniqueDraft",
             'is_published' => false,
         ]);
 
         $this->get($page->url())->assertNotFound();
-        $this->get('/docs')->assertRedirect(route('docs.page', ['group' => 'start', 'page' => 'plugin']));
+        $this->get('/docs')->assertRedirect(route('docs.page', ['group' => 'start', 'page' => 'welcome']));
 
         $this->getJson('/api/search?q=QzxUniqueDraft')
             ->assertOk()

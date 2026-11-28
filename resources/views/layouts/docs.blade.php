@@ -95,7 +95,7 @@
                 </div>
             </div>
             @endif
-            <span class="version-label">نسخه {{ config('docs.version') }}</span>
+            <span class="version-label">نسخه {{ \App\Support\Persian::digits(config('docs.version')) }}</span>
         </div>
     </div>
 </header>

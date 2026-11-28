@@ -974,6 +974,16 @@ a:hover {
     padding-inline-start: 24px;
 }
 
+/* شمارهٔ فهرستهای ترتیبی با ارقام فارسی؛ مرورگرهای خیلی قدیمی به رقم لاتین برمیگردند */
+@counter-style fa-digits {
+    system: numeric;
+    symbols: "۰" "۱" "۲" "۳" "۴" "۵" "۶" "۷" "۸" "۹";
+}
+
+.doc-body ol {
+    list-style-type: fa-digits;
+}
+
 .doc-body li {
     margin-bottom: 4px;
 }
@@ -2139,4 +2149,88 @@ a:hover {
     font-size: 13px;
     line-height: 1.9;
     color: var(--fg);
+}
+
+/* ---------- لایت‌باکس تصویرهای محتوا ---------- */
+
+/* تصویرهای مارک‌داون داخل لینک قرار میگیرند و نشانگر zoom میگیرند */
+.doc-body a.doc-image {
+    display: block;
+    cursor: zoom-in;
+}
+
+.doc-body a.doc-image:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+    border-radius: var(--radius);
+}
+
+/* لایهٔ تمامصفحهٔ نمایش تصویر در اندازهٔ کامل */
+.image-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 230;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 28px;
+    background: rgba(9, 9, 11, 0.82);
+    animation: image-lightbox-in 0.16s ease;
+}
+
+.image-lightbox[hidden] {
+    display: none;
+}
+
+@keyframes image-lightbox-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.image-lightbox img {
+    max-width: min(1200px, 94vw);
+    max-height: 88vh;
+    width: auto;
+    height: auto;
+    border: 0;
+    border-radius: 12px;
+    background: #ffffff;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+    cursor: zoom-out;
+}
+
+.image-lightbox-close {
+    position: absolute;
+    top: 18px;
+    left: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    cursor: pointer;
+}
+
+.image-lightbox-close:hover {
+    background: rgba(255, 255, 255, 0.26);
+}
+
+.image-lightbox-close:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .image-lightbox {
+        animation: none;
+    }
 }

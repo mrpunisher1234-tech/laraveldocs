@@ -8,6 +8,7 @@ use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\Strikethrough\StrikethroughExtension;
 use League\CommonMark\Extension\Table\TableExtension;
 use League\CommonMark\Extension\TaskList\TaskListExtension;
+use App\Support\Persian;
 use League\CommonMark\MarkdownConverter;
 
 /**
@@ -50,7 +51,46 @@ class DocsMarkdown
         // جدول‌ها داخل قاب اسکرول افقی برای موبایل
         $html = preg_replace('/<table>(.*?)<\/table>/s', '<div class="table-wrap"><table>$1</table></div>', $html) ?? $html;
 
+        // تصویرهای محتوا لینک به فایل کامل میشوند؛ اسکریپت همین لینک را به لایت‌باکس ارتقا میدهد
+        // و بدون جاوااسکریپت هم کلیک روی تصویر، فایل اصلی را در تب تازه باز میکند.
+        $html = preg_replace_callback('/<img\b[^>]*>/u', function ($m) {
+            if (! preg_match('/\bsrc="([^"]+)"/', $m[0], $src)) {
+                return $m[0];
+            }
+
+            return '<a href="'.$src[1].'" class="doc-image" target="_blank" rel="noopener">'.$m[0].'</a>';
+        }, $html) ?? $html;
+
+        // ارقام لاتین متن فارسی با ارقام فارسی نمایش داده میشوند؛ کد، مسیرها و
+        // مشخصههای تگها دستنخورده میمانند (شمارهٔ فهرست ترتیبی هم در CSS فارسی است).
+        $html = self::persianDigitsInProse($html);
+
         return $html;
+    }
+
+    /**
+     * ارقام لاتین را فقط در متن ساده فارسی میکند
+     *
+     * بلوکهای کد (pre)، کد درون‌خطی (code)، نهادهای HTML مثل &#039; و خود تگها
+     * (نشانیها و مشخصهها) دستنخورده میمانند تا مسیرها و کدها خراب نشوند.
+     */
+    private static function persianDigitsInProse(string $html): string
+    {
+        return (string) preg_replace_callback(
+            '/<pre\b[^>]*>.*?<\/pre>|<code\b[^>]*>.*?<\/code>|&#\d+;|<[^>]*>|[^<]+/s',
+            function ($m) {
+                if ($m[0][0] === '<') {
+                    return $m[0];
+                }
+
+                if (str_starts_with($m[0], '&#')) {
+                    return $m[0];
+                }
+
+                return Persian::digits($m[0]);
+            },
+            $html,
+        );
     }
 
     /**
@@ -82,7 +122,7 @@ class DocsMarkdown
                 $text = preg_replace('/\[([^\]]+)]\([^)]+\)/', '$1', $text) ?? $text;
                 $text = preg_replace('/`([^`]*)`/', '$1', $text) ?? $text;
                 $text = preg_replace('/[*_~]/', '', $text) ?? $text;
-                $headings[] = ['id' => 'sec-'.$n, 'text' => trim($text)];
+                $headings[] = ['id' => 'sec-'.$n, 'text' => Persian::digits(trim($text))];
             }
         }
 

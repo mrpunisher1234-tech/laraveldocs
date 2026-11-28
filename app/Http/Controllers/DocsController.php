@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\DocGroup;
+use App\Support\Persian;
 use App\Models\DocPage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -156,6 +157,7 @@ class DocsController extends Controller
         $start = max(0, $position - 60);
         $text = mb_substr($plain, $start, 180);
 
-        return ($start > 0 ? '...' : '').$text.(mb_strlen($plain) > $start + 180 ? '...' : '');
+        // هماهنگ با نمایش صفحه، ارقام بخش برگزیده هم فارسی میشوند
+        return ($start > 0 ? '...' : '').Persian::digits($text).(mb_strlen($plain) > $start + 180 ? '...' : '');
     }
 }

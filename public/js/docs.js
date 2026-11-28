@@ -544,6 +544,80 @@
         });
     })();
 
+    // ---------- لایت‌باکس تصویرهای محتوا ----------
+    (function initImageLightbox() {
+        var body = document.querySelector('.doc-body');
+        if (!body) return;
+
+        // لایهٔ نمایش یک بار ساخته میشود و باز و بسته شدن با hidden کنترل میشود
+        var lightbox = document.createElement('div');
+        lightbox.className = 'image-lightbox';
+        lightbox.setAttribute('role', 'dialog');
+        lightbox.setAttribute('aria-modal', 'true');
+        lightbox.setAttribute('aria-label', 'نمایش تصویر در اندازهٔ کامل');
+        lightbox.hidden = true;
+
+        var closeButton = document.createElement('button');
+        closeButton.type = 'button';
+        closeButton.className = 'image-lightbox-close';
+        closeButton.setAttribute('aria-label', 'بستن نمایش تصویر');
+        closeButton.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+
+        var image = document.createElement('img');
+        image.alt = '';
+
+        lightbox.appendChild(closeButton);
+        lightbox.appendChild(image);
+        document.body.appendChild(lightbox);
+
+        var lastFocused = null;
+
+        function open(src, alt) {
+            lastFocused = document.activeElement;
+            image.src = src;
+            image.alt = alt || '';
+            lightbox.hidden = false;
+            document.body.style.overflow = 'hidden';
+
+            window.requestAnimationFrame(function () {
+                closeButton.focus();
+            });
+        }
+
+        function close() {
+            if (lightbox.hidden) return;
+
+            lightbox.hidden = true;
+            image.src = '';
+            document.body.style.overflow = '';
+
+            if (isVisible(lastFocused)) lastFocused.focus();
+        }
+
+        // لینکهای تصویر که از رندر مارک‌داون میآیند، به جای باز شدن تب تازه لایت‌باکس میشوند
+        body.addEventListener('click', function (event) {
+            var link = event.target.closest('a.doc-image');
+            if (!link) return;
+
+            var img = link.querySelector('img');
+            if (!img) return;
+
+            event.preventDefault();
+            open(img.currentSrc || img.getAttribute('src'), img.alt);
+        });
+
+        closeButton.addEventListener('click', close);
+        image.addEventListener('click', close);
+
+        lightbox.addEventListener('click', function (event) {
+            if (event.target === lightbox) close();
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && !lightbox.hidden) close();
+        });
+    })();
+
     // ---------- گزارش مشکل در افزونه ----------
     (function initIssueReport() {
         // دو دکمه: یکی شناور روی دسکتاپ، یکی انتهای منوی همبرگری در موبایل

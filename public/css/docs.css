@@ -1172,7 +1172,7 @@ a:hover {
 .toc {
     width: 220px;
     flex-shrink: 0;
-    display: none;
+    display: flex;
     flex-direction: column;
     gap: 12px;
     padding: 36px 0 32px;
@@ -1213,6 +1213,37 @@ a:hover {
 .toc-link.active {
     color: var(--primary-strong);
     border-inline-start-color: var(--primary);
+}
+
+/* خط زیرین موقت تیتر پس از کلیک روی TOC */
+.toc-flash {
+    position: relative;
+}
+
+.toc-flash::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    bottom: -4px;
+    width: 0;
+    height: 2px;
+    background: #e4e4e7;
+    animation: toc-flash-underline 2s ease forwards;
+}
+
+@keyframes toc-flash-underline {
+    0% { width: 0; opacity: 0; }
+    15% { width: 100%; opacity: 1; }
+    70% { width: 100%; opacity: 1; }
+    100% { width: 100%; opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toc-flash::after {
+        width: 100%;
+        opacity: 1;
+        animation: none;
+    }
 }
 
 .toc-top {
@@ -1480,6 +1511,16 @@ a:hover {
     .content-main {
         width: 100%;
         padding: 0 12px 48px;
+        flex-direction: column;
+    }
+
+    .toc {
+        order: -1;
+        width: 100%;
+        max-height: none;
+        position: static;
+        padding: 16px 0 20px;
+        border-bottom: 1px solid var(--border-soft);
     }
 
     .doc-article {
@@ -2233,4 +2274,68 @@ a:hover {
     .image-lightbox {
         animation: none;
     }
+}
+
+/* ---------- هایلایت پلتفرم جاری در دکمه‌های دانلود ---------- */
+
+/* دکمه‌ای که با سیستم کاربر همخوان است، نشانگر ظریف میگیرد */
+.download-btn.current-platform {
+    background: var(--primary-soft);
+    border-color: var(--primary);
+}
+
+.download-menu-item.current-platform {
+    background: var(--primary-soft);
+}
+
+.download-menu-item.current-platform .download-icon {
+    color: var(--primary-strong);
+}
+
+/* دکمه پلتفرم جاری و هاور آن کاملاً مثل نسخه پرتابل است */
+.download-btn.current-platform,
+.download-menu-item.current-platform {
+    background: var(--bg);
+    border-color: var(--border);
+    color: var(--fg);
+}
+
+.download-menu-item.current-platform .download-icon {
+    color: inherit;
+}
+
+.download-btn.current-platform:hover,
+.download-menu-item.current-platform:hover {
+    border-color: #d4d4d8;
+    background: var(--muted);
+    color: var(--fg);
+}
+
+.download-menu-item.current-platform:hover .download-icon {
+    color: inherit;
+}
+
+/* ---------- گروههای دانلود دسکتاپ | هر قرص منوی کوچک خودش را باز میکند ---------- */
+
+.download-group {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+.download-group-trigger .download-caret {
+    width: 14px;
+    height: 14px;
+    margin-inline-start: -4px;
+    opacity: 0.6;
+    transition: transform 0.15s;
+}
+
+.download-group-trigger[aria-expanded='true'] {
+    border-color: #d4d4d8;
+    background: var(--muted);
+}
+
+.download-group-trigger[aria-expanded='true'] .download-caret {
+    transform: rotate(180deg);
 }

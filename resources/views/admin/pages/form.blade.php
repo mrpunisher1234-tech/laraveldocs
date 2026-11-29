@@ -51,14 +51,16 @@
     </div>
 
     <div class="field">
-        <label for="content">محتوا (مارک‌داون)</label>
-        <textarea id="content" name="content" required>{{ old('content', $page->content) }}</textarea>
+        <label for="content">محتوا</label>
+        <textarea id="content" name="content" data-media-upload-url="{{ route('admin.media.upload') }}" required>{{ old('content', $page->content) }}</textarea>
+        <p class="hint editor-required-error" role="alert" hidden>محتوا را وارد کنید.</p>
+        <p class="hint editor-upload-status" role="status" hidden></p>
         <p class="hint">
-            تیترها با ## شروع می‌شوند و به فهرست «در این صفحه» می‌روند |
-            کد با سه بک‌تیک |
-            [متن لینک](نشانی) |
-            **پررنگ** |
-            بلوک نقل‌قول با > برای هشدار و نکته
+            با ویرایشگر متن غنی می‌توانید تیتر، لیست، لینک، جدول، تصویر، ویدیو، نقل‌قول و کد اضافه کنید.
+            تصاویر و ویدیوهای آپلودشده مستقیم در فضای ابری آروان ذخیره می‌شوند.
+            دکمه <code>&lt;/&gt;</code> برای مشاهده و ویرایش HTML همان محتوا است.
+            محتوا همچنان Markdown ذخیره می‌شود.
+            اگر JavaScript غیرفعال باشد، ویرایش با Markdown در همین کادر ادامه پیدا می‌کند.
         </p>
     </div>
 
@@ -73,3 +75,7 @@
     </div>
 </form>
 @endsection
+
+@push('scripts')
+    @vite('resources/js/admin-editor.js')
+@endpush

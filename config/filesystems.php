@@ -58,6 +58,23 @@ return [
             'report' => false,
         ],
 
+        // فضای ابری آروان (سازگار با S3) | وقتی تیک «فضای ابری» در تنظیمات دانلود
+        // فعال است، فایل‌های نصبی به این دیسک آپلود و مستقیم از باکت دانلود می‌شوند
+        // و ترافیک هاست اصلی مصرف نمی‌شود. اعتبارنامه‌ها از .env خوانده می‌شوند.
+        'arvan' => [
+            'driver' => 's3',
+            'key' => env('ARVAN_ACCESS_KEY'),
+            'secret' => env('ARVAN_SECRET_KEY'),
+            'region' => env('ARVAN_REGION', 'ir-thr-at1'),
+            'bucket' => env('ARVAN_BUCKET'),
+            'endpoint' => env('ARVAN_ENDPOINT'),
+            'url' => env('ARVAN_PUBLIC_URL'),
+            'use_path_style_endpoint' => env('ARVAN_PATH_STYLE', false),
+            'visibility' => 'public',
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

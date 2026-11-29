@@ -31,6 +31,9 @@ class AppServiceProvider extends ServiceProvider
                 $view->with([
                     'downloadWindowsUrl' => Setting::get('download_windows_url'),
                     'downloadPortableUrl' => Setting::get('download_portable_url'),
+                    'downloadMacosUrl' => Setting::get('download_macos_url'),
+                    'downloadMacosIntelUrl' => Setting::get('download_macos_intel_url'),
+                    'downloadLinuxUrl' => Setting::get('download_linux_url'),
                 ]);
             } catch (QueryException $exception) {
                 Log::warning('خواندن تنظیمات دانلود ناموفق بود: '.$exception->getMessage());
@@ -38,6 +41,9 @@ class AppServiceProvider extends ServiceProvider
                 $view->with([
                     'downloadWindowsUrl' => null,
                     'downloadPortableUrl' => null,
+                    'downloadMacosUrl' => null,
+                    'downloadMacosIntelUrl' => null,
+                    'downloadLinuxUrl' => null,
                 ]);
             }
         });

@@ -33,6 +33,35 @@ class DocsMarkdownTest extends TestCase
         $this->assertStringNotContainsString('javascript:', $html);
     }
 
+    public function test_tables_and_plain_images_keep_their_safe_layout(): void
+    {
+        $html = DocsMarkdown::render("| ستون | مقدار |\n|---|---|\n| الف | ۲ |\n\n![نمودار](/images/chart.png)");
+
+        $this->assertStringContainsString('<div class="table-wrap"><table>', $html);
+        $this->assertStringContainsString('class="doc-image"', $html);
+        $this->assertStringContainsString('target="_blank"', $html);
+        $this->assertStringContainsString('rel="noopener"', $html);
+        $this->assertSame(1, substr_count($html, '<a href="/images/chart.png"'));
+    }
+
+    public function test_code_and_urls_keep_latin_digits(): void
+    {
+        $html = DocsMarkdown::render("متن 123\n\n`code 123`\n\n[لینک 123](https://example.com/a123)");
+
+        $this->assertStringContainsString('متن ۱۲۳', $html);
+        $this->assertStringContainsString('<code>code 123</code>', $html);
+        $this->assertStringContainsString('https://example.com/a123', $html);
+    }
+
+    public function test_dangerous_raw_html_is_removed(): void
+    {
+        $html = DocsMarkdown::render("<img src=x onerror=alert(1)>\n\n<iframe src=\"https://example.com\"></iframe>\n\n<script>alert('x')</script>");
+
+        $this->assertStringNotContainsString('onerror', $html);
+        $this->assertStringNotContainsString('<iframe', $html);
+        $this->assertStringNotContainsString('<script>', $html);
+    }
+
     public function test_slug_supports_latin_and_persian_titles(): void
     {
         $this->assertSame('hello-world', DocsMarkdown::makeSlug('Hello World'));

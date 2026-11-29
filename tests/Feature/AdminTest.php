@@ -128,6 +128,70 @@ class AdminTest extends TestCase
             ->assertSessionHas('success');
     }
 
+    public function test_editor_assets_load_only_on_page_forms(): void
+    {
+        $this->actingAs($this->makeUser());
+
+        $this->get('/admin/pages/create')
+            ->assertOk()
+            ->assertSee('admin-editor-', false);
+
+        $this->get('/admin/pages')
+            ->assertOk()
+            ->assertDontSee('admin-editor-', false);
+
+        $this->get('/admin')
+            ->assertOk()
+            ->assertDontSee('admin-editor-', false);
+    }
+
+    public function test_markdown_survives_storage_and_dangerous_html_is_stripped(): void
+    {
+        $this->actingAs($this->makeUser());
+        $group = DocGroup::firstOrFail();
+        $markdown = "## تیتر آزمون\n\n**متن پررنگ**\n\n| سطر | مقدار |\n|---|---|\n| ۱ | ۲ |\n\n<script>alert('x')</script>";
+
+        $this->post('/admin/pages', [
+            'group_id' => $group->id,
+            'title' => 'صفحه ادیتور',
+            'slug' => 'editor-page',
+            'summary' => 'آزمون Markdown',
+            'content' => $markdown,
+            'sort_order' => 10,
+            'is_published' => '1',
+        ])->assertRedirect(route('admin.pages.index'));
+
+        $this->assertDatabaseHas('doc_pages', [
+            'slug' => 'editor-page',
+            'content' => $markdown,
+        ]);
+
+        $page = DocPage::where('slug', 'editor-page')->firstOrFail();
+        $this->get($page->url())
+            ->assertOk()
+            ->assertSeeText('تیتر آزمون')
+            ->assertDontSee('<script>', false);
+    }
+
+    public function test_validation_error_preserves_markdown_in_the_form(): void
+    {
+        $this->actingAs($this->makeUser());
+        $group = DocGroup::firstOrFail();
+        $markdown = "## بازیابی\n\n**متن باقی‌مانده**";
+
+        $this->from('/admin/pages/create')->post('/admin/pages', [
+            'group_id' => $group->id,
+            'title' => 'عنوان معتبر',
+            'slug' => 'bad slug!',
+            'content' => $markdown,
+        ])->assertRedirect('/admin/pages/create')->assertSessionHasErrors('slug');
+
+        $this->get('/admin/pages/create')
+            ->assertOk()
+            ->assertSeeText('## بازیابی')
+            ->assertSeeText('**متن باقی‌مانده**');
+    }
+
     private function makeUser(): User
     {
         return User::factory()->create([

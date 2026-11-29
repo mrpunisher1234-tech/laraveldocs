@@ -6,38 +6,74 @@ use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Support\UploadLimit;
 use Closure;
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use League\Flysystem\FileAttributes;
 use RuntimeException;
+use Throwable;
 
 class SettingsController extends Controller
 {
     /**
-     * کلید تنظیم نشانی ← کلید فیلد آپلود همان دکمه.
-     *
-     * @var array<string, array{file: string, prefix: string, title: string}>
+     * @var array<string, array{file: string, prefix: string, title: string, extensions: list<string>}>
      */
     private const DOWNLOADS = [
         'download_windows_url' => [
             'file' => 'download_windows_file',
             'prefix' => 'windows',
             'title' => 'دانلود برنامه دسکتاپ (ویندوز)',
+            'extensions' => ['exe', 'msi', 'zip', '7z', 'rar'],
         ],
         'download_portable_url' => [
             'file' => 'download_portable_file',
             'prefix' => 'portable',
             'title' => 'نسخه پرتابل',
+            'extensions' => ['exe', 'msi', 'zip', '7z', 'rar'],
+        ],
+        'download_macos_url' => [
+            'file' => 'download_macos_file',
+            'prefix' => 'macos',
+            'title' => 'دانلود برنامه دسکتاپ (مک Apple Silicon)',
+            'extensions' => ['dmg', 'pkg', 'zip'],
+        ],
+        'download_macos_intel_url' => [
+            'file' => 'download_macos_intel_file',
+            'prefix' => 'macos-intel',
+            'title' => 'دانلود برنامه دسکتاپ (مک Intel)',
+            'extensions' => ['dmg', 'pkg', 'zip'],
+        ],
+        'download_linux_url' => [
+            'file' => 'download_linux_file',
+            'prefix' => 'linux',
+            'title' => 'دانلود برنامه دسکتاپ (لینوکس)',
+            'extensions' => ['appimage', 'deb', 'gz', 'zip'],
         ],
     ];
 
     private const PROMO_URL_KEY = 'promo_banner_url';
+    private const CLOUD_ENABLED_KEY = 'downloads_cloud_enabled';
 
-    public function edit(): View
+    /**
+     * @var array<string, string>
+     */
+    private const CLOUD_SETTINGS = [
+        'arvan_access_key' => 'ARVAN_ACCESS_KEY',
+        'arvan_secret_key' => 'ARVAN_SECRET_KEY',
+        'arvan_bucket' => 'ARVAN_BUCKET',
+        'arvan_region' => 'ARVAN_REGION',
+        'arvan_endpoint' => 'ARVAN_ENDPOINT',
+        'arvan_public_url' => 'ARVAN_PUBLIC_URL',
+        'arvan_path_style' => 'ARVAN_PATH_STYLE',
+    ];
+
+    public function edit(Request $request): View
     {
         $files = [];
 
@@ -49,10 +85,32 @@ class SettingsController extends Controller
             ];
         }
 
+        $cloud = [];
+        foreach (self::CLOUD_SETTINGS as $key => $envKey) {
+            if ($key === 'arvan_secret_key') {
+                $cloud[$key] = $this->storedSecret() !== '' ? 'stored' : '';
+                continue;
+            }
+
+            $value = $this->settingOrEnv($key, $envKey);
+
+            if ($key === 'arvan_path_style') {
+                $value = filter_var($value, FILTER_VALIDATE_BOOLEAN) ? '1' : '0';
+            }
+
+            $cloud[$key] = $value;
+        }
+
         return view('admin.settings', [
             'downloads' => $files,
+            'downloadTitles' => array_map(fn (array $config): string => $config['title'], self::DOWNLOADS),
             'promoBannerUrl' => Setting::get(self::PROMO_URL_KEY),
             'promoBannerImage' => 'images/bg.png',
+            'cloudEnabled' => $this->cloudEnabled(),
+            'cloud' => $cloud,
+            'cloudConfigured' => $this->cloudConfigured(),
+            'cloudPublicUrl' => $this->cloudSettings()['publicUrl'],
+            'cloudScan' => $this->readCloudObjectsIfRequested($request),
             'maxUploadLabel' => UploadLimit::label(UploadLimit::maxBytes()),
             'phpUploadLabel' => UploadLimit::labelOf('upload_max_filesize'),
             'phpPostLabel' => UploadLimit::labelOf('post_max_size'),
@@ -61,12 +119,20 @@ class SettingsController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
-        // سقف فایل از php.ini خوانده می‌شود؛ اگر نامحدود بود قانون max اضافه نمی‌شود.
+        if ($request->filled('cloud_action') && $request->filled('cloud_file')) {
+            return $this->handleCloudObjectAction($request);
+        }
+
         $maxKb = UploadLimit::maxKb();
 
         $rules = [
             self::PROMO_URL_KEY => ['nullable', 'string', 'max:2048', $this->urlRule()],
+            self::CLOUD_ENABLED_KEY => ['nullable', 'in:1'],
         ];
+
+        foreach (self::CLOUD_SETTINGS as $key => $envKey) {
+            $rules[$key] = ['nullable', 'string', 'max:512'];
+        }
 
         foreach (self::DOWNLOADS as $urlKey => $config) {
             $rules[$urlKey] = ['nullable', 'string', 'max:2048', $this->urlRule()];
@@ -74,38 +140,330 @@ class SettingsController extends Controller
                 'nullable',
                 'file',
                 $maxKb !== null ? 'max:'.$maxKb : null,
-                'extensions:exe,msi,zip,7z,rar',
+                'extensions:'.implode(',', $config['extensions']),
             ]));
         }
 
         $data = $request->validate($rules, [], [
             'download_windows_url' => 'نشانی دانلود ویندوز',
             'download_portable_url' => 'نشانی نسخه پرتابل',
+            'download_macos_url' => 'نشانی دانلود مک (Apple Silicon)',
+            'download_macos_intel_url' => 'نشانی دانلود مک (Intel)',
+            'download_linux_url' => 'نشانی دانلود لینوکس',
             'download_windows_file' => 'فایل نصبی ویندوز',
             'download_portable_file' => 'فایل نسخه پرتابل',
+            'download_macos_file' => 'فایل نصبی مک (Apple Silicon)',
+            'download_macos_intel_file' => 'فایل نصبی مک (Intel)',
+            'download_linux_file' => 'فایل لینوکس',
             self::PROMO_URL_KEY => 'نشانی بنر بالای مستندات',
+            self::CLOUD_ENABLED_KEY => 'وضعیت فضای ابری',
+            'arvan_access_key' => 'کلید دسترسی آروان',
+            'arvan_secret_key' => 'کلید مخفی آروان',
+            'arvan_bucket' => 'نام باکت آروان',
+            'arvan_region' => 'منطقهٔ آروان',
+            'arvan_endpoint' => 'اندپوینت آروان',
+            'arvan_public_url' => 'نشانی عمومی باکت آروان',
+            'arvan_path_style' => 'حالت مسیری باکت آروان',
         ]);
 
         Setting::put(self::PROMO_URL_KEY, trim((string) ($data[self::PROMO_URL_KEY] ?? '')));
+        Setting::put(self::CLOUD_ENABLED_KEY, ($data[self::CLOUD_ENABLED_KEY] ?? null) === '1' ? '1' : null);
 
-        foreach (self::DOWNLOADS as $urlKey => $config) {
-            $upload = $request->file($config['file']);
-
-            if ($upload !== null) {
-                // فایل قبلی فقط بعد از موفقیت انتقال فایل جدید پاک می‌شود
-                // (داخل storeDownload انجام می‌شود).
-                $fileName = $this->storeDownload($upload, $config['prefix']);
-                Setting::put($urlKey, '/downloads/'.$fileName);
-
+        foreach (self::CLOUD_SETTINGS as $key => $envKey) {
+            if ($key === 'arvan_secret_key') {
+                $incomingSecret = trim((string) ($data[$key] ?? ''));
+                if ($incomingSecret !== '') {
+                    Setting::put($key, Crypt::encryptString($incomingSecret));
+                }
                 continue;
             }
 
-            Setting::put($urlKey, trim((string) ($data[$urlKey] ?? '')));
+            if ($key === 'arvan_path_style') {
+                Setting::put($key, ($data[$key] ?? null) === '1' ? '1' : '0');
+                continue;
+            }
+
+            $trimmed = trim((string) ($data[$key] ?? ''));
+            Setting::put($key, $trimmed !== '' ? $trimmed : null);
+        }
+
+        try {
+            foreach (self::DOWNLOADS as $urlKey => $config) {
+                $upload = $request->file($config['file']);
+
+                if ($upload !== null) {
+                    if ($this->cloudEnabled()) {
+                        $url = $this->storeDownloadCloud($upload, $config['prefix']);
+                    } else {
+                        $url = '/downloads/'.$this->storeDownload($upload, $config['prefix']);
+                    }
+
+                    Setting::put($urlKey, $url);
+                    continue;
+                }
+
+                Setting::put($urlKey, trim((string) ($data[$urlKey] ?? '')));
+            }
+        } catch (Throwable $exception) {
+            return redirect()
+                ->route('admin.settings.edit')
+                ->with('error', $exception->getMessage());
         }
 
         return redirect()
             ->route('admin.settings.edit')
             ->with('success', 'تنظیمات دانلود ذخیره شد.');
+    }
+
+    public function unlinkDownload(Request $request, string $download): RedirectResponse
+    {
+        if (! isset(self::DOWNLOADS[$download])) {
+            abort(404);
+        }
+
+        $url = Setting::get($download);
+        $prefix = self::DOWNLOADS[$download]['prefix'];
+        $disk = Storage::disk('downloads');
+        $deletedCount = 0;
+
+        if ($url !== null && str_starts_with($url, '/downloads/')) {
+            $fileName = basename((string) parse_url($url, PHP_URL_PATH));
+            if ($fileName !== '' && $fileName !== '.' && $fileName !== '..' && $disk->exists($fileName)) {
+                $disk->delete($fileName);
+                $deletedCount++;
+            }
+        }
+
+        foreach ($disk->files() as $file) {
+            $name = basename($file);
+            if ($this->matchesPrefix($name, $prefix)) {
+                $disk->delete($file);
+                $deletedCount++;
+            }
+        }
+
+        Setting::put($download, null);
+
+        $message = $deletedCount > 0
+            ? 'فایل از پوشه هاست (public/downloads) پاک شد و دکمه از سایت برداشته شد.'
+            : 'دکمه از سایت برداشته شد (فایلی در public/downloads وجود نداشت).';
+
+        return redirect()
+            ->route('admin.settings.edit')
+            ->with('success', $message);
+    }
+
+    public function deleteDownloadFile(Request $request, string $download): RedirectResponse
+    {
+        if (! isset(self::DOWNLOADS[$download])) {
+            abort(404);
+        }
+
+        $url = Setting::get($download);
+
+        if ($url === null || $url === '') {
+            return redirect()
+                ->route('admin.settings.edit')
+                ->with('error', 'فایلی برای این بخش ثبت نشده است.');
+        }
+
+        $fileName = basename((string) parse_url($url, PHP_URL_PATH));
+        if ($fileName === '' || $fileName === '.' || $fileName === '..') {
+            return redirect()
+                ->route('admin.settings.edit')
+                ->with('error', 'نام فایل در نشانی معتبر نیست.');
+        }
+
+        try {
+            if (str_starts_with($url, '/downloads/')) {
+                Storage::disk('downloads')->delete($fileName);
+                $message = 'فایل از هاست (public/downloads) حذف شد.';
+            } elseif ($this->cloudConfigured() && str_starts_with($url, $this->cloudSettings()['publicUrl'].'/')) {
+                $this->cloudDisk()->delete($fileName);
+                $message = 'فایل از فضای ابری آروان حذف شد.';
+            } else {
+                return redirect()
+                    ->route('admin.settings.edit')
+                    ->with('error', 'این نشانی به فضای ما تعلق ندارد؛ برای برداشتن دکمه از سایت، «حذف از سایت (هاست)» را بزنید.');
+            }
+        } catch (Throwable $exception) {
+            return redirect()
+                ->route('admin.settings.edit')
+                ->with('error', 'حذف انجام نشد: '.$exception->getMessage());
+        }
+
+        return redirect()
+            ->route('admin.settings.edit')
+            ->with('success', $message);
+    }
+
+    private function handleCloudObjectAction(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'cloud_action' => ['required', 'in:attach,delete'],
+            'cloud_file' => ['required', 'string', 'max:512'],
+            'target_download' => ['nullable', 'string'],
+        ]);
+
+        if (! $this->cloudConfigured()) {
+            return redirect()
+                ->route('admin.settings.edit', ['scan_cloud' => 1])
+                ->withFragment('arvan-bucket-files')
+                ->with('error', 'تنظیمات آروان کامل نیست.');
+        }
+
+        $path = ltrim(str_replace('\\', '/', trim($data['cloud_file'])), '/');
+        if ($path === '' || str_contains($path, '..')) {
+            return redirect()
+                ->route('admin.settings.edit', ['scan_cloud' => 1])
+                ->withFragment('arvan-bucket-files')
+                ->with('error', 'نام فایل نامعتبر است.');
+        }
+
+        $settings = $this->cloudSettings();
+        $url = $settings['publicUrl'].'/'.$path;
+
+        try {
+            if ($data['cloud_action'] === 'attach') {
+                $target = (string) ($data['target_download'] ?? '');
+                if (! isset(self::DOWNLOADS[$target])) {
+                    return redirect()
+                        ->route('admin.settings.edit', ['scan_cloud' => 1])
+                        ->withFragment('arvan-bucket-files')
+                        ->with('error', 'بخش مقصد نامعتبر است.');
+                }
+
+                Setting::put($target, $url);
+
+                return redirect()
+                    ->route('admin.settings.edit', ['scan_cloud' => 1])
+                    ->withFragment('arvan-bucket-files')
+                    ->with('success', 'فایل «'.$path.'» به «'.self::DOWNLOADS[$target]['title'].'» متصل شد.');
+            }
+
+            $this->cloudDisk(true)->delete($path);
+
+            return redirect()
+                ->route('admin.settings.edit', ['scan_cloud' => 1])
+                ->withFragment('arvan-bucket-files')
+                ->with('success', 'فایل «'.$path.'» از باکت آروان حذف شد.');
+        } catch (Throwable $exception) {
+            return redirect()
+                ->route('admin.settings.edit', ['scan_cloud' => 1])
+                ->withFragment('arvan-bucket-files')
+                ->with('error', 'عملیات روی باکت آروان انجام نشد: '.$exception->getMessage());
+        }
+    }
+
+    /**
+     * @return array{scanned: bool, items: list<array{path: string, url: string, sizeLabel: string, linkedTo: list<string>, suggestedKey: string}>, error: ?string}
+     */
+    private function readCloudObjectsIfRequested(Request $request): array
+    {
+        if (! $request->boolean('scan_cloud')) {
+            return ['scanned' => false, 'items' => [], 'error' => null];
+        }
+
+        if (! $this->cloudConfigured()) {
+            return ['scanned' => true, 'items' => [], 'error' => 'تنظیمات آروان کامل نیست.'];
+        }
+
+        try {
+            $settings = $this->cloudSettings();
+            $disk = $this->cloudDisk(true);
+
+            $linkedByUrl = [];
+            foreach (self::DOWNLOADS as $urlKey => $config) {
+                $currentUrl = Setting::get($urlKey);
+                if (is_string($currentUrl) && $currentUrl !== '') {
+                    $linkedByUrl[$currentUrl][] = $config['title'];
+                }
+            }
+
+            $entries = [];
+            $driver = method_exists($disk, 'getDriver') ? $disk->getDriver() : null;
+
+            if ($driver !== null && method_exists($driver, 'listContents')) {
+                foreach ($driver->listContents('', true) as $entry) {
+                    if ($entry instanceof FileAttributes) {
+                        $entries[] = [
+                            'path' => $entry->path(),
+                            'size' => $entry->fileSize(),
+                        ];
+                    }
+                }
+            } else {
+                foreach ($disk->allFiles('') as $path) {
+                    $entries[] = [
+                        'path' => $path,
+                        'size' => $disk->size($path),
+                    ];
+                }
+            }
+
+            $items = [];
+            foreach ($entries as $entry) {
+                $path = ltrim((string) $entry['path'], '/');
+                if ($path === '') {
+                    continue;
+                }
+
+                $url = $settings['publicUrl'].'/'.$path;
+                $size = $entry['size'];
+
+                $items[] = [
+                    'path' => $path,
+                    'url' => $url,
+                    'sizeLabel' => is_int($size) ? UploadLimit::label($size) : 'نامشخص',
+                    'linkedTo' => $linkedByUrl[$url] ?? [],
+                    'suggestedKey' => $this->guessDownloadKey($path),
+                ];
+            }
+
+            return ['scanned' => true, 'items' => $items, 'error' => null];
+        } catch (Throwable $exception) {
+            return [
+                'scanned' => true,
+                'items' => [],
+                'error' => 'خواندن لیست باکت آروان انجام نشد: '.$exception->getMessage(),
+            ];
+        }
+    }
+
+    private function guessDownloadKey(string $path): string
+    {
+        $name = basename($path);
+        $orderedKeys = [
+            'download_macos_intel_url',
+            'download_macos_url',
+            'download_portable_url',
+            'download_windows_url',
+            'download_linux_url',
+        ];
+
+        foreach ($orderedKeys as $key) {
+            if (str_starts_with($name, self::DOWNLOADS[$key]['prefix'].'-')) {
+                return $key;
+            }
+        }
+
+        return 'download_windows_url';
+    }
+
+    private function cloudEnabled(): bool
+    {
+        return Setting::get(self::CLOUD_ENABLED_KEY) === '1';
+    }
+
+    private function settingOrEnv(string $key, string $envKey): mixed
+    {
+        $stored = Setting::get($key);
+
+        if ($stored !== null && trim((string) $stored) !== '') {
+            return $stored;
+        }
+
+        return env($envKey);
     }
 
     private function urlRule(): Closure
@@ -123,12 +481,6 @@ class SettingsController extends Controller
         };
     }
 
-    /**
-     * فایل آپلودشده را مستقیم از پوشهٔ موقت به public/downloads منتقل می‌کند.
-     *
-     * move() از move_uploaded_file() استفاده می‌کند و چون مبدأ و مقصد روی یک درایو
-     * هستند، در عمل یک rename است (چند میلی‌ثانیه) به‌جای کپی دوبارهٔ صدها مگابایت.
-     */
     private function storeDownload(UploadedFile $upload, string $prefix): string
     {
         if (! $upload->isValid()) {
@@ -142,17 +494,13 @@ class SettingsController extends Controller
         $extension = strtolower($upload->getClientOriginalExtension() ?: 'bin');
         $extension = preg_replace('/[^a-z0-9]/', '', $extension) ?: 'bin';
 
-        // پسوند تصادفی اضافه می‌شود تا اگر همان ثانیه دو بار آپلود شد یا نسخه جدید
-        // جایگزین شد، مرورگر نسخهٔ کش‌شدهٔ قبلی را تحویل ندهد.
         $fileName = $prefix.'-'.now()->format('Ymd-His').'-'.Str::lower(Str::random(6)).'.'.$extension;
-
         $upload->move($targetDir, $fileName);
 
         if (! is_file($targetDir.DIRECTORY_SEPARATOR.$fileName)) {
             throw new RuntimeException('انتقال فایل آپلودشده کامل نشد.');
         }
 
-        // فایل‌های قبلی همین بخش، فقط بعد از موفقیت انتقال پاک می‌شوند.
         $this->deleteUploadsWithPrefix($prefix, $fileName);
 
         return $fileName;
@@ -165,15 +513,142 @@ class SettingsController extends Controller
         foreach ($disk->files() as $file) {
             $name = basename($file);
 
-            if ($name !== $keep && str_starts_with($name, $prefix.'-')) {
+            if ($name !== $keep && $this->matchesPrefix($name, $prefix)) {
                 $disk->delete($file);
             }
         }
     }
 
+    private function matchesPrefix(string $fileName, string $prefix): bool
+    {
+        if (! str_starts_with($fileName, $prefix.'-')) {
+            return false;
+        }
+
+        foreach (self::DOWNLOADS as $config) {
+            $other = $config['prefix'];
+            if ($other !== $prefix && str_starts_with($other, $prefix.'-') && str_starts_with($fileName, $other.'-')) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function cloudConfigured(): bool
+    {
+        $settings = $this->cloudSettings();
+
+        return filled($settings['bucket'])
+            && filled($settings['key'])
+            && filled($settings['secret'])
+            && filled($settings['publicUrl']);
+    }
+
+    private function storedSecret(): string
+    {
+        $stored = Setting::get('arvan_secret_key');
+
+        if ($stored === null || $stored === '') {
+            return trim((string) env('ARVAN_SECRET_KEY', ''));
+        }
+
+        try {
+            return Crypt::decryptString($stored);
+        } catch (Throwable) {
+            return trim((string) $stored);
+        }
+    }
+
     /**
-     * حجم فایل محلی که خودمان آپلود کرده‌ایم؛ برای نشانی خارجی null برمی‌گردد.
+     * @return array{key: string, secret: string, bucket: string, region: string, endpoint: string, publicUrl: string, pathStyle: bool}
      */
+    private function cloudSettings(): array
+    {
+        $region = trim((string) $this->settingOrEnv('arvan_region', 'ARVAN_REGION')) ?: 'ir-central1';
+        $endpoint = trim((string) $this->settingOrEnv('arvan_endpoint', 'ARVAN_ENDPOINT')) ?: 'https://s3.'.$region.'.arvanstorage.ir';
+        $bucket = trim((string) $this->settingOrEnv('arvan_bucket', 'ARVAN_BUCKET'));
+        $pathStyle = filter_var($this->settingOrEnv('arvan_path_style', 'ARVAN_PATH_STYLE'), FILTER_VALIDATE_BOOLEAN);
+        $host = (string) (parse_url($endpoint, PHP_URL_HOST) ?: 's3.'.$region.'.arvanstorage.ir');
+        $publicUrl = trim((string) $this->settingOrEnv('arvan_public_url', 'ARVAN_PUBLIC_URL'));
+
+        if ($publicUrl === '') {
+            $publicUrl = $pathStyle ? $endpoint.'/'.$bucket : 'https://'.$bucket.'.'.$host;
+        }
+
+        $secret = $this->storedSecret();
+
+        return [
+            'key' => trim((string) $this->settingOrEnv('arvan_access_key', 'ARVAN_ACCESS_KEY')),
+            'secret' => $secret !== '' ? $secret : trim((string) env('ARVAN_SECRET_KEY', '')),
+            'bucket' => $bucket,
+            'region' => $region,
+            'endpoint' => $endpoint,
+            'publicUrl' => rtrim($publicUrl, '/'),
+            'pathStyle' => $pathStyle,
+        ];
+    }
+
+    private function cloudDisk(bool $throw = false): Filesystem
+    {
+        $settings = $this->cloudSettings();
+
+        return Storage::build([
+            'driver' => 's3',
+            'key' => $settings['key'],
+            'secret' => $settings['secret'],
+            'region' => $settings['region'],
+            'bucket' => $settings['bucket'],
+            'endpoint' => $settings['endpoint'],
+            'url' => $settings['publicUrl'],
+            'use_path_style_endpoint' => $settings['pathStyle'],
+            'visibility' => 'public',
+            'throw' => $throw,
+            'report' => false,
+        ]);
+    }
+
+    private function storeDownloadCloud(UploadedFile $upload, string $prefix): string
+    {
+        if (! $this->cloudConfigured()) {
+            throw new RuntimeException('فضای ابری فعال است ولی مقادیر آروان کامل نیست؛ کلید دسترسی، کلید مخفی، نام باکت و نشانی عمومی باکت را در همین فرم پر کنید.');
+        }
+
+        if (! $upload->isValid()) {
+            throw new RuntimeException($upload->getErrorMessage());
+        }
+
+        $disk = $this->cloudDisk();
+        $settings = $this->cloudSettings();
+
+        $extension = strtolower($upload->getClientOriginalExtension() ?: 'bin');
+        $extension = preg_replace('/[^a-z0-9]/', '', $extension) ?: 'bin';
+
+        $fileName = $prefix.'-'.now()->format('Ymd-His').'-'.Str::lower(Str::random(6)).'.'.$extension;
+
+        if ($disk->putFileAs('', $upload, $fileName) === false) {
+            throw new RuntimeException('آپلود به فضای ابری آروان انجام نشد. کلیدها، نام باکت و دسترسی‌ها را بررسی کنید.');
+        }
+
+        $this->deleteUploadsWithPrefixCloud($prefix, $fileName, $disk);
+        $this->deleteUploadsWithPrefix($prefix);
+
+        return $settings['publicUrl'].'/'.$fileName;
+    }
+
+    private function deleteUploadsWithPrefixCloud(string $prefix, ?string $keep = null, ?Filesystem $disk = null): void
+    {
+        $disk ??= $this->cloudDisk();
+
+        foreach ($disk->files('') as $file) {
+            $name = basename($file);
+
+            if ($name !== $keep && $this->matchesPrefix($name, $prefix)) {
+                $disk->delete($file);
+            }
+        }
+    }
+
     private function localSize(?string $url): ?int
     {
         if ($url === null || ! str_starts_with($url, '/downloads/')) {

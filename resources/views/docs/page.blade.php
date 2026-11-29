@@ -25,7 +25,7 @@
         <span class="doc-breadcrumb">{{ $group->title }}</span>
     </div>
 
-    <h1 class="doc-h1" id="top">{{ $page->title }}</h1>
+    <h1 class="doc-h1" id="doc-title">{{ $page->title }}</h1>
 
     @if ($page->summary)
     <p class="doc-summary">{{ $page->summary }}</p>
@@ -56,15 +56,17 @@
 
 @section('toc')
 @php($toc = $page->tableOfContents())
-@if (count($toc) > 0)
 <aside class="toc" aria-label="در این صفحه">
     <span class="toc-title">در این صفحه</span>
     <ul>
-        @foreach ($toc as $item)
-        <li><a href="#{{ $item['id'] }}" class="toc-link" data-target="{{ $item['id'] }}">{{ $item['text'] }}</a></li>
-        @endforeach
+        @if (count($toc) > 0)
+            @foreach ($toc as $item)
+            <li><a href="#{{ $item['id'] }}" class="toc-link" data-target="{{ $item['id'] }}">{{ $item['text'] }}</a></li>
+            @endforeach
+        @else
+            <li><a href="#doc-title" class="toc-link" data-target="doc-title">{{ $page->title }}</a></li>
+        @endif
     </ul>
     <a href="#top" class="toc-top">بازگشت به بالا</a>
 </aside>
-@endif
 @endsection

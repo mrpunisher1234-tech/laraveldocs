@@ -34,5 +34,9 @@ rules.md
 *.jks
 wptf-build-*.json
 
+# Browser test artifacts
+/test-results/
+/playwright-report/
+
 # Large installer binaries are distributed outside Git
-public/downloads/*.exe
+public/downloads/*

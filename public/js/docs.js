@@ -462,18 +462,11 @@
 
     if (tocLinks.length) {
         var rafPending = false;
+        var clickedLink = null;
+        var flashTimer = null;
+        var flashTarget = null;
 
-        function updateActive() {
-            rafPending = false;
-            var active = tocLinks[0];
-
-            for (var index = 0; index < tocLinks.length; index++) {
-                var target = document.getElementById(tocLinks[index].getAttribute('data-target'));
-                if (target && target.getBoundingClientRect().top <= 96) {
-                    active = tocLinks[index];
-                }
-            }
-
+        function applyActive(active) {
             tocLinks.forEach(function (link) {
                 var selected = link === active;
                 link.classList.toggle('active', selected);
@@ -483,6 +476,30 @@
                     link.removeAttribute('aria-current');
                 }
             });
+        }
+
+        function updateActive() {
+            rafPending = false;
+
+            if (clickedLink) {
+                var clickedTarget = document.getElementById(clickedLink.getAttribute('data-target'));
+                if (clickedTarget && clickedTarget.getBoundingClientRect().top > 96) {
+                    applyActive(clickedLink);
+                    return;
+                }
+                clickedLink = null;
+            }
+
+            var active = tocLinks[0];
+
+            for (var index = 0; index < tocLinks.length; index++) {
+                var target = document.getElementById(tocLinks[index].getAttribute('data-target'));
+                if (target && target.getBoundingClientRect().top <= 96) {
+                    active = tocLinks[index];
+                }
+            }
+
+            applyActive(active);
         }
 
         var scrollContainer = document.querySelector('.content-scroll') || window;
@@ -496,13 +513,45 @@
 
         tocLinks.forEach(function (link) {
             link.addEventListener('click', function () {
-                tocLinks.forEach(function (item) { item.classList.remove('active'); });
-                link.classList.add('active');
+                clickedLink = link;
+                applyActive(clickedLink);
+
+                if (flashTimer) {
+                    window.clearTimeout(flashTimer);
+                }
+                if (flashTarget) {
+                    flashTarget.classList.remove('toc-flash');
+                }
+
+                var target = document.getElementById(link.getAttribute('data-target'));
+                if (target) {
+                    flashTarget = target;
+                    void target.offsetWidth;
+                    flashTarget.classList.add('toc-flash');
+                    flashTimer = window.setTimeout(function () {
+                        flashTarget.classList.remove('toc-flash');
+                        flashTarget = null;
+                        flashTimer = null;
+                    }, 2000);
+                }
             });
         });
 
         updateActive();
     }
+
+    document.querySelectorAll('.toc-top').forEach(function (link) {
+        link.addEventListener('click', function (event) {
+            event.preventDefault();
+
+            var contentScroller = document.querySelector('.content-scroll');
+            if (contentScroller) {
+                contentScroller.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    });
 
     // ---------- منوی دانلود در عرض‌های کوچک ----------
     (function initDownloadMenu() {
@@ -615,6 +664,28 @@
 
         document.addEventListener('keydown', function (event) {
             if (event.key === 'Escape' && !lightbox.hidden) close();
+        });
+    })();
+
+    // ---------- هایلایت دکمهٔ دانلود متناسب با سیستم کاربر ----------
+    (function initPlatformHighlight() {
+        // آیپد از UA مک استفاده میکند ولی دانلود دسکتاپ ندارد؛ از هایلایت معاف است
+        var isIpad = /Mac/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+        if (isIpad) return;
+
+        var platform = null;
+        if (/Win/i.test(navigator.userAgent)) {
+            platform = 'windows';
+        } else if (/Mac/i.test(navigator.userAgent)) {
+            platform = 'macos';
+        } else if (/Linux|X11/i.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent)) {
+            platform = 'linux';
+        }
+
+        if (!platform) return;
+
+        document.querySelectorAll('[data-platform="' + platform + '"]').forEach(function (element) {
+            element.classList.add('current-platform');
         });
     })();
 
@@ -754,4 +825,46 @@
             });
         });
     })();
+    // ---------- منوهای گروهی دکمه‌های دانلود دسکتاپ ----------
+    (function initDownloadGroups() {
+        var groups = Array.prototype.slice.call(document.querySelectorAll('.download-group'));
+        if (!groups.length) return;
+
+        function closeAll(except) {
+            groups.forEach(function (group) {
+                if (group === except) return;
+                var menu = group.querySelector('.download-menu');
+                var trigger = group.querySelector('.download-group-trigger');
+                if (!menu || !trigger) return;
+                menu.hidden = true;
+                trigger.setAttribute('aria-expanded', 'false');
+            });
+        }
+
+        groups.forEach(function (group) {
+            var trigger = group.querySelector('.download-group-trigger');
+            var menu = group.querySelector('.download-menu');
+            if (!trigger || !menu) return;
+
+            trigger.addEventListener('click', function (event) {
+                event.stopPropagation();
+                var willOpen = menu.hidden;
+                closeAll(willOpen ? group : null);
+                menu.hidden = !willOpen;
+                trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            });
+        });
+
+        document.addEventListener('click', function (event) {
+            var inside = groups.some(function (group) {
+                return group.contains(event.target);
+            });
+            if (!inside) closeAll(null);
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') closeAll(null);
+        });
+    })();
+
 })();

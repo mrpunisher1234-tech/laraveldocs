@@ -675,3 +675,81 @@ table.grid tr:last-child td { border-bottom: 0; }
     font-size: 12px;
     direction: ltr;
 }
+
+/* ---------- ادیتور محتوای Markdown ---------- */
+
+.field .ck-editor {
+    width: 100%;
+    max-width: 100%;
+    font-family: var(--font-sans);
+}
+
+.field .ck-editor__top .ck-toolbar {
+    border-color: var(--border);
+    border-radius: 6px 6px 0 0;
+    background: #fafafa;
+}
+
+.field .ck-editor__main > .ck-editor__editable {
+    min-height: 400px;
+    max-height: 640px;
+    overflow-y: auto;
+    border-color: var(--border);
+    border-radius: 0 0 6px 6px;
+    background: var(--bg);
+    direction: rtl;
+    text-align: right;
+    font-family: var(--font-sans);
+}
+
+.field .ck-editor__main > .ck-editor__editable.ck-focused {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 1px var(--primary);
+}
+
+.field .ck-content pre,
+.field .ck-content code,
+.field .ck-source-editing-area textarea {
+    direction: ltr;
+    text-align: left;
+    unicode-bidi: isolate;
+    font-family: 'Cascadia Code', Consolas, monospace;
+}
+
+.field .ck-content pre {
+    padding: 12px 14px;
+    overflow-x: auto;
+    border-radius: 6px;
+}
+
+.field .ck-content table {
+    direction: rtl;
+}
+
+.field .ck.ck-button,
+.field .ck.ck-dropdown__button,
+.field .ck.ck-input,
+.field .ck.ck-label {
+    font-family: var(--font-sans);
+}
+
+.field .ck.ck-dialog {
+    direction: rtl;
+    text-align: right;
+}
+
+.field .ck.ck-dialog input[type='text'],
+.field .ck.ck-dialog input[type='url'] {
+    direction: ltr;
+    text-align: left;
+}
+
+@media (max-width: 640px) {
+    .field .ck-editor__main > .ck-editor__editable {
+        min-height: 340px;
+    }
+
+    .field .ck.ck-toolbar {
+        flex-wrap: wrap;
+    }
+}

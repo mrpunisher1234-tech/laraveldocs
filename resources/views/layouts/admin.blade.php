@@ -7,6 +7,7 @@
 <title>@yield('title', 'پنل مدیریت') | مستندات</title>
 <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
 <link rel="stylesheet" href="{{ asset('css/admin.css') }}?v={{ filemtime(public_path('css/admin.css')) }}">
+@stack('styles')
 </head>
 <body>
 
@@ -53,5 +54,6 @@
     @yield('content')
 </main>
 
+@stack('scripts')
 </body>
 </html>

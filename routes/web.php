@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\GroupController;
+use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SettingsController;
@@ -50,8 +51,14 @@ Route::prefix('admin')->group(function () {
             ->except(['show'])
             ->names('admin.pages');
 
+        Route::post('media/upload', [MediaController::class, 'upload'])->name('admin.media.upload');
+
         Route::get('settings', [SettingsController::class, 'edit'])->name('admin.settings.edit');
         Route::put('settings', [SettingsController::class, 'update'])->name('admin.settings.update');
+        Route::post('settings/downloads/{download}/unlink', [SettingsController::class, 'unlinkDownload'])
+            ->name('admin.downloads.unlink');
+        Route::post('settings/downloads/{download}/file-delete', [SettingsController::class, 'deleteDownloadFile'])
+            ->name('admin.downloads.file-delete');
 
         Route::get('reports', [ReportController::class, 'index'])->name('admin.reports.index');
         Route::delete('reports/{report}', [ReportController::class, 'destroy'])->name('admin.reports.destroy');

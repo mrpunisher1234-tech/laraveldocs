@@ -1,4 +1,5 @@
 @extends('layouts.docs')
+@section('robots', 'noindex, nofollow')
 
 @section('title', 'جستجو')
 @section('description', 'جستجو در راهنمای ' . config('docs.name'))
@@ -29,7 +30,7 @@
         <p class="search-count">{{ \App\Support\Persian::digits($results->count()) }} نتیجه برای «{{ $q }}»</p>
         <div class="search-list">
             @foreach ($results as $result)
-            <a href="{{ $result['page']->url() }}" class="search-item">
+            <a href="{{ $result['url'] }}" class="search-item">
                 <span class="search-item-group">{{ $result['page']->group->title }}</span>
                 <span class="search-item-title">{{ $result['page']->title }}</span>
                 <span class="search-item-snippet">{{ $result['snippet'] }}</span>

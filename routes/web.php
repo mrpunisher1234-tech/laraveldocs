@@ -19,7 +19,85 @@ Route::prefix('docs')->group(function () {
     Route::get('/{group}/{page}', [DocsController::class, 'show'])->name('docs.page');
 });
 
-Route::get('/search', [DocsController::class, 'search'])->name('docs.search');
+Route::get('/search', [DocsController::class, 'search'])
+    ->middleware('throttle:30,1')
+    ->name('docs.search');
+
+// robots.txt پویا | مسیرهای مدیریتی و جستجو بسته + اشاره به سایت‌مپ
+Route::get('/robots.txt', function () {
+    $lines = [
+        'User-agent: *',
+        'Disallow: /admin',
+        'Disallow: /admin/',
+        'Disallow: /login',
+        'Disallow: /search',
+        'Disallow: /api/',
+        '',
+        'Sitemap: '.url('/sitemap.xml'),
+    ];
+
+    return response(implode("
+", $lines)."
+", 200, [
+        'Content-Type' => 'text/plain; charset=UTF-8',
+        'Cache-Control' => 'public, max-age=3600',
+    ]);
+})->name('robots');
+
+// سایت‌مپ استاندارد | صفحههای منتشرشده به ترتیب
+Route::get('/sitemap.xml', function () {
+    $pages = App\Models\DocPage::query()
+        ->published()
+        ->with('group')
+        ->orderBy('group_id')
+        ->orderBy('sort_order')
+        ->get()
+        ->filter(fn ($page) => $page->group !== null);
+
+    $latest = $pages->max('updated_at');
+    $homeLastMod = $latest ? \Illuminate\Support\Carbon::parse($latest)->toAtomString() : now()->toAtomString();
+
+    $urls = [[
+        'loc' => route('docs.index'),
+        'lastmod' => $homeLastMod,
+        'changefreq' => 'weekly',
+        'priority' => '1.0',
+    ]];
+
+    foreach ($pages as $page) {
+        $urls[] = [
+            'loc' => route('docs.page', ['group' => $page->group->slug, 'page' => $page->slug]),
+            'lastmod' => $page->updated_at ? $page->updated_at->toAtomString() : $homeLastMod,
+            'changefreq' => 'weekly',
+            'priority' => '0.8',
+        ];
+    }
+
+    $xml = '<?xml version="1.0" encoding="UTF-8"?>'."
+";
+    $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."
+";
+    foreach ($urls as $item) {
+        $xml .= "  <url>
+";
+        $xml .= '    <loc>'.e($item['loc'])."</loc>
+";
+        $xml .= '    <lastmod>'.e($item['lastmod'])."</lastmod>
+";
+        $xml .= '    <changefreq>'.e($item['changefreq'])."</changefreq>
+";
+        $xml .= '    <priority>'.e($item['priority'])."</priority>
+";
+        $xml .= "  </url>
+";
+    }
+    $xml .= '</urlset>';
+
+    return response($xml, 200, [
+        'Content-Type' => 'application/xml; charset=UTF-8',
+        'Cache-Control' => 'public, max-age=3600',
+    ]);
+})->name('sitemap');
 Route::get('/api/search', [DocsController::class, 'apiSearch'])
     ->middleware('throttle:60,1')
     ->name('docs.api-search');

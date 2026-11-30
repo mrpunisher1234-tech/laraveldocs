@@ -41,10 +41,34 @@ class DocsController extends Controller
         $pages = collect($nav)->flatMap(fn (array $section) => $section['pages'])->values();
         $index = $pages->search(fn (DocPage $item) => $item->id === $page->id);
 
+        $techArticle = [
+            '@context' => 'https://schema.org',
+            '@type' => 'TechArticle',
+            'headline' => $page->title,
+            'description' => $page->summary ?: $page->title,
+            'url' => route('docs.page', ['group' => $group->slug, 'page' => $page->slug]),
+            'inLanguage' => 'fa-IR',
+            'dateModified' => $page->updated_at?->toAtomString(),
+            'author' => ['@type' => 'Organization', 'name' => config('docs.name')],
+            'publisher' => ['@type' => 'Organization', 'name' => config('docs.name')],
+        ];
+
+        $breadcrumb = [
+            '@context' => 'https://schema.org',
+            '@type' => 'BreadcrumbList',
+            'itemListElement' => [
+                ['@type' => 'ListItem', 'position' => 1, 'name' => config('docs.name'), 'item' => route('docs.index')],
+                ['@type' => 'ListItem', 'position' => 2, 'name' => $group->title],
+                ['@type' => 'ListItem', 'position' => 3, 'name' => $page->title, 'item' => route('docs.page', ['group' => $group->slug, 'page' => $page->slug])],
+            ],
+        ];
+
         return view('docs.page', [
             'nav' => $nav,
             'group' => $group,
             'page' => $page,
+            'techArticle' => $techArticle,
+            'breadcrumb' => $breadcrumb,
             'prev' => $index !== false && $index > 0 ? $pages[$index - 1] : null,
             'next' => $index !== false && $index < $pages->count() - 1 ? $pages[$index + 1] : null,
         ]);
@@ -70,6 +94,7 @@ class DocsController extends Controller
                 ->get()
                 ->map(fn (DocPage $page) => [
                     'page' => $page,
+                    'url' => $this->resultUrl($page, $q),
                     'snippet' => $this->snippet($page->content, $q),
                 ]);
         }
@@ -106,7 +131,7 @@ class DocsController extends Controller
             'results' => $pages->map(fn (DocPage $page) => [
                 'title' => $page->title,
                 'group' => $page->group->title,
-                'url' => $page->url(),
+                'url' => $this->resultUrl($page, $q),
                 'snippet' => $page->summary && mb_stripos($page->content, $q) === false
                     ? $page->summary
                     : $this->snippet($page->content, $q),
@@ -141,14 +166,59 @@ class DocsController extends Controller
         ).'%';
     }
 
-    private function snippet(string $content, string $query): string
+    /**
+     * نشانی صفحهٔ مقصدِ یک نتیجهٔ جستجو
+     *
+     * اگر عبارت داخل متن صفحه باشد، پارامتر hl به نشانی اضافه میشود تا صفحهٔ مقصد
+     * خودش را تا همان بلوک اسکرول کند و آن را برای کاربر چشمک بزند. اگر عبارت فقط در
+     * عنوان یا خلاصه آمده باشد، نشانی ساده برمیگردد تا پرش بیهدف رخ ندهد.
+     */
+    private function resultUrl(DocPage $page, string $query): string
+    {
+        $needle = $this->matchKey($query);
+
+        if ($needle === '' || ! str_contains($this->matchKey($this->plainText($page->content)), $needle)) {
+            return $page->url();
+        }
+
+        return $page->url().'?hl='.rawurlencode($query);
+    }
+
+    /**
+     * کلید مقایسهٔ سهلگیرانه: مستقل از نیمفاصله، فاصلههای تکراری، نویسههای کنترلی
+     * جهتدهی، بزرگی/کوچکی حروف و شکل ارقام.
+     *
+     * همان قاعدهای است که در public/js/docs.js با تابع normalizeSearchText تکرار شده؛
+     * اگر یکی را تغییر دادید، دیگری را هم بهروز کنید.
+     */
+    private function matchKey(string $value): string
+    {
+        $key = Persian::searchKey($value);
+        $key = preg_replace('/[\x{200b}-\x{200f}\x{202a}-\x{202e}]/u', '', $key) ?? $key;
+
+        return mb_strtolower((string) preg_replace('/\s+/u', ' ', $key));
+    }
+
+    /**
+     * متن سادهٔ صفحه: نشانههای مارکداون و بازماندهٔ محتوای قدیمی وردپرس پاک میشود
+     * تا عبارتی که کاربر میبیند با متن خامِ ذخیرهشده قابل مقایسه باشد.
+     */
+    private function plainText(string $content): string
     {
         $plain = preg_replace('/```.*?```/s', ' ', $content) ?? $content;
         $plain = preg_replace('/\[([^\]]+)]\([^)]+\)/u', '$1', $plain) ?? $plain;
         $plain = preg_replace('/^\s*\|?(?:\s*:?-{2,}:?\s*\|?)+\s*$/m', ' ', $plain) ?? $plain;
         $plain = preg_replace('/[#*`>\[\]()|]/u', ' ', $plain) ?? $plain;
-        $plain = trim((string) preg_replace('/\s+/u', ' ', $plain));
-        $position = mb_stripos($plain, $query);
+        // بازماندهٔ نشانههای اندازهٔ قلم و تراز از محتوای قدیمی: ckfs14Start، ckalrightEnd، ⟦fs:14px⟧
+        $plain = preg_replace('/ckal(?:left|right|center|justify)End|ckfs\d{1,2}Start|ckfsEnd|⟦\/?[^⟧]*⟧/u', ' ', $plain) ?? $plain;
+
+        return trim((string) preg_replace('/\s+/u', ' ', $plain));
+    }
+
+    private function snippet(string $content, string $query): string
+    {
+        $plain = $this->plainText($content);
+        $position = mb_stripos(Persian::searchKey($plain), Persian::searchKey($query));
 
         if ($position === false) {
             return mb_substr($plain, 0, 180);

@@ -1176,12 +1176,19 @@ a:hover {
     flex-direction: column;
     gap: 12px;
     padding: 36px 0 32px;
+    padding-inline-end: 4px;
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
     font-size: 13.5px;
     position: sticky;
     top: 0;
     align-self: flex-start;
     max-height: calc(100vh - var(--header-h));
     overflow-y: auto;
+}
+
+.toc:hover {
+    scrollbar-color: var(--border) transparent;
 }
 
 .toc-title {
@@ -1243,6 +1250,33 @@ a:hover {
         width: 100%;
         opacity: 1;
         animation: none;
+    }
+}
+
+/* ---------- چشمک بلوکِ نتیجهٔ جستجو ---------- */
+
+/* بلوکی که کاربر از جستجو به آن آمده، دو بار چشمک میزند و کمرنگ میشود.
+   هالهٔ هم‌رنگ با پخش ۶px، همان حس padding چهار طرف را میدهد بدون اینکه
+   چیدمان متن جابه‌جا شود (padding واقعی متن را تکان می‌دهد). */
+.search-hit {
+    border-radius: var(--radius);
+    animation: search-hit-blink 2.6s ease-out both;
+}
+
+@keyframes search-hit-blink {
+    0% { background-color: transparent; box-shadow: 0 0 0 0 rgba(14, 165, 233, 0); }
+    8% { background-color: rgba(14, 165, 233, 0.18); box-shadow: 0 0 0 6px rgba(14, 165, 233, 0.18); }
+    26% { background-color: transparent; box-shadow: 0 0 0 0 rgba(14, 165, 233, 0); }
+    42% { background-color: rgba(14, 165, 233, 0.18); box-shadow: 0 0 0 6px rgba(14, 165, 233, 0.18); }
+    70% { background-color: rgba(14, 165, 233, 0.08); box-shadow: 0 0 0 6px rgba(14, 165, 233, 0.08); }
+    100% { background-color: transparent; box-shadow: 0 0 0 0 rgba(14, 165, 233, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .search-hit {
+        animation: none;
+        background-color: rgba(14, 165, 233, 0.14);
+        box-shadow: 0 0 0 6px rgba(14, 165, 233, 0.14);
     }
 }
 

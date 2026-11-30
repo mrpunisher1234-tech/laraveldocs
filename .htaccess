@@ -1,0 +1,10 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # مسدود کردن فایلهای حساس و ابزارهای پروژه در حالت نصب زیرپوشهای
+    RewriteRule ^(\.env|\.git|composer\.(json|lock)|package(-lock)?\.json|artisan|phpunit\.xml|vite\.config\.js|playwright\.config\.js|README\.md) - [F,L,NC]
+    RewriteRule ^(app|bootstrap|config|database|lang|resources|routes|storage|tests|vendor|node_modules)(/|$) - [F,L,NC]
+
+    # همهچیز به public هدایت میشود (فقط برای نصب زیرپوشهای؛ با docroot=public این فایل استفاده نمیشود)
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

@@ -69,6 +69,28 @@ class DocsTest extends TestCase
             ->assertJsonFragment(['title' => 'تنظیم درگاه پرداخت']);
     }
 
+    public function test_search_result_links_carry_the_highlight_target(): void
+    {
+        $page = DocPage::where('slug', 'introduction')->firstOrFail();
+        $page->update([
+            'content' => $page->content."\n\n## بخش آزمون جستجو\n\nعبارت یکتای آزمون جستجو در اینجا آمده است.",
+        ]);
+
+        $query = 'عبارت یکتای آزمون جستجو';
+        $results = collect($this->getJson('/api/search?q='.urlencode($query))->assertOk()->json('results'));
+        $result = $results->firstWhere('title', $page->title);
+
+        $this->assertNotNull($result);
+        $this->assertStringContainsString('?hl='.rawurlencode($query), $result['url']);
+        $this->assertSame($page->url(), strtok($result['url'], '?'));
+
+        // عبارتی که فقط در عنوان صفحه است نباید پارامتر پرش بیهدف بسازد
+        $page->update(['title' => 'عنوان یکتای آزمون جستجو']);
+        $results = collect($this->getJson('/api/search?q='.urlencode('عنوان یکتای آزمون جستجو'))->assertOk()->json('results'));
+
+        $this->assertStringNotContainsString('?hl=', $results->firstWhere('title', 'عنوان یکتای آزمون جستجو')['url']);
+    }
+
     public function test_unpublished_pages_are_not_public_or_searchable(): void
     {
         $page = DocPage::where('slug', 'introduction')->firstOrFail();

@@ -132,7 +132,10 @@ class MediaController extends Controller
             return $stored;
         }
 
-        return env($envKey);
+        // فال‌بک به config/arvan.php (سازگار با config:cache؛ env در کد app استفاده نمیشود)
+        $configKey = strtolower(str_replace('ARVAN_', '', $envKey));
+
+        return config('arvan.'.$configKey);
     }
 
     private function storedSecret(): string
@@ -140,7 +143,7 @@ class MediaController extends Controller
         $stored = Setting::get('arvan_secret_key');
 
         if ($stored === null || $stored === '') {
-            return trim((string) env('ARVAN_SECRET_KEY', ''));
+            return trim((string) config('arvan.secret_key'));
         }
 
         try {
@@ -170,7 +173,7 @@ class MediaController extends Controller
 
         return [
             'key' => trim((string) $this->settingOrEnv('arvan_access_key', 'ARVAN_ACCESS_KEY')),
-            'secret' => $secret !== '' ? $secret : trim((string) env('ARVAN_SECRET_KEY', '')),
+            'secret' => $secret !== '' ? $secret : trim((string) config('arvan.secret_key')),
             'bucket' => $bucket,
             'region' => $region,
             'endpoint' => $endpoint,

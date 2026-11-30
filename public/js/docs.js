@@ -30,6 +30,27 @@
         return searchModal && !searchModal.hidden;
     }
 
+    var searchDigitMap = {
+        '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4',
+        '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
+        '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4',
+        '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
+        'ي': 'ی', 'ك': 'ک'
+    };
+
+    // کلید مقایسهٔ متن؛ همان قاعدهای که در سرور (DocsController::matchKey و
+    // Persian::searchKey) استفاده میشود. یکی را تغییر دادید، دیگری را هم بهروز کنید.
+    function normalizeSearchText(text) {
+        return (text || '')
+            .replace(/[۰-۹٠-٩يك]/g, function (character) {
+                return searchDigitMap[character];
+            })
+            .replace(/[\u200b-\u200f\u202a-\u202e]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+    }
+
     function openSearchModal(trigger) {
         if (!searchModal || !searchInput) return;
 
@@ -552,6 +573,63 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         });
     });
+
+    // ---------- پرش و چشمک به محل نتیجهٔ جستجو ----------
+    // نتیجههای جستجو با پارامتر hl میآیند تا اینجا نخستین بلوکی که عبارت را در
+    // خود دارد پیدا شود، صفحه تا آن اسکرول شود و همان بلوک یک چشمک بزند.
+    // روی فهرست تیترها تکیه نمیکند، پس برای هر نتیجهای کار میکند.
+    (function initSearchHighlight() {
+        var query = new URLSearchParams(window.location.search).get('hl');
+
+        if (!query) return;
+
+        var container = document.querySelector('.doc-body') || document.querySelector('.doc-article');
+        if (!container) return;
+
+        var needle = normalizeSearchText(query);
+        if (needle.length < 2) return;
+
+        var blocks = container.querySelectorAll(
+            'p, li, blockquote, pre, figcaption, h1, h2, h3, h4, td, th, dd, dt, .table-wrap, .doc-video'
+        );
+        var target = null;
+
+        for (var index = 0; index < blocks.length; index++) {
+            var block = blocks[index];
+
+            if (normalizeSearchText(block.textContent).indexOf(needle) === -1) continue;
+
+            // نخستین بلوکِ منطبق در ترتیب سند میماند؛ اگر بلوک بعدی داخلِ همان بلوک
+            // باشد (مثل p درون blockquote) به عمیقترین بلوک میرویم تا فقط همان چشمک بزند
+            if (target && !target.contains(block)) break;
+
+            target = block;
+        }
+
+        if (!target) return;
+
+        var instant = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        function bringIntoView(behavior) {
+            target.scrollIntoView({ block: 'center', behavior: behavior });
+        }
+
+        window.requestAnimationFrame(function () {
+            target.classList.add('search-hit');
+            bringIntoView(instant ? 'auto' : 'smooth');
+        });
+
+        // بار شدن تصاویر میتواند جای بلوک را جابهجا کند؛ یک بار دیگر جای دقیق را میگیریم
+        if (document.readyState !== 'complete') {
+            window.addEventListener('load', function () {
+                bringIntoView('auto');
+            }, { once: true });
+        }
+
+        window.setTimeout(function () {
+            target.classList.remove('search-hit');
+        }, 2600);
+    })();
 
     // ---------- منوی دانلود در عرض‌های کوچک ----------
     (function initDownloadMenu() {

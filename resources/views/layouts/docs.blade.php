@@ -6,6 +6,10 @@
 <title>@yield('title', 'مستندات') | {{ config('docs.name') }}</title>
 <meta name="description" content="@yield('description', 'آموزش کامل افزونه تبدیل فروشگاه ووکامرس به اپلیکیشن موبایل')">
 <link rel="canonical" href="{{ url()->current() }}">
+    @stack('jsonld')
+    <script type="application/ld+json">{!! $siteJsonLd !!}</script>
+    <script type="application/ld+json">{!! $appJsonLd !!}</script>
+    <meta name="robots" content="@yield('robots', 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1')">
 <meta property="og:locale" content="fa_IR">
 <meta property="og:type" content="article">
 <meta property="og:title" content="@yield('title', 'مستندات') | {{ config('docs.name') }}">

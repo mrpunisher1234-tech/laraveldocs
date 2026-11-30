@@ -590,7 +590,7 @@
         if (needle.length < 2) return;
 
         var blocks = container.querySelectorAll(
-            'p, li, blockquote, pre, figcaption, h1, h2, h3, h4, td, th, dd, dt, .table-wrap, .doc-video'
+            'p, li, blockquote, pre, figcaption, h1, h2, h3, h4, td, th, dd, dt, .table-wrap'
         );
         var target = null;
 
@@ -610,21 +610,10 @@
 
         var instant = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        function bringIntoView(behavior) {
-            target.scrollIntoView({ block: 'center', behavior: behavior });
-        }
-
         window.requestAnimationFrame(function () {
             target.classList.add('search-hit');
-            bringIntoView(instant ? 'auto' : 'smooth');
+            target.scrollIntoView({ block: 'center', behavior: instant ? 'auto' : 'smooth' });
         });
-
-        // بار شدن تصاویر میتواند جای بلوک را جابهجا کند؛ یک بار دیگر جای دقیق را میگیریم
-        if (document.readyState !== 'complete') {
-            window.addEventListener('load', function () {
-                bringIntoView('auto');
-            }, { once: true });
-        }
 
         window.setTimeout(function () {
             target.classList.remove('search-hit');

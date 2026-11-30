@@ -1258,9 +1258,16 @@ a:hover {
 /* بلوکی که کاربر از جستجو به آن آمده، دو بار چشمک میزند و کمرنگ میشود.
    هالهٔ هم‌رنگ با پخش ۶px، همان حس padding چهار طرف را میدهد بدون اینکه
    چیدمان متن جابه‌جا شود (padding واقعی متن را تکان می‌دهد). */
-.search-hit {
+:where(.search-hit) {
     border-radius: var(--radius);
+}
+
+.search-hit {
     animation: search-hit-blink 2.6s ease-out both;
+}
+
+.code-block pre.search-hit {
+    border-radius: 0;
 }
 
 @keyframes search-hit-blink {

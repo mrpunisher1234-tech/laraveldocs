@@ -624,7 +624,23 @@
 
         if (!query) return;
 
-        var container = document.querySelector('.doc-body') || document.querySelector('.doc-article');
+        var targetVersion = new URLSearchParams(window.location.search).get('version');
+        var container = null;
+
+        if (targetVersion) {
+            document.querySelectorAll('.changelog-entry[data-changelog-version]').forEach(function (entry) {
+                if (!container && entry.getAttribute('data-changelog-version') === targetVersion) {
+                    container = entry;
+                }
+            });
+        }
+
+        if (!container) {
+            container = document.querySelector('.doc-body')
+                || document.querySelector('.doc-article')
+                || document.querySelector('.changelog-feed');
+        }
+
         if (!container) return;
 
         var needle = normalizeSearchText(query);
@@ -979,6 +995,69 @@
         });
     })();
 
+    // ---------- منوی دانلود کنار آخرین نسخه در صفحهٔ تغییرات نسخه ----------
+    function initChangelogDownloadMenus() {
+        var sourceMenu = document.getElementById('downloadMenu');
+        var groups = Array.prototype.slice.call(document.querySelectorAll('[data-changelog-download]'));
+
+        if (!groups.length) return;
+
+        if (!sourceMenu || !sourceMenu.children.length) {
+            groups.forEach(function (group) {
+                group.hidden = true;
+            });
+            return;
+        }
+
+        groups.forEach(function (group) {
+            var trigger = group.querySelector('.changelog-download-trigger');
+            var menu = group.querySelector('.changelog-download-menu');
+            if (!trigger || !menu) return;
+
+            menu.innerHTML = sourceMenu.innerHTML;
+            group.hidden = false;
+
+            if (group.dataset.bound === '1') return;
+            group.dataset.bound = '1';
+
+            trigger.addEventListener('click', function (event) {
+                event.stopPropagation();
+                var willOpen = menu.hidden;
+
+                document.querySelectorAll('[data-changelog-download] .changelog-download-menu').forEach(function (other) {
+                    other.hidden = true;
+                });
+                document.querySelectorAll('[data-changelog-download] .changelog-download-trigger').forEach(function (btn) {
+                    btn.setAttribute('aria-expanded', 'false');
+                });
+
+                menu.hidden = !willOpen;
+                trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            });
+        });
+    }
+
+    document.addEventListener('click', function (event) {
+        document.querySelectorAll('[data-changelog-download]').forEach(function (group) {
+            if (!group.contains(event.target)) {
+                var menu = group.querySelector('.changelog-download-menu');
+                var trigger = group.querySelector('.changelog-download-trigger');
+                if (menu) menu.hidden = true;
+                if (trigger) trigger.setAttribute('aria-expanded', 'false');
+            }
+        });
+    });
+
+    document.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape') return;
+        document.querySelectorAll('[data-changelog-download]').forEach(function (group) {
+            var menu = group.querySelector('.changelog-download-menu');
+            var trigger = group.querySelector('.changelog-download-trigger');
+            if (menu) menu.hidden = true;
+            if (trigger) trigger.setAttribute('aria-expanded', 'false');
+        });
+    });
+
     // ---------- اسکرول بی‌نهایت صفحهٔ تغییرات نسخه ----------
     var changelogObserver = null;
 
@@ -1007,10 +1086,17 @@
 
         function setStatus(text, className) {
             status.innerHTML = '';
+            if (!text) return;
             var span = document.createElement('span');
             span.className = className;
             span.textContent = text;
             status.appendChild(span);
+        }
+
+        function waitMs(ms) {
+            return new Promise(function (resolve) {
+                window.setTimeout(resolve, ms);
+            });
         }
 
         function loadMore() {
@@ -1021,7 +1107,7 @@
 
             var url = baseUrl + (baseUrl.indexOf('?') === -1 ? '?' : '&') + 'page=' + nextPage;
 
-            fetch(url, {
+            var fetchPromise = fetch(url, {
                 method: 'GET',
                 credentials: 'same-origin',
                 headers: {
@@ -1031,7 +1117,12 @@
             }).then(function (response) {
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 return response.json();
-            }).then(function (data) {
+            });
+
+            // حداقل ~۰.۸۵ ثانیه پیام «در حال بارگذاری...» نمایش داده شود تا کاربر متوجه لود شدن شود
+            Promise.all([fetchPromise, waitMs(850)]).then(function (results) {
+                var data = results[0];
+
                 if (!document.body.contains(feed)) return;
 
                 if (data && typeof data.html === 'string' && data.html.trim() !== '') {
@@ -1049,7 +1140,7 @@
                         changelogObserver = null;
                     }
                 } else {
-                    setStatus('در حال بارگذاری نسخه‌های قدیمی‌تر...', 'changelog-loading');
+                    setStatus('', '');
                 }
             }).catch(function () {
                 if (!document.body.contains(status)) return;
@@ -1059,7 +1150,7 @@
             });
         }
 
-        // تا پایان ریست اسکرول در ناوبری نرم صبر می‌کند تا صفحهٔ ۲ پیش از موعد لود نشود
+        // تا پایان ریست اسکرول در ناوبری نرم صبر می‌کند؛ با rootMargin=80px فقط نزدیک انتهای لیست تریگر می‌شود
         window.requestAnimationFrame(function () {
             if (!document.body.contains(sentinel) || !hasMore) return;
 
@@ -1067,7 +1158,7 @@
                 entries.forEach(function (entry) {
                     if (entry.isIntersecting) loadMore();
                 });
-            }, { root: root, rootMargin: '400px 0px' });
+            }, { root: root, rootMargin: '0px 0px 80px 0px' });
 
             changelogObserver.observe(sentinel);
         });
@@ -1086,6 +1177,7 @@
         initToc();
         initTocTop();
         initSearchHighlight();
+        initChangelogDownloadMenus();
         initChangelogInfiniteScroll();
     }
 

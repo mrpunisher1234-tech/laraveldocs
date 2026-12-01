@@ -190,7 +190,7 @@ a:hover {
 .header-nav {
     display: none;
     align-items: center;
-    gap: 4px;
+    gap: 10px;
 }
 
 .nav-link {
@@ -2500,15 +2500,19 @@ body.changelog-route .content-main {
 }
 
 .changelog-version-pill {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
     border-radius: 9999px;
-    border: 1px solid var(--fg);
+    border: 1px solid var(--border);
     background: var(--bg);
     color: var(--fg);
-    padding: 2px 10px;
-    font-family: var(--font-mono);
-    font-size: 0.875rem;
-    line-height: 1.4;
+    padding: 0 12px;
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1;
     direction: ltr;
 }
 
@@ -2517,26 +2521,31 @@ body.changelog-route .content-main {
     color: var(--muted-fg);
 }
 
-.changelog-download-btn {
+.changelog-download-group {
+    position: relative;
     display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    height: 2rem;
-    border-radius: 9999px;
-    border: 1px solid var(--border);
-    background: var(--bg);
-    color: var(--fg);
-    padding: 0 1rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-    text-decoration: none;
-    transition: background 0.15s, border-color 0.15s;
+    flex-shrink: 0;
 }
 
-.changelog-download-btn:hover {
-    background: var(--muted);
+.changelog-download-group[hidden] {
+    display: none;
+}
+
+.changelog-download-trigger {
+    gap: 8px;
+    padding: 0 14px 0 12px;
+}
+
+.changelog-download-trigger:hover,
+.changelog-download-trigger[aria-expanded='true'] {
     border-color: #d4d4d8;
-    text-decoration: none;
+    background: var(--muted);
+    color: var(--fg);
+}
+
+.changelog-download-menu {
+    left: 0;
+    right: auto;
 }
 
 .changelog-title {

@@ -15,9 +15,7 @@
     <div class="changelog-sentinel" id="changelogSentinel" aria-hidden="true"></div>
 
     <div class="changelog-status" id="changelogStatus" role="status" aria-live="polite">
-        @if ($hasMore)
-        <span class="changelog-loading">در حال بارگذاری نسخه‌های قدیمی‌تر...</span>
-        @else
+        @if (! $hasMore)
         <span class="changelog-end">همه نسخه‌ها نمایش داده شد</span>
         @endif
     </div>

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Changelog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\View\View;
 
 class ChangelogController extends Controller
@@ -69,7 +70,7 @@ class ChangelogController extends Controller
             'is_published' => ['nullable'],
         ]);
 
-        $data['released_at'] = \Illuminate\Support\Carbon::parse($data['released_at'])->toDateString();
+        $data['released_at'] = Carbon::parse($data['released_at'])->toDateString();
         $data['is_published'] = $request->boolean('is_published');
 
         return $data;

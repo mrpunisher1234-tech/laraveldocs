@@ -26,24 +26,20 @@ class ChangelogTest extends TestCase
         $response->assertOk()
             ->assertSeeText('تغییرات نسخه')
             ->assertSeeText('مستندات')
-            // صفحهٔ اول: سه نسخهٔ جدیدتر
-            ->assertSeeText('۴.۱.۲')
-            ->assertSeeText('۴.۰.۰')
-            ->assertSeeText('۳.۱۹.۱')
-            // نسخه‌های صفحهٔ دوم نباید در رندر اولیه باشند
-            ->assertDontSeeText('۳.۱۸.۲');
+            ->assertSeeText('۱.۰.۰')
+            ->assertSeeText('۰.۹.۰')
+            ->assertSeeText('۰.۸.۰')
+            ->assertDontSeeText('۰.۶.۵');
     }
 
     public function test_changelog_page_keeps_right_sidebar_and_hides_left_toc(): void
     {
         $response = $this->get(route('changelog.index'));
 
-        // سایدبار راست سایت باید بماند
         $response->assertSee('id="sidebar"', false)
-            ->assertSee('class="sidebar"', false);
-
-        // ستون «در این صفحه» (سمت چپ) روی این مسیر حذف می‌شود
-        $response->assertSee('changelog-route', false)
+            ->assertSee('class="sidebar"', false)
+            ->assertSee('sidebar-mobile-nav', false)
+            ->assertSee('changelog-route', false)
             ->assertDontSee('class="toc"', false);
     }
 
@@ -56,14 +52,14 @@ class ChangelogTest extends TestCase
             ->assertSee('changelog-feed', false);
     }
 
-    public function test_changelog_page_shows_version_pill_date_and_download_button(): void
+    public function test_changelog_page_shows_persian_version_pill_date_and_download_dropdown_container(): void
     {
         $response = $this->get(route('changelog.index'));
 
         $response->assertSee('changelog-version-pill', false)
-            ->assertSee('4.1.2', false)
+            ->assertSeeText('۱.۰.۰')
             ->assertSee('changelog-date', false)
-            ->assertSee('changelog-download-btn', false)
+            ->assertSee('data-changelog-download', false)
             ->assertSee('دانلود');
     }
 
@@ -82,11 +78,8 @@ class ChangelogTest extends TestCase
         $this->assertArrayHasKey('next_page', $data);
         $this->assertArrayHasKey('has_more', $data);
 
-        // صفحهٔ دوم هم باید نسخه‌های خودش را داشته باشد
         $this->assertStringContainsString('changelog-entry', $data['html']);
-        $this->assertStringContainsString('3.18.2', $data['html']);
-
-        // با ۸ نسخه و ۳ نسخه در هر صفحه، صفحهٔ سوم آخرین صفحه است
+        $this->assertStringContainsString('0.6.5', $data['html']);
         $this->assertTrue($data['has_more']);
         $this->assertSame(3, $data['next_page']);
 
@@ -97,14 +90,47 @@ class ChangelogTest extends TestCase
 
         $this->assertFalse($last['has_more']);
         $this->assertNull($last['next_page']);
-        $this->assertStringContainsString('3.15.3', $last['html']);
+        $this->assertStringContainsString('0.0.1', $last['html']);
+    }
+
+    public function test_changelog_partial_request_returns_fragment_for_soft_navigation(): void
+    {
+        $response = $this->get(route('changelog.index'), [
+            'X-Docs-Partial' => '1',
+            'X-Requested-With' => 'XMLHttpRequest',
+            'Accept' => 'application/json',
+        ]);
+
+        $response->assertOk()
+            ->assertJsonPath('is_changelog', true);
+
+        $this->assertStringContainsString('changelog-feed', $response->json('html'));
+    }
+
+    public function test_api_search_includes_matching_changelog_releases_and_version_query_loads_target(): void
+    {
+        $search = $this->getJson(route('docs.api-search', ['q' => 'تایمر']))
+            ->assertOk()
+            ->json('results');
+
+        $match = collect($search)->firstWhere('group', 'تغییرات نسخه');
+        $this->assertNotNull($match);
+        $this->assertStringContainsString('version=0.8.0', $match['url']);
+
+        // باز کردن مستقیم صفحه با پارامتر version باید نسخه قدیمی‌تر (مثل 0.0.1) را هم در HTML داشته باشد
+        $this->get(route('changelog.index', ['version' => '0.0.1', 'hl' => 'فلاتر']))
+            ->assertOk()
+            ->assertSeeText('۰.۰.۱');
     }
 
     public function test_unpublished_releases_are_not_shown(): void
     {
-        Changelog::where('version', '4.1.2')->update(['is_published' => false]);
+        Changelog::where('version', '1.0.0')->update(['is_published' => false]);
 
-        $this->get(route('changelog.index'))->assertOk()->assertDontSeeText('۴.۱.۲');
+        // هدر خودش «نسخه ۱.۰.۰» را نشان می‌دهد، پس باید پیل نسخهٔ انتشار بررسی شود
+        $this->get(route('changelog.index'))
+            ->assertOk()
+            ->assertDontSee('changelog-version-pill">۱.۰.۰', false);
     }
 
     public function test_admin_changelog_routes_require_authentication(): void
@@ -120,31 +146,34 @@ class ChangelogTest extends TestCase
 
         $this->actingAs($user)->get('/admin/changelogs')->assertOk()->assertSeeText('نسخه‌ها');
 
-        $this->actingAs($user)->get('/admin/changelogs/create')->assertOk()->assertSeeText('نسخه جدید');
+        $this->actingAs($user)->get('/admin/changelogs/create')
+            ->assertOk()
+            ->assertSeeText('نسخه جدید')
+            ->assertDontSee('name="download_url"', false);
 
         $this->actingAs($user)->post('/admin/changelogs', [
-            'version' => '5.0.0',
-            'title' => 'نسخه ۵.۰.۰',
-            'released_at' => '2026-11-20',
+            'version' => '1.1.0',
+            'title' => 'نسخه ۱.۱.۰',
+            'released_at' => '2026-12-10',
             'content' => '## قابلیت‌های جدید',
             'is_published' => '1',
         ])->assertRedirect(route('admin.changelogs.index'));
 
-        $created = Changelog::where('version', '5.0.0')->firstOrFail();
+        $created = Changelog::where('version', '1.1.0')->firstOrFail();
 
-        $this->assertSame('نسخه ۵.۰.۰', $created->title);
+        $this->assertSame('نسخه ۱.۱.۰', $created->title);
         $this->assertTrue($created->is_published);
-        $this->assertSame('2026-11-20', $created->released_at->toDateString());
+        $this->assertSame('2026-12-10', $created->released_at->toDateString());
 
         $this->actingAs($user)->put('/admin/changelogs/'.$created->id, [
-            'version' => '5.0.1',
-            'title' => 'نسخه ۵.۰.۱',
-            'released_at' => '2026-11-25',
+            'version' => '1.1.1',
+            'title' => 'نسخه ۱.۱.۱',
+            'released_at' => '2026-12-15',
             'content' => '## اصلاحات',
             'is_published' => '1',
         ])->assertRedirect(route('admin.changelogs.index'));
 
-        $this->assertSame('5.0.1', $created->fresh()->version);
+        $this->assertSame('1.1.1', $created->fresh()->version);
 
         $this->actingAs($user)->delete('/admin/changelogs/'.$created->id)
             ->assertRedirect(route('admin.changelogs.index'));

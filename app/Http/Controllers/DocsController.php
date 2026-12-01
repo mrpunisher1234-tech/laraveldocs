@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Changelog;
 use App\Models\DocGroup;
 use App\Support\Persian;
 use App\Models\DocPage;
@@ -159,6 +160,29 @@ class DocsController extends Controller
             ->limit(8)
             ->get();
 
+        // جستجو در تغییرات نسخه هم انجام می‌شود (هم‌خوان با فرمت ارقام فارسی/لاتین)
+        $latinQ = Persian::searchKey($q);
+        $changelogLike = $this->searchPattern($latinQ);
+
+        $changelogs = Changelog::published()
+            ->where(fn ($query) => $query
+                ->where('version', 'like', $changelogLike)
+                ->orWhere('title', 'like', $like)
+                ->orWhere('content', 'like', $like))
+            ->orderByDesc('released_at')
+            ->orderByDesc('id')
+            ->limit(4)
+            ->get()
+            ->map(fn (Changelog $release) => [
+                'title' => $release->title,
+                'group' => 'تغییرات نسخه',
+                'url' => route('changelog.index', [
+                    'version' => $release->version,
+                    'hl' => $q,
+                ]),
+                'snippet' => $this->snippet($release->content, $q),
+            ]);
+
         return response()->json([
             'results' => $pages->map(fn (DocPage $page) => [
                 'title' => $page->title,
@@ -167,7 +191,7 @@ class DocsController extends Controller
                 'snippet' => $page->summary && mb_stripos($page->content, $q) === false
                     ? $page->summary
                     : $this->snippet($page->content, $q),
-            ])->values(),
+            ])->concat($changelogs)->take(8)->values(),
         ]);
     }
 

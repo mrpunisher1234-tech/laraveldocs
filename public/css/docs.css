@@ -2690,3 +2690,57 @@ body.changelog-route .content-main {
         font-size: 1.5rem;
     }
 }
+
+/* افکت محو شدن ملایم صفحه تغییرات نسخه هنگام ناوبری نرم */
+.content-main > .changelog-page {
+    transition: opacity 0.12s ease;
+}
+
+.content-main.is-navigating > .changelog-page {
+    opacity: 0.55;
+}
+
+/* ناوبری موبایل بین مستندات و تغییرات نسخه داخل منوی همبرگری */
+.sidebar-mobile-nav {
+    display: flex;
+    gap: 6px;
+    padding: 8px 16px 12px;
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.sidebar-mobile-link {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 32px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted-fg);
+    background: var(--bg);
+    text-decoration: none;
+    transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+}
+
+.sidebar-mobile-link:hover {
+    color: var(--fg);
+    background: var(--muted);
+    text-decoration: none;
+}
+
+.sidebar-mobile-link.active,
+.sidebar-mobile-link.active:hover {
+    color: var(--fg);
+    background: var(--muted);
+    border-color: #d4d4d8;
+    font-weight: 600;
+}
+
+@media (min-width: 1024px) {
+    .sidebar-mobile-nav {
+        display: none;
+    }
+}

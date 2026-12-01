@@ -979,6 +979,100 @@
         });
     })();
 
+    // ---------- اسکرول بی‌نهایت صفحهٔ تغییرات نسخه ----------
+    var changelogObserver = null;
+
+    function initChangelogInfiniteScroll() {
+        if (changelogObserver) {
+            changelogObserver.disconnect();
+            changelogObserver = null;
+        }
+
+        var feed = document.getElementById('changelogFeed');
+        var sentinel = document.getElementById('changelogSentinel');
+        var status = document.getElementById('changelogStatus');
+
+        if (!feed || !sentinel || !status || !window.fetch || !window.IntersectionObserver) return;
+
+        var baseUrl = feed.getAttribute('data-changelog-url');
+        var nextPage = parseInt(feed.getAttribute('data-next-page') || '0', 10);
+        var hasMore = feed.getAttribute('data-has-more') === '1';
+        var isLoading = false;
+
+        if (!hasMore || !nextPage) return;
+
+        // اسکرول این صفحه داخل .content-scroll انجام می‌شود (shell overflow:hidden دارد)، نه روی پنجره
+        var scrollRoot = document.querySelector('.content-scroll');
+        var root = scrollRoot || null;
+
+        function setStatus(text, className) {
+            status.innerHTML = '';
+            var span = document.createElement('span');
+            span.className = className;
+            span.textContent = text;
+            status.appendChild(span);
+        }
+
+        function loadMore() {
+            if (isLoading || !hasMore || !nextPage) return;
+
+            isLoading = true;
+            setStatus('در حال بارگذاری نسخه‌های قدیمی‌تر...', 'changelog-loading');
+
+            var url = baseUrl + (baseUrl.indexOf('?') === -1 ? '?' : '&') + 'page=' + nextPage;
+
+            fetch(url, {
+                method: 'GET',
+                credentials: 'same-origin',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
+                }
+            }).then(function (response) {
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                return response.json();
+            }).then(function (data) {
+                if (!document.body.contains(feed)) return;
+
+                if (data && typeof data.html === 'string' && data.html.trim() !== '') {
+                    feed.insertAdjacentHTML('beforeend', data.html);
+                }
+
+                hasMore = !!(data && data.has_more);
+                nextPage = data && data.next_page ? parseInt(data.next_page, 10) : 0;
+
+                if (!hasMore) {
+                    setStatus('همه نسخه‌ها نمایش داده شد', 'changelog-end');
+
+                    if (changelogObserver) {
+                        changelogObserver.disconnect();
+                        changelogObserver = null;
+                    }
+                } else {
+                    setStatus('در حال بارگذاری نسخه‌های قدیمی‌تر...', 'changelog-loading');
+                }
+            }).catch(function () {
+                if (!document.body.contains(status)) return;
+                setStatus('بارگذاری نسخه‌های قدیمی‌تر ناموفق بود. دوباره تلاش کنید.', 'changelog-error');
+            }).finally(function () {
+                isLoading = false;
+            });
+        }
+
+        // تا پایان ریست اسکرول در ناوبری نرم صبر می‌کند تا صفحهٔ ۲ پیش از موعد لود نشود
+        window.requestAnimationFrame(function () {
+            if (!document.body.contains(sentinel) || !hasMore) return;
+
+            changelogObserver = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    if (entry.isIntersecting) loadMore();
+                });
+            }, { root: root, rootMargin: '400px 0px' });
+
+            changelogObserver.observe(sentinel);
+        });
+    }
+
     // ---------- راه‌اندازی رفتارهای وابسته به محتوای صفحه ----------
     // پس از هر تعویض محتوا (ناوبری بدون رفرش) دوباره اجرا می‌شود.
     function initPageWidgets() {
@@ -992,6 +1086,7 @@
         initToc();
         initTocTop();
         initSearchHighlight();
+        initChangelogInfiniteScroll();
     }
 
     // ساختن نسخهٔ تازه از scriptهای درون‌ریزی‌شده تا مرورگر اجرایشان کند
@@ -1019,7 +1114,7 @@
         var sidebarNav = document.getElementById('sidebarNav');
         var contentScroller = document.querySelector('.content-scroll');
         var siteHeader = document.querySelector('.site-header');
-        var headerNavLink = document.querySelector('.header-nav .nav-link');
+        var headerNavLink = document.querySelector('.header-nav .nav-link:not([href*="/changelog"])');
         var changelogLink = document.querySelector('.header-nav .nav-link[href*="/changelog"]');
 
         if (!mainContent || !window.fetch || !window.history || !window.history.pushState) return;
@@ -1061,7 +1156,44 @@
             return /^\/changelog(\/|$)/.test(pathname) ? 'changelog' : 'nav';
         }
 
+        function syncActiveNavState(tab) {
+            var isChangelog = tab === 'changelog';
+
+            if (headerNavLink) {
+                headerNavLink.classList.toggle('active', !isChangelog);
+                if (isChangelog) {
+                    headerNavLink.removeAttribute('aria-current');
+                } else {
+                    headerNavLink.setAttribute('aria-current', 'page');
+                }
+            }
+
+            if (changelogLink) {
+                changelogLink.classList.toggle('active', isChangelog);
+                if (isChangelog) {
+                    changelogLink.setAttribute('aria-current', 'page');
+                } else {
+                    changelogLink.removeAttribute('aria-current');
+                }
+            }
+
+            document.querySelectorAll('.sidebar-mobile-link').forEach(function (link) {
+                var linkPath = new URL(link.href, window.location.href).pathname;
+                var linkIsChangelog = /^\/changelog(\/|$)/.test(linkPath);
+                var active = linkIsChangelog === isChangelog;
+
+                link.classList.toggle('active', active);
+                if (active) {
+                    link.setAttribute('aria-current', 'page');
+                } else {
+                    link.removeAttribute('aria-current');
+                }
+            });
+        }
+
         function positionHeaderIndicator(animate) {
+            syncActiveNavState(activeHeaderTab);
+
             if (!siteHeader) return;
 
             var indicator = ensureHeaderIndicator();
@@ -1136,8 +1268,8 @@
             }
 
             if (url.origin !== window.location.origin) return false;
-            // /docs (فهرست/برند) هم مثل صفحات مستند با ناوبری نرم باز می‌شود
-            if (!/^\/docs(\/[^/]+\/[^/]+)?$/.test(url.pathname)) return false;
+            // /docs و /changelog و صفحات مستندات با ناوبری نرم و بدون رفرش باز می‌شوند
+            if (!/^(\/docs(\/[^/]+\/[^/]+)?|\/changelog)\/?$/.test(url.pathname)) return false;
 
             // در همان صفحه، تنها لنگر (#sec-2) → پرش طبیعی مرورگر
             if (url.pathname + url.search === renderedKey && url.hash) return false;
@@ -1284,6 +1416,10 @@
                     throw new Error('Invalid partial payload');
                 }
 
+                // هماهنگ‌سازی کلاس مسیر changelog با مقصد تازه تا .toc درست نمایش/مخفی شود
+                var isChangelog = !!(data.is_changelog || /^\/changelog(\/|$)/.test(finalUrl.pathname));
+                document.body.classList.toggle('changelog-route', isChangelog);
+
                 mainContent.innerHTML = data.html;
                 mainContent.classList.remove('is-navigating');
 
@@ -1295,7 +1431,7 @@
 
                 renderedKey = finalUrl.pathname + finalUrl.search;
 
-                var currentTab = nextTab || activeHeaderTab || 'nav';
+                var currentTab = nextTab || headerTabForPath(finalUrl.pathname);
 
                 if (addToHistory) {
                     // موقعیت صفحهٔ فعلی روی همان ورودی تاریخچه ذخیره میشود تا Back دقیق برگردد
@@ -1389,7 +1525,7 @@
                 return; // فقط لنگر همان صفحه
             }
 
-            if (!/^\/docs(\/[^/]+\/[^/]+)?$/.test(url.pathname)) {
+            if (!/^(\/docs(\/[^/]+\/[^/]+)?|\/changelog)\/?$/.test(url.pathname)) {
                 window.location.href = url.href; // برگشت به صفحهٔ غیرجزئی → بارگذاری کامل
                 return;
             }

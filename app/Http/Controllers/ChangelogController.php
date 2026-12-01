@@ -34,20 +34,46 @@ class ChangelogController extends Controller
             'html' => $item->renderedContent(),
         ])->all();
 
-        // درخواست‌های ای‌ایکس فقط تکهٔ HTML و وضعیت صفحه‌بندی را می‌گیرند
+        $hasMore = $paginator->hasMorePages();
+        $nextPage = $hasMore ? $paginator->currentPage() + 1 : null;
+
+        // ناوبری نرم بین صفحات مستندات و تغییرات نسخه
+        if ($request->header('X-Docs-Partial') === '1') {
+            $pageUrl = route('changelog.index');
+
+            return response()
+                ->json([
+                    'html' => view('docs.partials.changelog-fragment', [
+                        'entries' => $entries,
+                        'hasMore' => $hasMore,
+                        'nextPage' => $nextPage,
+                    ])->render(),
+                    'title' => 'تغییرات نسخه | '.config('docs.name'),
+                    'description' => 'فهرست نسخه‌های منتشرشدهٔ '.config('docs.name').' همراه با قابلیت‌های جدید و رفع باگ‌ها',
+                    'robots' => config('docs.robots'),
+                    'canonical' => $pageUrl,
+                    'page_title' => 'تغییرات نسخه',
+                    'page_url' => $pageUrl,
+                    'is_changelog' => true,
+                    'jsonld' => [],
+                ])
+                ->header('Vary', 'X-Docs-Partial');
+        }
+
+        // درخواست‌های اسکرول بی‌نهایت فقط تکهٔ HTML نسخه‌ها و وضعیت صفحه‌بندی را می‌گیرند
         if ($this->wantsJson($request)) {
             return response()->json([
                 'html' => view('docs.partials.changelog-entries', ['entries' => $entries])->render(),
-                'next_page' => $paginator->hasMorePages() ? $paginator->currentPage() + 1 : null,
-                'has_more' => $paginator->hasMorePages(),
+                'next_page' => $nextPage,
+                'has_more' => $hasMore,
             ])->header('Vary', 'X-Requested-With, Accept');
         }
 
         return view('docs.changelog', [
             'entries' => $entries,
             'currentPage' => $paginator->currentPage(),
-            'hasMore' => $paginator->hasMorePages(),
-            'nextPage' => $paginator->hasMorePages() ? $paginator->currentPage() + 1 : null,
+            'hasMore' => $hasMore,
+            'nextPage' => $nextPage,
             'nav' => $this->navigation(),
         ]);
     }

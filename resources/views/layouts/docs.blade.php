@@ -177,6 +177,10 @@
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
             </button>
         </div>
+        <nav class="sidebar-mobile-nav" aria-label="ناوبری بخش‌ها">
+            <a href="{{ route('docs.index') }}" @class(['sidebar-mobile-link', 'active' => request()->routeIs('docs.*')]) @if (request()->routeIs('docs.*')) aria-current="page" @endif>مستندات</a>
+            <a href="{{ route('changelog.index') }}" @class(['sidebar-mobile-link', 'active' => request()->routeIs('changelog.*')]) @if (request()->routeIs('changelog.*')) aria-current="page" @endif>تغییرات نسخه</a>
+        </nav>
         <nav class="sidebar-nav" id="sidebarNav" aria-label="صفحه‌های مستندات">
             @foreach ($nav as $section)
             <div class="nav-group">

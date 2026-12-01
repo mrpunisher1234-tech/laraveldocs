@@ -190,6 +190,20 @@ class ChangelogTest extends TestCase
         ]);
     }
 
+    public function test_api_search_matches_full_sentences_with_bold_or_inline_code(): void
+    {
+        $boldQuery = 'انتشار نسخه پایدار و رسمی اپ ساز وردپرس برای ویندوز، مک و لینوکس';
+        $boldMatch = collect($this->getJson(route('docs.api-search', ['q' => $boldQuery]))->assertOk()->json('results'))
+            ->firstWhere('group', 'تغییرات نسخه');
+        $this->assertNotNull($boldMatch);
+
+        $codeQuery = 'پشتیبانی کامل از ساخت خروجی نهایی APK و AAB آماده انتشار در کافه‌بازار، مایکت و گوگل‌پلی';
+        $codeMatch = collect($this->getJson(route('docs.api-search', ['q' => $codeQuery]))->assertOk()->json('results'))
+            ->firstWhere('group', 'تغییرات نسخه');
+        $this->assertNotNull($codeMatch);
+        $this->assertStringContainsString('version=1.0.0', $codeMatch['url']);
+    }
+
     private function makeUser(): User
     {
         return User::create([

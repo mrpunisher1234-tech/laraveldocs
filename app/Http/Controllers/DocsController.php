@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Changelog;
 use App\Models\DocGroup;
-use App\Support\Persian;
 use App\Models\DocPage;
+use App\Support\Persian;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -69,8 +69,6 @@ class DocsController extends Controller
             ],
         ];
 
-        // ناوبری بدون رفرش: فقط تکهٔ داخل #main-content برگردانده می‌شود.
-        // درخواست‌های عادی (مرورگر، خزنده، بازکردن مستقیم نشانی) همان ویوی کامل را می‌گیرند.
         if ($request->header('X-Docs-Partial') === '1') {
             return response()
                 ->json([
@@ -87,7 +85,6 @@ class DocsController extends Controller
                     'page_title' => $page->title,
                     'page_url' => $pageUrl,
                     'page_id' => $page->id,
-                    // دادهٔ ساختاریافته هم مثل نسخهٔ کامل سرور، مخصوص همین صفحه برگردانده می‌شود
                     'jsonld' => [
                         json_encode($techArticle, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT),
                         json_encode($breadcrumb, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT),
@@ -111,20 +108,17 @@ class DocsController extends Controller
     {
         $q = trim((string) $request->query('q', ''));
         $results = collect();
+        $needle = $this->matchKey($q);
 
-        if (mb_strlen($q) >= 2 && mb_strlen($q) <= 100) {
-            $like = $this->searchPattern($q);
-
+        if (mb_strlen($q) >= 2 && mb_strlen($q) <= 100 && $needle !== '') {
             $results = DocPage::published()
                 ->with('group')
-                ->where(fn ($query) => $query
-                    ->where('title', 'like', $like)
-                    ->orWhere('summary', 'like', $like)
-                    ->orWhere('content', 'like', $like))
                 ->orderBy('group_id')
                 ->orderBy('sort_order')
-                ->limit(30)
                 ->get()
+                ->filter(fn (DocPage $page) => $this->pageMatches($page, $needle))
+                ->take(30)
+                ->values()
                 ->map(fn (DocPage $page) => [
                     'page' => $page,
                     'url' => $this->resultUrl($page, $q),
@@ -147,32 +141,38 @@ class DocsController extends Controller
             return response()->json(['results' => []]);
         }
 
-        $like = $this->searchPattern($q);
+        $needle = $this->matchKey($q);
+
+        if ($needle === '') {
+            return response()->json(['results' => []]);
+        }
 
         $pages = DocPage::published()
             ->with('group:id,title,slug')
-            ->where(fn ($query) => $query
-                ->where('title', 'like', $like)
-                ->orWhere('summary', 'like', $like)
-                ->orWhere('content', 'like', $like))
             ->orderBy('group_id')
             ->orderBy('sort_order')
-            ->limit(8)
-            ->get();
+            ->get()
+            ->filter(fn (DocPage $page) => $this->pageMatches($page, $needle))
+            ->values()
+            ->map(function (DocPage $page) use ($q, $needle) {
+                $inContent = str_contains($this->matchKey($this->plainText($page->content)), $needle);
 
-        // جستجو در تغییرات نسخه هم انجام می‌شود (هم‌خوان با فرمت ارقام فارسی/لاتین)
-        $latinQ = Persian::searchKey($q);
-        $changelogLike = $this->searchPattern($latinQ);
+                return [
+                    'title' => $page->title,
+                    'group' => $page->group?->title ?? '',
+                    'url' => $this->resultUrl($page, $q),
+                    'snippet' => $page->summary && ! $inContent
+                        ? $page->summary
+                        : $this->snippet($page->content, $q),
+                ];
+            });
 
         $changelogs = Changelog::published()
-            ->where(fn ($query) => $query
-                ->where('version', 'like', $changelogLike)
-                ->orWhere('title', 'like', $like)
-                ->orWhere('content', 'like', $like))
             ->orderByDesc('released_at')
             ->orderByDesc('id')
-            ->limit(4)
             ->get()
+            ->filter(fn (Changelog $release) => $this->changelogMatches($release, $needle))
+            ->values()
             ->map(fn (Changelog $release) => [
                 'title' => $release->title,
                 'group' => 'تغییرات نسخه',
@@ -183,16 +183,26 @@ class DocsController extends Controller
                 'snippet' => $this->snippet($release->content, $q),
             ]);
 
+        $pickedChangelogs = $changelogs->take(max(2, 8 - $pages->count()));
+        $pickedPages = $pages->take(8 - $pickedChangelogs->count());
+
         return response()->json([
-            'results' => $pages->map(fn (DocPage $page) => [
-                'title' => $page->title,
-                'group' => $page->group->title,
-                'url' => $this->resultUrl($page, $q),
-                'snippet' => $page->summary && mb_stripos($page->content, $q) === false
-                    ? $page->summary
-                    : $this->snippet($page->content, $q),
-            ])->concat($changelogs)->take(8)->values(),
+            'results' => $pickedPages->concat($pickedChangelogs)->take(8)->values(),
         ]);
+    }
+
+    private function pageMatches(DocPage $page, string $needle): bool
+    {
+        return str_contains($this->matchKey($page->title), $needle)
+            || str_contains($this->matchKey((string) $page->summary), $needle)
+            || str_contains($this->matchKey($this->plainText($page->content)), $needle);
+    }
+
+    private function changelogMatches(Changelog $release, string $needle): bool
+    {
+        return str_contains($this->matchKey($release->version), $needle)
+            || str_contains($this->matchKey($release->title), $needle)
+            || str_contains($this->matchKey($this->plainText($release->content)), $needle);
     }
 
     /**
@@ -213,22 +223,6 @@ class DocsController extends Controller
             ->all();
     }
 
-    private function searchPattern(string $query): string
-    {
-        return '%'.str_replace(
-            ['\\', '%', '_'],
-            ['\\\\', '\\%', '\\_'],
-            $query
-        ).'%';
-    }
-
-    /**
-     * نشانی صفحهٔ مقصدِ یک نتیجهٔ جستجو
-     *
-     * اگر عبارت داخل متن صفحه باشد، پارامتر hl به نشانی اضافه میشود تا صفحهٔ مقصد
-     * خودش را تا همان بلوک اسکرول کند و آن را برای کاربر چشمک بزند. اگر عبارت فقط در
-     * عنوان یا خلاصه آمده باشد، نشانی ساده برمیگردد تا پرش بیهدف رخ ندهد.
-     */
     private function resultUrl(DocPage $page, string $query): string
     {
         $needle = $this->matchKey($query);
@@ -240,32 +234,29 @@ class DocsController extends Controller
         return $page->url().'?hl='.rawurlencode($query);
     }
 
-    /**
-     * کلید مقایسهٔ سهلگیرانه: مستقل از نیمفاصله، فاصلههای تکراری، نویسههای کنترلی
-     * جهتدهی، بزرگی/کوچکی حروف و شکل ارقام.
-     *
-     * همان قاعدهای است که در public/js/docs.js با تابع normalizeSearchText تکرار شده؛
-     * اگر یکی را تغییر دادید، دیگری را هم بهروز کنید.
-     */
     private function matchKey(string $value): string
     {
         $key = Persian::searchKey($value);
+        $key = str_replace("\u{00A0}", ' ', $key);
         $key = preg_replace('/[\x{200b}-\x{200f}\x{202a}-\x{202e}]/u', '', $key) ?? $key;
 
-        return mb_strtolower((string) preg_replace('/\s+/u', ' ', $key));
+        return trim(mb_strtolower((string) preg_replace('/\s+/u', ' ', $key)));
     }
 
     /**
-     * متن سادهٔ صفحه: نشانههای مارکداون و بازماندهٔ محتوای قدیمی وردپرس پاک میشود
-     * تا عبارتی که کاربر میبیند با متن خامِ ذخیرهشده قابل مقایسه باشد.
+     * متن سادهٔ صفحه بدون نشانه‌های مارک‌داون؛
+     * نشانه‌های درون‌خطی (**بولد** و `کد`) بدون فاصلهٔ اضافه حذف می‌شوند تا کپی مستقیم جمله کار کند.
      */
     private function plainText(string $content): string
     {
-        $plain = preg_replace('/```.*?```/s', ' ', $content) ?? $content;
+        $plain = html_entity_decode($content, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $plain = str_replace("\u{00A0}", ' ', $plain);
+        $plain = preg_replace('/^\s*```.*$/m', ' ', $plain) ?? $plain;
         $plain = preg_replace('/\[([^\]]+)]\([^)]+\)/u', '$1', $plain) ?? $plain;
         $plain = preg_replace('/^\s*\|?(?:\s*:?-{2,}:?\s*\|?)+\s*$/m', ' ', $plain) ?? $plain;
-        $plain = preg_replace('/[#*`>\[\]()|]/u', ' ', $plain) ?? $plain;
-        // بازماندهٔ نشانههای اندازهٔ قلم و تراز از محتوای قدیمی: ckfs14Start، ckalrightEnd، ⟦fs:14px⟧
+        $plain = preg_replace('/[*`~]/u', '', $plain) ?? $plain;
+        $plain = preg_replace('/^\s*(?:#{1,6}\s*|>\s*|[-+]\s+|\d+[.)]\s+)/m', ' ', $plain) ?? $plain;
+        $plain = str_replace('|', ' ', $plain);
         $plain = preg_replace('/ckal(?:left|right|center|justify)End|ckfs\d{1,2}Start|ckfsEnd|⟦\/?[^⟧]*⟧/u', ' ', $plain) ?? $plain;
 
         return trim((string) preg_replace('/\s+/u', ' ', $plain));
@@ -274,7 +265,10 @@ class DocsController extends Controller
     private function snippet(string $content, string $query): string
     {
         $plain = $this->plainText($content);
-        $position = mb_stripos(Persian::searchKey($plain), Persian::searchKey($query));
+        $normalizedQuery = trim((string) preg_replace('/\s+/u', ' ', Persian::searchKey($query)));
+        $position = $normalizedQuery !== ''
+            ? mb_stripos(Persian::searchKey($plain), $normalizedQuery)
+            : false;
 
         if ($position === false) {
             return mb_substr($plain, 0, 180);
@@ -283,7 +277,6 @@ class DocsController extends Controller
         $start = max(0, $position - 60);
         $text = mb_substr($plain, $start, 180);
 
-        // هماهنگ با نمایش صفحه، ارقام بخش برگزیده هم فارسی میشوند
         return ($start > 0 ? '...' : '').Persian::digits($text).(mb_strlen($plain) > $start + 180 ? '...' : '');
     }
 }

@@ -1103,7 +1103,7 @@
             if (isLoading || !hasMore || !nextPage) return;
 
             isLoading = true;
-            setStatus('در حال بارگذاری نسخه‌های قدیمی‌تر...', 'changelog-loading');
+            setStatus('در حال بارگذاری نسخه‌های قدیمی‌تر', 'changelog-loading');
 
             var url = baseUrl + (baseUrl.indexOf('?') === -1 ? '?' : '&') + 'page=' + nextPage;
 

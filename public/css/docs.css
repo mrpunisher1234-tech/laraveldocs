@@ -2660,12 +2660,12 @@ body.changelog-route .content-main {
     text-align: center;
 }
 
-.changelog-loading::before {
+.changelog-loading::after {
     content: '';
     display: inline-block;
     width: 0.875rem;
     height: 0.875rem;
-    margin-inline-end: 0.5rem;
+    margin-inline-start: 0.5rem;
     border: 2px solid var(--border);
     border-top-color: var(--primary);
     border-radius: 9999px;
@@ -2684,7 +2684,7 @@ body.changelog-route .content-main {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .changelog-loading::before {
+    .changelog-loading::after {
         animation: none;
     }
 }

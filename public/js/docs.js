@@ -1019,8 +1019,8 @@
         var sidebarNav = document.getElementById('sidebarNav');
         var contentScroller = document.querySelector('.content-scroll');
         var siteHeader = document.querySelector('.site-header');
-        var brandLink = document.querySelector('.header-start .brand');
         var headerNavLink = document.querySelector('.header-nav .nav-link');
+        var changelogLink = document.querySelector('.header-nav .nav-link[href*="/changelog"]');
 
         if (!mainContent || !window.fetch || !window.history || !window.history.pushState) return;
 
@@ -1033,10 +1033,10 @@
         var navigationToken = 0;
         var activeController = null;
 
-        // چون لینک برند و «مستندات» هر دو به /docs می‌روند، خط فعال از روی آیتمِ کلیک‌شده دنبال می‌شود
-        var activeHeaderTab = (window.history.state && window.history.state.headerTab === 'brand')
-            ? 'brand'
-            : (headerNavLink && headerNavLink.classList.contains('active') ? 'nav' : null);
+        // خط فعال هدر از روی تبِ واقعیِ فعال دنبال می‌شود (مستندات / تغییرات نسخه)
+        var activeHeaderTab = (window.history.state && window.history.state.headerTab)
+            ? window.history.state.headerTab
+            : (/^\/changelog(\/|$)/.test(window.location.pathname) ? 'changelog' : 'nav');
 
         var headerIndicator = null;
 
@@ -1056,41 +1056,37 @@
             return headerIndicator;
         }
 
+        // تب متناظر با نشانی فعلی: /changelog تغییرات نسخه، بقیه مستندات
+        function headerTabForPath(pathname) {
+            return /^\/changelog(\/|$)/.test(pathname) ? 'changelog' : 'nav';
+        }
+
         function positionHeaderIndicator(animate) {
-            if (!siteHeader || !headerNavLink) return;
+            if (!siteHeader) return;
 
             var indicator = ensureHeaderIndicator();
             if (!indicator) return;
 
+            var target = activeHeaderTab === 'changelog' ? changelogLink : headerNavLink;
+
             // در موبایل ناوبری هدر مخفی است، پس خط کشویی هم پنهان می‌ماند
-            if (!activeHeaderTab || !isVisible(headerNavLink)) {
+            if (!target || !isVisible(target)) {
                 siteHeader.classList.remove('has-sliding-indicator', 'indicator-animated');
                 return;
-            }
-
-            var isBrand = activeHeaderTab === 'brand' && isVisible(brandLink);
-            var target = isBrand ? brandLink : headerNavLink;
-
-            headerNavLink.classList.toggle('active', !isBrand);
-            if (isBrand) {
-                headerNavLink.removeAttribute('aria-current');
-            } else {
-                headerNavLink.setAttribute('aria-current', 'page');
             }
 
             var hostRect = siteHeader.getBoundingClientRect();
             var targetRect = target.getBoundingClientRect();
             if (!hostRect.width || !targetRect.width) return;
 
-            // «مستندات» خودش 12px پدینگ چپ و راست دارد؛ برای برند هم همان 12px حاشیه اضافه می‌شود
-            var pad = isBrand ? 12 : 0;
-            var left = (targetRect.left - pad) - hostRect.left;
-            var width = targetRect.width + (pad * 2);
+            // عرض کامل باکس لینک (شامل پدینگ ۸/۱۲ پیکسلی) تا بیرون‌زدگی خط حفظ شود
+            var left = targetRect.left - hostRect.left;
+            var width = targetRect.width;
 
-            if (!animate) {
-                siteHeader.classList.remove('indicator-animated');
-            } else {
+            if (animate) {
                 siteHeader.classList.add('indicator-animated');
+            } else {
+                siteHeader.classList.remove('indicator-animated');
             }
 
             indicator.style.width = width + 'px';
@@ -1098,8 +1094,8 @@
             siteHeader.classList.add('has-sliding-indicator');
 
             if (!animate) {
+                // بدون ترنزیشن جا می‌ماند تا در بارگذاری اولیه پرش نداشته باشد
                 void indicator.offsetWidth;
-                siteHeader.classList.add('indicator-animated');
             }
         }
 
@@ -1380,13 +1376,13 @@
 
             event.preventDefault();
 
-            var clickedTab = (brandLink && brandLink.contains(anchor)) ? 'brand' : 'nav';
+            var clickedTab = headerTabForPath(new URL(anchor.href, window.location.href).pathname);
             goTo(anchor.href, true, null, clickedTab);
         });
 
         window.addEventListener('popstate', function (event) {
             var url = new URL(window.location.href);
-            var targetTab = (event.state && event.state.headerTab === 'brand') ? 'brand' : 'nav';
+            var targetTab = (event.state && event.state.headerTab) ? event.state.headerTab : headerTabForPath(url.pathname);
 
             if (url.pathname + url.search === renderedKey) {
                 setHeaderTab(targetTab, true);

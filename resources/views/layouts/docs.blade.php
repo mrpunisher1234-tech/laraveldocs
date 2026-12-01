@@ -23,7 +23,7 @@
 <link rel="stylesheet" href="{{ asset('css/docs.css') }}?v={{ filemtime(public_path('css/docs.css')) }}">
 @stack('styles')
 </head>
-<body id="top">
+<body id="top" @class(['changelog-route' => request()->routeIs('changelog.*')])>
 <a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
 
 <header class="site-header">
@@ -32,16 +32,22 @@
             <button type="button" class="icon-btn menu-btn" id="menuToggle" aria-label="باز کردن فهرست مستندات" aria-controls="sidebar" aria-expanded="false">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></svg>
             </button>
-            <a href="{{ route('docs.index') }}" class="brand" aria-label="{{ config('docs.name') }}">
+            <div class="brand" aria-label="{{ config('docs.name') }}">
                 <span class="brand-mark">
                     <img src="{{ asset('favicon.svg') }}" class="brand-logo-image" alt="" aria-hidden="true">
                 </span>
                 <span class="brand-name">{{ config('docs.name') }}</span>
-            </a>
+            </div>
             <nav class="header-nav" aria-label="ناوبری اصلی">
                 <a href="{{ route('docs.index') }}" @class(['nav-link', 'active' => request()->routeIs('docs.*')]) @if (request()->routeIs('docs.*')) aria-current="page" @endif>
                     مستندات
                     @if (request()->routeIs('docs.*'))
+                    <span class="nav-link-indicator" aria-hidden="true"></span>
+                    @endif
+                </a>
+                <a href="{{ route('changelog.index') }}" @class(['nav-link', 'active' => request()->routeIs('changelog.*')]) @if (request()->routeIs('changelog.*')) aria-current="page" @endif>
+                    تغییرات نسخه
+                    @if (request()->routeIs('changelog.*'))
                     <span class="nav-link-indicator" aria-hidden="true"></span>
                     @endif
                 </a>

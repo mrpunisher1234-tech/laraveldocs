@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Changelog;
+use App\Models\DocGroup;
+use App\Support\Persian;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class ChangelogController extends Controller
+{
+    /**
+     * تعداد نسخه‌ها در هر صفحه
+     */
+    private const PER_PAGE = 3;
+
+    public function index(Request $request): View|JsonResponse
+    {
+        $page = max(1, (int) $request->query('page', 1));
+
+        $paginator = Changelog::published()
+            ->orderByDesc('released_at')
+            ->orderByDesc('id')
+            ->paginate(self::PER_PAGE, ['*'], 'page', $page);
+
+        $entries = $paginator->getCollection()->map(fn (Changelog $item) => [
+            'id' => $item->id,
+            'version' => $item->version,
+            'title' => $item->title,
+            'released_at' => Persian::date($item->released_at),
+            'download_url' => $item->download_url,
+            'html' => $item->renderedContent(),
+        ])->all();
+
+        // درخواست‌های ای‌ایکس فقط تکهٔ HTML و وضعیت صفحه‌بندی را می‌گیرند
+        if ($this->wantsJson($request)) {
+            return response()->json([
+                'html' => view('docs.partials.changelog-entries', ['entries' => $entries])->render(),
+                'next_page' => $paginator->hasMorePages() ? $paginator->currentPage() + 1 : null,
+                'has_more' => $paginator->hasMorePages(),
+            ])->header('Vary', 'X-Requested-With, Accept');
+        }
+
+        return view('docs.changelog', [
+            'entries' => $entries,
+            'currentPage' => $paginator->currentPage(),
+            'hasMore' => $paginator->hasMorePages(),
+            'nextPage' => $paginator->hasMorePages() ? $paginator->currentPage() + 1 : null,
+            'nav' => $this->navigation(),
+        ]);
+    }
+
+    /**
+     * درخواست JSON است وقتی مرورگر یا ای‌ایکس صراحتاً آن را بخواهد
+     */
+    private function wantsJson(Request $request): bool
+    {
+        return $request->header('X-Requested-With') === 'XMLHttpRequest'
+            || $request->header('Accept') === 'application/json';
+    }
+
+    /**
+     * فهرست بخش‌های مستندات برای سایدبار
+     *
+     * @return array<int, array{title: string, slug: string, pages: \Illuminate\Support\Collection}>
+     */
+    private function navigation(): array
+    {
+        return DocGroup::whereHas('publishedPages')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->with('publishedPages:id,group_id,title,slug,sort_order')
+            ->get()
+            ->map(fn (DocGroup $group) => [
+                'title' => $group->title,
+                'slug' => $group->slug,
+                'pages' => $group->publishedPages,
+            ])
+            ->all();
+    }
+}

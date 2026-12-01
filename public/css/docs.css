@@ -138,22 +138,16 @@ a:hover {
     min-width: 0;
 }
 
+/* برند فقط یک نشان است: نه لینک است و نه تعامل‌پذیر */
 .brand {
     display: flex;
     align-items: center;
     gap: 8px;
     color: var(--fg);
     text-decoration: none;
-    cursor: pointer;
+    cursor: default;
+    pointer-events: none;
     flex-shrink: 0;
-}
-
-/* a:hover عمومی specificity بالاتری دارد؛ این قانون آن را خنثی می‌کند */
-.brand:hover,
-.brand:focus-visible,
-.brand:visited {
-    color: var(--fg);
-    text-decoration: none;
 }
 
 .brand-mark {
@@ -2429,4 +2423,270 @@ a:hover {
 
 .download-group-trigger[aria-expanded='true'] .download-caret {
     transform: rotate(180deg);
+}
+
+/* ---------- صفحهٔ تغییرات نسخه ---------- */
+
+/* سایدبار راست سایت می‌ماند؛ ستون «در این صفحه» (سمت چپ) روی این مسیر حذف می‌شود
+   تا فهرست نسخه‌ها وسط‌چین بنشیند */
+body.changelog-route .content-main > .toc {
+    display: none;
+}
+
+body.changelog-route .content-main {
+    max-width: 100%;
+    padding: 0;
+}
+
+.changelog-page {
+    width: 100%;
+    max-width: 820px;
+    margin-inline: auto;
+    padding: 2.5rem 1.5rem 4rem;
+    direction: rtl;
+}
+
+.changelog-page-head {
+    margin-bottom: 3rem;
+}
+
+.changelog-page-title {
+    font-size: 1.875rem;
+    line-height: 1.35;
+    font-weight: 600;
+    color: var(--fg);
+    margin: 0 0 0.5rem;
+}
+
+.changelog-page-sub {
+    font-size: 0.9375rem;
+    line-height: 1.75;
+    color: var(--muted-fg);
+    margin: 0;
+}
+
+.changelog-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 4rem;
+}
+
+.changelog-entry {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 4rem;
+}
+
+.changelog-entry:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+.changelog-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.changelog-meta-start {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+}
+
+.changelog-version-pill {
+    display: inline-block;
+    border-radius: 9999px;
+    border: 1px solid var(--fg);
+    background: var(--bg);
+    color: var(--fg);
+    padding: 2px 10px;
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    line-height: 1.4;
+    direction: ltr;
+}
+
+.changelog-date {
+    font-size: 1rem;
+    color: var(--muted-fg);
+}
+
+.changelog-download-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    height: 2rem;
+    border-radius: 9999px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--fg);
+    padding: 0 1rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.changelog-download-btn:hover {
+    background: var(--muted);
+    border-color: #d4d4d8;
+    text-decoration: none;
+}
+
+.changelog-title {
+    font-size: 1.875rem;
+    line-height: 1.35;
+    font-weight: 600;
+    color: var(--fg);
+    margin: 0 0 1rem;
+}
+
+.changelog-body {
+    font-size: 0.9375rem;
+    line-height: 1.75;
+    color: var(--body-fg);
+}
+
+.changelog-body h2 {
+    font-size: 1.5rem;
+    font-weight: 500;
+    margin: 2.5rem 0 1rem;
+    color: var(--fg);
+}
+
+.changelog-body h2:first-child {
+    margin-top: 0;
+}
+
+.changelog-body h3 {
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin: 1.5rem 0 0.75rem;
+    color: var(--fg);
+}
+
+.changelog-body ul,
+.changelog-body ol {
+    list-style: disc;
+    padding-inline-start: 1.25rem;
+    font-size: 0.9375rem;
+    line-height: 1.75;
+    margin-bottom: 1rem;
+}
+
+.changelog-body li {
+    margin-bottom: 0.5rem;
+}
+
+.changelog-body li::marker {
+    color: var(--faint);
+}
+
+.changelog-body p {
+    margin: 0 0 1rem;
+}
+
+.changelog-body code {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+    direction: ltr;
+    display: inline-block;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1px 5px;
+}
+
+.changelog-body blockquote {
+    border-inline-start: 3px solid #d4d4d8;
+    background: #fafafa;
+    color: var(--muted-fg);
+    padding: 0.75rem 1rem;
+    font-style: normal;
+    margin: 0 0 1rem;
+}
+
+.changelog-body blockquote p {
+    margin: 0;
+}
+
+.changelog-body pre {
+    direction: ltr;
+    text-align: left;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    overflow-x: auto;
+    margin: 0 0 1rem;
+}
+
+.changelog-body pre code {
+    background: none;
+    border: 0;
+    padding: 0;
+    font-size: 0.85em;
+}
+
+.changelog-body a {
+    color: var(--primary-strong);
+}
+
+.changelog-sentinel {
+    height: 1px;
+}
+
+.changelog-status {
+    display: flex;
+    justify-content: center;
+    padding: 2rem 1.5rem 4rem;
+    font-size: 0.9375rem;
+    color: var(--muted-fg);
+    text-align: center;
+}
+
+.changelog-loading::before {
+    content: '';
+    display: inline-block;
+    width: 0.875rem;
+    height: 0.875rem;
+    margin-inline-end: 0.5rem;
+    border: 2px solid var(--border);
+    border-top-color: var(--primary);
+    border-radius: 9999px;
+    vertical-align: -1px;
+    animation: changelog-spin 0.7s linear infinite;
+}
+
+.changelog-error {
+    color: #dc2626;
+}
+
+@keyframes changelog-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .changelog-loading::before {
+        animation: none;
+    }
+}
+
+@media (max-width: 639px) {
+    .changelog-page {
+        padding: 1.5rem 1rem 3rem;
+    }
+
+    .changelog-page-title,
+    .changelog-title {
+        font-size: 1.5rem;
+    }
 }

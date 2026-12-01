@@ -1,11 +1,13 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\Admin\ChangelogController as AdminChangelogController;
 use App\Http\Controllers\Admin\GroupController;
 use App\Http\Controllers\Admin\MediaController;
 use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\ChangelogController;
 use App\Http\Controllers\DocsController;
 use App\Http\Controllers\IssueReportController;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +20,8 @@ Route::prefix('docs')->group(function () {
     Route::get('/', [DocsController::class, 'index'])->name('docs.index');
     Route::get('/{group}/{page}', [DocsController::class, 'show'])->name('docs.page');
 });
+
+Route::get('/changelog', [ChangelogController::class, 'index'])->name('changelog.index');
 
 Route::get('/search', [DocsController::class, 'search'])
     ->middleware('throttle:30,1')
@@ -128,6 +132,10 @@ Route::prefix('admin')->group(function () {
         Route::resource('pages', PageController::class)
             ->except(['show'])
             ->names('admin.pages');
+
+        Route::resource('changelogs', AdminChangelogController::class)
+            ->except(['show'])
+            ->names('admin.changelogs');
 
         Route::post('media/upload', [MediaController::class, 'upload'])->name('admin.media.upload');
 

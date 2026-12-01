@@ -1018,6 +1018,9 @@
         var mainContent = document.getElementById('main-content');
         var sidebarNav = document.getElementById('sidebarNav');
         var contentScroller = document.querySelector('.content-scroll');
+        var siteHeader = document.querySelector('.site-header');
+        var brandLink = document.querySelector('.header-start .brand');
+        var headerNavLink = document.querySelector('.header-nav .nav-link');
 
         if (!mainContent || !window.fetch || !window.history || !window.history.pushState) return;
 
@@ -1029,6 +1032,82 @@
         var scrollPositions = {};
         var navigationToken = 0;
         var activeController = null;
+
+        // چون لینک برند و «مستندات» هر دو به /docs می‌روند، خط فعال از روی آیتمِ کلیک‌شده دنبال می‌شود
+        var activeHeaderTab = (window.history.state && window.history.state.headerTab === 'brand')
+            ? 'brand'
+            : (headerNavLink && headerNavLink.classList.contains('active') ? 'nav' : null);
+
+        var headerIndicator = null;
+
+        function ensureHeaderIndicator() {
+            if (!siteHeader) return null;
+
+            if (!headerIndicator) {
+                headerIndicator = siteHeader.querySelector('.header-nav-indicator');
+                if (!headerIndicator) {
+                    headerIndicator = document.createElement('span');
+                    headerIndicator.className = 'header-nav-indicator';
+                    headerIndicator.setAttribute('aria-hidden', 'true');
+                    siteHeader.appendChild(headerIndicator);
+                }
+            }
+
+            return headerIndicator;
+        }
+
+        function positionHeaderIndicator(animate) {
+            if (!siteHeader || !headerNavLink) return;
+
+            var indicator = ensureHeaderIndicator();
+            if (!indicator) return;
+
+            // در موبایل ناوبری هدر مخفی است، پس خط کشویی هم پنهان می‌ماند
+            if (!activeHeaderTab || !isVisible(headerNavLink)) {
+                siteHeader.classList.remove('has-sliding-indicator', 'indicator-animated');
+                return;
+            }
+
+            var isBrand = activeHeaderTab === 'brand' && isVisible(brandLink);
+            var target = isBrand ? brandLink : headerNavLink;
+
+            headerNavLink.classList.toggle('active', !isBrand);
+            if (isBrand) {
+                headerNavLink.removeAttribute('aria-current');
+            } else {
+                headerNavLink.setAttribute('aria-current', 'page');
+            }
+
+            var hostRect = siteHeader.getBoundingClientRect();
+            var targetRect = target.getBoundingClientRect();
+            if (!hostRect.width || !targetRect.width) return;
+
+            // «مستندات» خودش 12px پدینگ چپ و راست دارد؛ برای برند هم همان 12px حاشیه اضافه می‌شود
+            var pad = isBrand ? 12 : 0;
+            var left = (targetRect.left - pad) - hostRect.left;
+            var width = targetRect.width + (pad * 2);
+
+            if (!animate) {
+                siteHeader.classList.remove('indicator-animated');
+            } else {
+                siteHeader.classList.add('indicator-animated');
+            }
+
+            indicator.style.width = width + 'px';
+            indicator.style.transform = 'translateX(' + left + 'px)';
+            siteHeader.classList.add('has-sliding-indicator');
+
+            if (!animate) {
+                void indicator.offsetWidth;
+                siteHeader.classList.add('indicator-animated');
+            }
+        }
+
+        function setHeaderTab(tab, animate) {
+            if (!tab) return;
+            activeHeaderTab = tab;
+            positionHeaderIndicator(animate);
+        }
 
         function saveScrollPosition() {
             var position = {
@@ -1157,7 +1236,7 @@
             if (target) target.scrollIntoView({ block: 'start' });
         }
 
-        function goTo(href, addToHistory, entryState) {
+        function goTo(href, addToHistory, entryState, nextTab) {
             var url;
 
             try {
@@ -1166,6 +1245,9 @@
                 window.location.href = href;
                 return;
             }
+
+            var leavingHeaderTab = activeHeaderTab;
+            if (nextTab) setHeaderTab(nextTab, true);
 
             var token = ++navigationToken;
             var hasHighlight = !!url.searchParams.get('hl');
@@ -1217,21 +1299,24 @@
 
                 renderedKey = finalUrl.pathname + finalUrl.search;
 
+                var currentTab = nextTab || activeHeaderTab || 'nav';
+
                 if (addToHistory) {
                     // موقعیت صفحهٔ فعلی روی همان ورودی تاریخچه ذخیره میشود تا Back دقیق برگردد
                     if (window.history.replaceState) {
                         window.history.replaceState({
                             docsNav: true,
                             scrollTop: leavingPosition.scrollTop,
-                            windowScrollY: leavingPosition.windowScrollY
+                            windowScrollY: leavingPosition.windowScrollY,
+                            headerTab: leavingHeaderTab
                         }, '', window.location.href);
                     }
 
                     // اگر مقصد نهایی همان صفحهٔ جاری است، ورودی تکراری ساخته نمیشود
                     if (finalUrl.pathname + finalUrl.search === leavingPosition.key) {
-                        window.history.replaceState({ docsNav: true, scrollTop: 0, windowScrollY: 0 }, '', finalUrl.href);
+                        window.history.replaceState({ docsNav: true, scrollTop: 0, windowScrollY: 0, headerTab: currentTab }, '', finalUrl.href);
                     } else {
-                        window.history.pushState({ docsNav: true, scrollTop: 0, windowScrollY: 0 }, '', finalUrl.href);
+                        window.history.pushState({ docsNav: true, scrollTop: 0, windowScrollY: 0, headerTab: currentTab }, '', finalUrl.href);
                     }
                 }
 
@@ -1294,20 +1379,26 @@
             if (!isInternalDocsLink(anchor, event)) return;
 
             event.preventDefault();
-            goTo(anchor.href, true);
+
+            var clickedTab = (brandLink && brandLink.contains(anchor)) ? 'brand' : 'nav';
+            goTo(anchor.href, true, null, clickedTab);
         });
 
-        window.addEventListener('popstate', function () {
+        window.addEventListener('popstate', function (event) {
             var url = new URL(window.location.href);
+            var targetTab = (event.state && event.state.headerTab === 'brand') ? 'brand' : 'nav';
 
-            if (url.pathname + url.search === renderedKey) return; // فقط لنگر همان صفحه
+            if (url.pathname + url.search === renderedKey) {
+                setHeaderTab(targetTab, true);
+                return; // فقط لنگر همان صفحه
+            }
 
             if (!/^\/docs(\/[^/]+\/[^/]+)?$/.test(url.pathname)) {
                 window.location.href = url.href; // برگشت به صفحهٔ غیرجزئی → بارگذاری کامل
                 return;
             }
 
-            goTo(url.href, false, event.state);
+            goTo(url.href, false, event.state, targetTab);
         });
 
         var initialState = window.history.state;
@@ -1337,8 +1428,21 @@
         window.history.replaceState({
             docsNav: true,
             scrollTop: initialScrollTop,
-            windowScrollY: initialWindowScroll
+            windowScrollY: initialWindowScroll,
+            headerTab: activeHeaderTab || 'nav'
         }, '', window.location.href);
+
+        positionHeaderIndicator(false);
+
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(function () {
+                positionHeaderIndicator(false);
+            });
+        }
+
+        window.addEventListener('resize', function () {
+            positionHeaderIndicator(false);
+        });
     })();
 
 })();

@@ -229,6 +229,30 @@ a:hover {
     background: var(--fg);
 }
 
+/* نشانگر کشویی واحد هدر: دقیقاً روی خط مرزی پایین هدر (hr) می‌نشیند و عرض مستندات را دست نمی‌زند */
+.header-nav-indicator {
+    position: absolute;
+    bottom: -1px;
+    left: 0; /* فیزیکی تا با translateX در RTL هماهنگ باشد */
+    height: 2px;
+    width: 0;
+    background: var(--fg);
+    pointer-events: none;
+    opacity: 0;
+}
+
+.site-header.has-sliding-indicator .header-nav-indicator {
+    opacity: 1;
+}
+
+.site-header.indicator-animated .header-nav-indicator {
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), width 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.site-header.has-sliding-indicator .nav-link-indicator {
+    display: none;
+}
+
 .header-search {
     display: none;
     min-width: 0;

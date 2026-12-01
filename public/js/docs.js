@@ -1032,6 +1032,7 @@
 
         function saveScrollPosition() {
             var position = {
+                key: renderedKey,
                 scrollTop: contentScroller ? contentScroller.scrollTop : 0,
                 windowScrollY: window.scrollY || 0
             };
@@ -1060,7 +1061,8 @@
             }
 
             if (url.origin !== window.location.origin) return false;
-            if (!/^\/docs\/[^/]+\/[^/]+$/.test(url.pathname)) return false;
+            // /docs (فهرست/برند) هم مثل صفحات مستند با ناوبری نرم باز می‌شود
+            if (!/^\/docs(\/[^/]+\/[^/]+)?$/.test(url.pathname)) return false;
 
             // در همان صفحه، تنها لنگر (#sec-2) → پرش طبیعی مرورگر
             if (url.pathname + url.search === renderedKey && url.hash) return false;
@@ -1185,8 +1187,19 @@
                 }
             }).then(function (response) {
                 if (!response.ok) throw new Error('HTTP ' + response.status);
-                return response.json();
-            }).then(function (data) {
+
+                // /docs از سمت سرور به اولین صفحهٔ مستند ریدایرکت می‌شود؛
+                // پس URL نهایی (بعد از ریدایرکت) ملاک نمایش، تاریخچه و حالت فعال است
+                return response.json().then(function (data) {
+                    return {
+                        data: data,
+                        finalUrl: new URL(response.url || url.href, window.location.href)
+                    };
+                });
+            }).then(function (result) {
+                var data = result.data;
+                var finalUrl = result.finalUrl;
+
                 if (token !== navigationToken) return;
 
                 if (!data || typeof data.html !== 'string') {
@@ -1202,7 +1215,7 @@
                 if (data.title) document.title = data.title;
                 syncDocumentMeta(data);
 
-                renderedKey = url.pathname + url.search;
+                renderedKey = finalUrl.pathname + finalUrl.search;
 
                 if (addToHistory) {
                     // موقعیت صفحهٔ فعلی روی همان ورودی تاریخچه ذخیره میشود تا Back دقیق برگردد
@@ -1214,10 +1227,15 @@
                         }, '', window.location.href);
                     }
 
-                    window.history.pushState({ docsNav: true, scrollTop: 0, windowScrollY: 0 }, '', url.href);
+                    // اگر مقصد نهایی همان صفحهٔ جاری است، ورودی تکراری ساخته نمیشود
+                    if (finalUrl.pathname + finalUrl.search === leavingPosition.key) {
+                        window.history.replaceState({ docsNav: true, scrollTop: 0, windowScrollY: 0 }, '', finalUrl.href);
+                    } else {
+                        window.history.pushState({ docsNav: true, scrollTop: 0, windowScrollY: 0 }, '', finalUrl.href);
+                    }
                 }
 
-                updateActiveSidebarLink(url.href);
+                updateActiveSidebarLink(finalUrl.href);
                 updateReportHiddenInputs(data.page_title, data.page_url);
 
                 if (isDrawerOpen()) closeDrawer(false);
@@ -1284,7 +1302,7 @@
 
             if (url.pathname + url.search === renderedKey) return; // فقط لنگر همان صفحه
 
-            if (!/^\/docs\/[^/]+\/[^/]+$/.test(url.pathname)) {
+            if (!/^\/docs(\/[^/]+\/[^/]+)?$/.test(url.pathname)) {
                 window.location.href = url.href; // برگشت به صفحهٔ غیرجزئی → بارگذاری کامل
                 return;
             }

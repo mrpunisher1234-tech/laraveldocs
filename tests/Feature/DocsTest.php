@@ -91,6 +91,26 @@ class DocsTest extends TestCase
         $this->assertStringNotContainsString('?hl=', $results->firstWhere('title', 'عنوان یکتای آزمون جستجو')['url']);
     }
 
+    public function test_partial_request_returns_fragment_payload_for_soft_navigation(): void
+    {
+        $response = $this->getJson('/docs/start/introduction', ['X-Docs-Partial' => '1']);
+
+        $response->assertOk()
+            ->assertJsonStructure([
+                'html', 'title', 'description', 'robots', 'canonical',
+                'page_title', 'page_url', 'page_id', 'jsonld',
+            ])
+            ->assertJsonPath('page_title', 'مقدمه')
+            ->assertJsonPath('title', 'مقدمه | '.config('docs.name'));
+
+        // فقط تکهٔ داخل main، نه سند کامل
+        $html = $response->json('html');
+        $this->assertStringContainsString('class="doc-article"', $html);
+        $this->assertStringContainsString('class="toc"', $html);
+        $this->assertStringNotContainsString('<html', $html);
+        $this->assertStringNotContainsString('<head', $html);
+    }
+
     public function test_unpublished_pages_are_not_public_or_searchable(): void
     {
         $page = DocPage::where('slug', 'introduction')->firstOrFail();

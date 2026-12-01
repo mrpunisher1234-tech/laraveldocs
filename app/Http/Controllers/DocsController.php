@@ -32,7 +32,7 @@ class DocsController extends Controller
         ]);
     }
 
-    public function show(string $groupSlug, string $pageSlug): View
+    public function show(Request $request, string $groupSlug, string $pageSlug): View|JsonResponse
     {
         $group = DocGroup::where('slug', $groupSlug)->firstOrFail();
         $page = $group->publishedPages()->where('slug', $pageSlug)->firstOrFail();
@@ -41,12 +41,17 @@ class DocsController extends Controller
         $pages = collect($nav)->flatMap(fn (array $section) => $section['pages'])->values();
         $index = $pages->search(fn (DocPage $item) => $item->id === $page->id);
 
+        $prev = $index !== false && $index > 0 ? $pages[$index - 1] : null;
+        $next = $index !== false && $index < $pages->count() - 1 ? $pages[$index + 1] : null;
+
+        $pageUrl = route('docs.page', ['group' => $group->slug, 'page' => $page->slug]);
+
         $techArticle = [
             '@context' => 'https://schema.org',
             '@type' => 'TechArticle',
             'headline' => $page->title,
             'description' => $page->summary ?: $page->title,
-            'url' => route('docs.page', ['group' => $group->slug, 'page' => $page->slug]),
+            'url' => $pageUrl,
             'inLanguage' => 'fa-IR',
             'dateModified' => $page->updated_at?->toAtomString(),
             'author' => ['@type' => 'Organization', 'name' => config('docs.name')],
@@ -59,9 +64,36 @@ class DocsController extends Controller
             'itemListElement' => [
                 ['@type' => 'ListItem', 'position' => 1, 'name' => config('docs.name'), 'item' => route('docs.index')],
                 ['@type' => 'ListItem', 'position' => 2, 'name' => $group->title],
-                ['@type' => 'ListItem', 'position' => 3, 'name' => $page->title, 'item' => route('docs.page', ['group' => $group->slug, 'page' => $page->slug])],
+                ['@type' => 'ListItem', 'position' => 3, 'name' => $page->title, 'item' => $pageUrl],
             ],
         ];
+
+        // ناوبری بدون رفرش: فقط تکهٔ داخل #main-content برگردانده می‌شود.
+        // درخواست‌های عادی (مرورگر، خزنده، بازکردن مستقیم نشانی) همان ویوی کامل را می‌گیرند.
+        if ($request->header('X-Docs-Partial') === '1') {
+            return response()
+                ->json([
+                    'html' => view('docs.partials.page-fragment', [
+                        'group' => $group,
+                        'page' => $page,
+                        'prev' => $prev,
+                        'next' => $next,
+                    ])->render(),
+                    'title' => $page->title.' | '.config('docs.name'),
+                    'description' => $page->summary ?: $page->title.' | راهنمای '.config('docs.name'),
+                    'robots' => config('docs.robots'),
+                    'canonical' => $pageUrl,
+                    'page_title' => $page->title,
+                    'page_url' => $pageUrl,
+                    'page_id' => $page->id,
+                    // دادهٔ ساختاریافته هم مثل نسخهٔ کامل سرور، مخصوص همین صفحه برگردانده می‌شود
+                    'jsonld' => [
+                        json_encode($techArticle, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT),
+                        json_encode($breadcrumb, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT),
+                    ],
+                ])
+                ->header('Vary', 'X-Docs-Partial');
+        }
 
         return view('docs.page', [
             'nav' => $nav,
@@ -69,8 +101,8 @@ class DocsController extends Controller
             'page' => $page,
             'techArticle' => $techArticle,
             'breadcrumb' => $breadcrumb,
-            'prev' => $index !== false && $index > 0 ? $pages[$index - 1] : null,
-            'next' => $index !== false && $index < $pages->count() - 1 ? $pages[$index + 1] : null,
+            'prev' => $prev,
+            'next' => $next,
         ]);
     }
 

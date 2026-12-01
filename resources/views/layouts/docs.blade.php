@@ -9,7 +9,7 @@
     @stack('jsonld')
     <script type="application/ld+json">{!! $siteJsonLd !!}</script>
     <script type="application/ld+json">{!! $appJsonLd !!}</script>
-    <meta name="robots" content="@yield('robots', 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1')">
+    <meta name="robots" content="@yield('robots', config('docs.robots'))">
 <meta property="og:locale" content="fa_IR">
 <meta property="og:type" content="article">
 <meta property="og:title" content="@yield('title', 'مستندات') | {{ config('docs.name') }}">

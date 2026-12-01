@@ -384,7 +384,7 @@
 
                 if (activeIndex >= 0 && links[activeIndex]) {
                     event.preventDefault();
-                    window.location.href = links[activeIndex].href;
+                    links[activeIndex].click();
                 } else if (query.length >= 2) {
                     event.preventDefault();
                     window.location.href = fullSearchUrl(query);
@@ -434,151 +434,192 @@
 
     var copyIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
 
-    document.querySelectorAll('.doc-body pre > code').forEach(function (code) {
-        var pre = code.parentElement;
-        if (pre.parentElement.classList.contains('code-block')) return;
+    function initCodeBlocks(root) {
+        var scope = root || document;
 
-        var block = document.createElement('div');
-        block.className = 'code-block';
+        scope.querySelectorAll('.doc-body pre > code').forEach(function (code) {
+            var pre = code.parentElement;
+            if (pre.parentElement.classList.contains('code-block')) return;
 
-        var head = document.createElement('div');
-        head.className = 'code-block-head';
+            var block = document.createElement('div');
+            block.className = 'code-block';
 
-        var language = document.createElement('span');
-        language.className = 'code-lang';
-        var match = (code.className || '').match(/language-([\w-]+)/);
-        language.textContent = match ? match[1] : 'text';
+            var head = document.createElement('div');
+            head.className = 'code-block-head';
 
-        var copy = document.createElement('button');
-        copy.type = 'button';
-        copy.className = 'code-copy';
-        copy.innerHTML = copyIcon + '<span>کپی</span>';
-        copy.setAttribute('aria-label', 'کپی کردن کد');
+            var language = document.createElement('span');
+            language.className = 'code-lang';
+            var match = (code.className || '').match(/language-([\w-]+)/);
+            language.textContent = match ? match[1] : 'text';
 
-        copy.addEventListener('click', function () {
-            var label = copy.querySelector('span');
+            var copy = document.createElement('button');
+            copy.type = 'button';
+            copy.className = 'code-copy';
+            copy.innerHTML = copyIcon + '<span>کپی</span>';
+            copy.setAttribute('aria-label', 'کپی کردن کد');
 
-            copyText(code.textContent).then(function () {
-                copy.classList.add('copied');
-                label.textContent = 'کپی شد';
-            }).catch(function () {
-                label.textContent = 'کپی نشد';
-            }).finally(function () {
-                window.setTimeout(function () {
-                    copy.classList.remove('copied');
-                    label.textContent = 'کپی';
-                }, 1600);
+            copy.addEventListener('click', function () {
+                var label = copy.querySelector('span');
+
+                copyText(code.textContent).then(function () {
+                    copy.classList.add('copied');
+                    label.textContent = 'کپی شد';
+                }).catch(function () {
+                    label.textContent = 'کپی نشد';
+                }).finally(function () {
+                    window.setTimeout(function () {
+                        copy.classList.remove('copied');
+                        label.textContent = 'کپی';
+                    }, 1600);
+                });
             });
+
+            pre.tabIndex = 0;
+            head.appendChild(language);
+            head.appendChild(copy);
+            pre.parentNode.insertBefore(block, pre);
+            block.appendChild(head);
+            block.appendChild(pre);
         });
+    }
 
-        pre.tabIndex = 0;
-        head.appendChild(language);
-        head.appendChild(copy);
-        pre.parentNode.insertBefore(block, pre);
-        block.appendChild(head);
-        block.appendChild(pre);
-    });
+    var tocLinks = [];
+    var tocRafPending = false;
+    var tocClickedLink = null;
+    var tocFlashTimer = null;
+    var tocFlashTarget = null;
 
-    var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.toc-link'));
+    function applyTocActive(active) {
+        tocLinks.forEach(function (link) {
+            var selected = link === active;
+            link.classList.toggle('active', selected);
+            if (selected) {
+                link.setAttribute('aria-current', 'location');
+            } else {
+                link.removeAttribute('aria-current');
+            }
+        });
+    }
 
-    if (tocLinks.length) {
-        var rafPending = false;
-        var clickedLink = null;
-        var flashTimer = null;
-        var flashTarget = null;
+    function updateTocActive() {
+        tocRafPending = false;
 
-        function applyActive(active) {
-            tocLinks.forEach(function (link) {
-                var selected = link === active;
-                link.classList.toggle('active', selected);
-                if (selected) {
-                    link.setAttribute('aria-current', 'location');
-                } else {
-                    link.removeAttribute('aria-current');
-                }
-            });
+        if (!tocLinks.length) return;
+
+        if (tocClickedLink) {
+            var clickedTarget = document.getElementById(tocClickedLink.getAttribute('data-target'));
+            if (clickedTarget && clickedTarget.getBoundingClientRect().top > 96) {
+                applyTocActive(tocClickedLink);
+                return;
+            }
+            tocClickedLink = null;
         }
 
-        function updateActive() {
-            rafPending = false;
+        var active = tocLinks[0];
 
-            if (clickedLink) {
-                var clickedTarget = document.getElementById(clickedLink.getAttribute('data-target'));
-                if (clickedTarget && clickedTarget.getBoundingClientRect().top > 96) {
-                    applyActive(clickedLink);
-                    return;
-                }
-                clickedLink = null;
+        for (var index = 0; index < tocLinks.length; index++) {
+            var target = document.getElementById(tocLinks[index].getAttribute('data-target'));
+            if (target && target.getBoundingClientRect().top <= 96) {
+                active = tocLinks[index];
             }
-
-            var active = tocLinks[0];
-
-            for (var index = 0; index < tocLinks.length; index++) {
-                var target = document.getElementById(tocLinks[index].getAttribute('data-target'));
-                if (target && target.getBoundingClientRect().top <= 96) {
-                    active = tocLinks[index];
-                }
-            }
-
-            applyActive(active);
         }
 
-        var scrollContainer = document.querySelector('.content-scroll') || window;
+        applyTocActive(active);
+    }
 
-        scrollContainer.addEventListener('scroll', function () {
-            if (!rafPending) {
-                rafPending = true;
-                window.requestAnimationFrame(updateActive);
-            }
-        }, { passive: true });
+    function initToc() {
+        if (tocFlashTimer) {
+            window.clearTimeout(tocFlashTimer);
+            tocFlashTimer = null;
+        }
+        if (tocFlashTarget) {
+            tocFlashTarget.classList.remove('toc-flash');
+            tocFlashTarget = null;
+        }
+
+        tocClickedLink = null;
+        tocLinks = Array.prototype.slice.call(document.querySelectorAll('.toc-link'));
+
+        if (!tocLinks.length) return;
 
         tocLinks.forEach(function (link) {
             link.addEventListener('click', function () {
-                clickedLink = link;
-                applyActive(clickedLink);
+                tocClickedLink = link;
+                applyTocActive(tocClickedLink);
 
-                if (flashTimer) {
-                    window.clearTimeout(flashTimer);
+                if (tocFlashTimer) {
+                    window.clearTimeout(tocFlashTimer);
+                    tocFlashTimer = null;
                 }
-                if (flashTarget) {
-                    flashTarget.classList.remove('toc-flash');
+                if (tocFlashTarget) {
+                    tocFlashTarget.classList.remove('toc-flash');
                 }
 
                 var target = document.getElementById(link.getAttribute('data-target'));
                 if (target) {
-                    flashTarget = target;
+                    tocFlashTarget = target;
                     void target.offsetWidth;
-                    flashTarget.classList.add('toc-flash');
-                    flashTimer = window.setTimeout(function () {
-                        flashTarget.classList.remove('toc-flash');
-                        flashTarget = null;
-                        flashTimer = null;
-                    }, 2000);
+                    target.classList.add('toc-flash');
+                    tocFlashTimer = window.setTimeout(function () {
+                        if (tocFlashTarget) tocFlashTarget.classList.remove('toc-flash');
+                        tocFlashTarget = null;
+                        tocFlashTimer = null;
+                    }, 2600);
                 }
             });
         });
 
-        updateActive();
+        updateTocActive();
     }
 
-    document.querySelectorAll('.toc-top').forEach(function (link) {
-        link.addEventListener('click', function (event) {
-            event.preventDefault();
+    (function initTocScrollSpy() {
+        var scrollContainer = document.querySelector('.content-scroll');
 
-            var contentScroller = document.querySelector('.content-scroll');
-            if (contentScroller) {
-                contentScroller.scrollTo({ top: 0, behavior: 'smooth' });
-            }
+        function onScroll() {
+            if (tocRafPending || !tocLinks.length) return;
 
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            tocRafPending = true;
+            window.requestAnimationFrame(updateTocActive);
+        }
+
+        if (scrollContainer) {
+            scrollContainer.addEventListener('scroll', onScroll, { passive: true });
+        } else {
+            window.addEventListener('scroll', onScroll, { passive: true });
+        }
+    })();
+
+    function initTocTop() {
+        document.querySelectorAll('.toc-top').forEach(function (link) {
+            link.addEventListener('click', function (event) {
+                event.preventDefault();
+
+                var contentScroller = document.querySelector('.content-scroll');
+                if (contentScroller) {
+                    contentScroller.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
         });
-    });
+    }
 
     // ---------- پرش و چشمک به محل نتیجهٔ جستجو ----------
     // نتیجههای جستجو با پارامتر hl میآیند تا اینجا نخستین بلوکی که عبارت را در
     // خود دارد پیدا شود، صفحه تا آن اسکرول شود و همان بلوک یک چشمک بزند.
     // روی فهرست تیترها تکیه نمیکند، پس برای هر نتیجهای کار میکند.
-    (function initSearchHighlight() {
+    var searchHighlightTimer = null;
+
+    function initSearchHighlight() {
+        if (searchHighlightTimer) {
+            window.clearTimeout(searchHighlightTimer);
+            searchHighlightTimer = null;
+        }
+
+        document.querySelectorAll('.search-hit').forEach(function (oldTarget) {
+            oldTarget.classList.remove('search-hit');
+        });
+
         var query = new URLSearchParams(window.location.search).get('hl');
 
         if (!query) return;
@@ -615,10 +656,11 @@
             target.scrollIntoView({ block: 'center', behavior: instant ? 'auto' : 'smooth' });
         });
 
-        window.setTimeout(function () {
+        searchHighlightTimer = window.setTimeout(function () {
             target.classList.remove('search-hit');
+            searchHighlightTimer = null;
         }, 2600);
-    })();
+    }
 
     // ---------- منوی دانلود در عرض‌های کوچک ----------
     (function initDownloadMenu() {
@@ -662,8 +704,11 @@
 
     // ---------- لایت‌باکس تصویرهای محتوا ----------
     (function initImageLightbox() {
-        var body = document.querySelector('.doc-body');
+        var body = document.querySelector('.doc-body') || document.querySelector('.doc-article');
         if (!body) return;
+
+        // لایهٔ نمایش فقط یک بار ساخته می‌شود؛ تعویض محتوا با ناوبری بدون رفرش آن را از بین نمی‌برد
+        if (document.querySelector('.image-lightbox')) return;
 
         // لایهٔ نمایش یک بار ساخته میشود و باز و بسته شدن با hidden کنترل میشود
         var lightbox = document.createElement('div');
@@ -711,8 +756,8 @@
         }
 
         // لینکهای تصویر که از رندر مارک‌داون میآیند، به جای باز شدن تب تازه لایت‌باکس میشوند
-        body.addEventListener('click', function (event) {
-            var link = event.target.closest('a.doc-image');
+        document.addEventListener('click', function (event) {
+            var link = event.target.closest ? event.target.closest('a.doc-image') : null;
             if (!link) return;
 
             var img = link.querySelector('img');
@@ -932,6 +977,350 @@
         document.addEventListener('keydown', function (event) {
             if (event.key === 'Escape') closeAll(null);
         });
+    })();
+
+    // ---------- راه‌اندازی رفتارهای وابسته به محتوای صفحه ----------
+    // پس از هر تعویض محتوا (ناوبری بدون رفرش) دوباره اجرا می‌شود.
+    function initPageWidgets() {
+        var mainContent = document.getElementById('main-content');
+        if (!mainContent) return;
+
+        // اسکریپت‌هایی که همراه محتوای صفحه می‌آیند (راه‌انداز ویدیو) با innerHTML اجرا نمی‌شوند
+        activateInjectedScripts(mainContent);
+
+        initCodeBlocks(mainContent);
+        initToc();
+        initTocTop();
+        initSearchHighlight();
+    }
+
+    // ساختن نسخهٔ تازه از scriptهای درون‌ریزی‌شده تا مرورگر اجرایشان کند
+    function activateInjectedScripts(container) {
+        if (!container) return;
+
+        container.querySelectorAll('script').forEach(function (oldScript) {
+            var script = document.createElement('script');
+
+            Array.prototype.slice.call(oldScript.attributes).forEach(function (attribute) {
+                script.setAttribute(attribute.name, attribute.value);
+            });
+
+            script.textContent = oldScript.textContent;
+            oldScript.parentNode.replaceChild(script, oldScript);
+        });
+    }
+
+    // راه‌اندازی اولیهٔ صفحه (ناوبری بدون رفرش هم همین‌ها را دوباره صدا می‌زند)
+    initPageWidgets();
+
+    // ---------- ناوبری بدون رفرش بین صفحه‌های مستندات ----------
+    (function initDocsNavigation() {
+        var mainContent = document.getElementById('main-content');
+        var sidebarNav = document.getElementById('sidebarNav');
+        var contentScroller = document.querySelector('.content-scroll');
+
+        if (!mainContent || !window.fetch || !window.history || !window.history.pushState) return;
+
+        if ('scrollRestoration' in window.history) {
+            window.history.scrollRestoration = 'manual';
+        }
+
+        var renderedKey = window.location.pathname + window.location.search;
+        var scrollPositions = {};
+        var navigationToken = 0;
+        var activeController = null;
+
+        function saveScrollPosition() {
+            var position = {
+                scrollTop: contentScroller ? contentScroller.scrollTop : 0,
+                windowScrollY: window.scrollY || 0
+            };
+
+            scrollPositions[renderedKey] = position;
+
+            return position;
+        }
+
+        function isInternalDocsLink(anchor, event) {
+            if (!anchor || !anchor.href) return false;
+            if (event.defaultPrevented) return false;
+            if (event.button !== 0) return false;
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
+            if (anchor.hasAttribute('download')) return false;
+
+            var anchorTarget = anchor.getAttribute('target');
+            if (anchorTarget && anchorTarget !== '_self') return false;
+
+            var url;
+
+            try {
+                url = new URL(anchor.href, window.location.href);
+            } catch (error) {
+                return false;
+            }
+
+            if (url.origin !== window.location.origin) return false;
+            if (!/^\/docs\/[^/]+\/[^/]+$/.test(url.pathname)) return false;
+
+            // در همان صفحه، تنها لنگر (#sec-2) → پرش طبیعی مرورگر
+            if (url.pathname + url.search === renderedKey && url.hash) return false;
+
+            return true;
+        }
+
+        function updateActiveSidebarLink(href) {
+            if (!sidebarNav) return;
+
+            var target;
+
+            try {
+                target = new URL(href, window.location.href);
+            } catch (error) {
+                return;
+            }
+
+            sidebarNav.querySelectorAll('a.nav-link-sidebar').forEach(function (link) {
+                var url = new URL(link.href, window.location.href);
+                var isCurrent = url.pathname === target.pathname;
+
+                link.classList.toggle('active', isCurrent);
+
+                if (isCurrent) {
+                    link.setAttribute('aria-current', 'page');
+                } else {
+                    link.removeAttribute('aria-current');
+                }
+            });
+        }
+
+        function updateReportHiddenInputs(pageTitle, pageUrl) {
+            var titleInput = document.querySelector('#reportForm input[name="page_title"]');
+            var urlInput = document.querySelector('#reportForm input[name="page_url"]');
+
+            if (titleInput && pageTitle) titleInput.value = pageTitle;
+            if (urlInput && pageUrl) urlInput.value = pageUrl;
+        }
+
+        // عنوان و متاتگ‌های صفحه با مقصد تازه هم‌سان می‌شوند (canonical و og:url هم به‌روز)
+        function syncDocumentMeta(data) {
+            var description = document.querySelector('meta[name="description"]');
+            if (description && data.description) description.setAttribute('content', data.description);
+
+            var canonical = document.querySelector('link[rel="canonical"]');
+            if (canonical && data.canonical) canonical.setAttribute('href', data.canonical);
+
+            var ogUrl = document.querySelector('meta[property="og:url"]');
+            if (ogUrl && data.canonical) ogUrl.setAttribute('content', data.canonical);
+
+            var ogTitle = document.querySelector('meta[property="og:title"]');
+            if (ogTitle && data.title) ogTitle.setAttribute('content', data.title);
+
+            var ogDescription = document.querySelector('meta[property="og:description"]');
+            if (ogDescription && data.description) ogDescription.setAttribute('content', data.description);
+
+            // صفحهٔ جستجو noindex است؛ با آمدن به مستندات باید دوباره indexable شود
+            var robots = document.querySelector('meta[name="robots"]');
+            if (robots && data.robots) robots.setAttribute('content', data.robots);
+
+            syncPageJsonLd(data.jsonld);
+        }
+
+        // دادهٔ ساختاریافتهٔ مخصوص صفحهٔ قبلی حذف و نسخهٔ صفحهٔ تازه جایگذاری می‌شود
+        function syncPageJsonLd(snippets) {
+            document.querySelectorAll('script[data-docs-page-jsonld]').forEach(function (node) {
+                node.parentNode.removeChild(node);
+            });
+
+            if (!Array.isArray(snippets) || !snippets.length) return;
+
+            snippets.forEach(function (json) {
+                var node = document.createElement('script');
+                node.type = 'application/ld+json';
+                node.setAttribute('data-docs-page-jsonld', '1');
+                node.textContent = json;
+                document.head.appendChild(node);
+            });
+        }
+
+        function scrollToHash(hash) {
+            var id;
+
+            try {
+                id = decodeURIComponent(hash.replace(/^#/, ''));
+            } catch (error) {
+                id = hash.replace(/^#/, '');
+            }
+
+            var target = document.getElementById(id);
+            if (target) target.scrollIntoView({ block: 'start' });
+        }
+
+        function goTo(href, addToHistory, entryState) {
+            var url;
+
+            try {
+                url = new URL(href, window.location.href);
+            } catch (error) {
+                window.location.href = href;
+                return;
+            }
+
+            var token = ++navigationToken;
+            var hasHighlight = !!url.searchParams.get('hl');
+            var leavingPosition = saveScrollPosition();
+
+            if (activeController) activeController.abort();
+            activeController = 'AbortController' in window ? new AbortController() : null;
+
+            mainContent.classList.add('is-navigating');
+
+            fetch(url.href, {
+                method: 'GET',
+                credentials: 'same-origin',
+                signal: activeController ? activeController.signal : undefined,
+                headers: {
+                    'X-Docs-Partial': '1',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
+                }
+            }).then(function (response) {
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                return response.json();
+            }).then(function (data) {
+                if (token !== navigationToken) return;
+
+                if (!data || typeof data.html !== 'string') {
+                    throw new Error('Invalid partial payload');
+                }
+
+                mainContent.innerHTML = data.html;
+                mainContent.classList.remove('is-navigating');
+
+                // برای صفحه‌خوان‌ها و کاربران کیبورد، محتوای تازه اعلام شود
+                mainContent.focus({ preventScroll: true });
+
+                if (data.title) document.title = data.title;
+                syncDocumentMeta(data);
+
+                renderedKey = url.pathname + url.search;
+
+                if (addToHistory) {
+                    // موقعیت صفحهٔ فعلی روی همان ورودی تاریخچه ذخیره میشود تا Back دقیق برگردد
+                    if (window.history.replaceState) {
+                        window.history.replaceState({
+                            docsNav: true,
+                            scrollTop: leavingPosition.scrollTop,
+                            windowScrollY: leavingPosition.windowScrollY
+                        }, '', window.location.href);
+                    }
+
+                    window.history.pushState({ docsNav: true, scrollTop: 0, windowScrollY: 0 }, '', url.href);
+                }
+
+                updateActiveSidebarLink(url.href);
+                updateReportHiddenInputs(data.page_title, data.page_url);
+
+                if (isDrawerOpen()) closeDrawer(false);
+                if (isSearchModalOpen()) closeSearchModal(false);
+
+                initPageWidgets();
+
+                if (hasHighlight) {
+                    return; // initSearchHighlight خودش تا محل عبارت اسکرول کرده است
+                }
+
+                if (addToHistory) {
+                    if (contentScroller) contentScroller.scrollTop = 0;
+                    window.scrollTo({ top: 0, behavior: 'instant' });
+
+                    if (url.hash) scrollToHash(url.hash);
+
+                    return;
+                }
+
+                var saved = scrollPositions[renderedKey];
+
+                // پس از رفرش یا ورود مستقیم، نقشهٔ حافظه خالی است؛
+                // موقعیت ذخیره‌شده روی خودِ ورودی تاریخچه جایگزین می‌شود
+                if (!saved && entryState && typeof entryState.scrollTop === 'number') {
+                    saved = {
+                        scrollTop: entryState.scrollTop,
+                        windowScrollY: entryState.windowScrollY || 0
+                    };
+                }
+
+                if (contentScroller) contentScroller.scrollTop = saved ? saved.scrollTop : 0;
+                window.scrollTo(0, saved ? (saved.windowScrollY || 0) : 0);
+
+                if (url.hash) scrollToHash(url.hash);
+            }).catch(function (error) {
+                if (error && error.name === 'AbortError') return;
+                if (token !== navigationToken) return;
+
+                mainContent.classList.remove('is-navigating');
+
+                // هر خطای شبکه یا پاسخ نامعتبر → ناوبری کامل مرورگر
+                window.location.href = url.href;
+            }).finally(function () {
+                if (token === navigationToken) activeController = null;
+            });
+        }
+
+        document.addEventListener('click', function (event) {
+            var target = event.target;
+
+            if (!target || typeof target.closest !== 'function') return;
+
+            var anchor = target.closest('a[href]');
+
+            if (!isInternalDocsLink(anchor, event)) return;
+
+            event.preventDefault();
+            goTo(anchor.href, true);
+        });
+
+        window.addEventListener('popstate', function () {
+            var url = new URL(window.location.href);
+
+            if (url.pathname + url.search === renderedKey) return; // فقط لنگر همان صفحه
+
+            if (!/^\/docs\/[^/]+\/[^/]+$/.test(url.pathname)) {
+                window.location.href = url.href; // برگشت به صفحهٔ غیرجزئی → بارگذاری کامل
+                return;
+            }
+
+            goTo(url.href, false, event.state);
+        });
+
+        var initialState = window.history.state;
+
+        var initialScrollTop = initialState && typeof initialState.scrollTop === 'number'
+            ? initialState.scrollTop
+            : (contentScroller ? contentScroller.scrollTop : 0);
+        var initialWindowScroll = initialState && typeof initialState.windowScrollY === 'number'
+            ? initialState.windowScrollY
+            : (window.scrollY || 0);
+
+        // پرش هش و هایلایت جستجو خودشان موقعیت را تعیین می‌کنند، نه موقعیت قبلی
+        if (window.location.hash || new URLSearchParams(window.location.search).get('hl')) {
+            initialScrollTop = 0;
+            initialWindowScroll = 0;
+        }
+
+        // بازگشت بین‌اسنادی (مثلاً پس از رفرش): چون scrollRestoration=manual است
+        // مرورگر خودش اسکرول را برنمی‌گرداند و از state همان ورودی استفاده می‌کنیم
+        if (initialScrollTop > 0) {
+            window.requestAnimationFrame(function () {
+                if (contentScroller) contentScroller.scrollTop = initialScrollTop;
+                if (initialWindowScroll > 0) window.scrollTo(0, initialWindowScroll);
+            });
+        }
+
+        window.history.replaceState({
+            docsNav: true,
+            scrollTop: initialScrollTop,
+            windowScrollY: initialWindowScroll
+        }, '', window.location.href);
     })();
 
 })();

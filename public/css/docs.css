@@ -143,14 +143,17 @@ a:hover {
     align-items: center;
     gap: 8px;
     color: var(--fg);
+    text-decoration: none;
+    cursor: pointer;
     flex-shrink: 0;
-    transition: opacity 0.15s;
 }
 
-.brand:hover {
+/* a:hover عمومی specificity بالاتری دارد؛ این قانون آن را خنثی می‌کند */
+.brand:hover,
+.brand:focus-visible,
+.brand:visited {
     color: var(--fg);
     text-decoration: none;
-    opacity: 0.8;
 }
 
 .brand-mark {
@@ -884,6 +887,18 @@ a:hover {
     padding: 0 16px 64px;
 }
 
+/* هنگام ناوبری بدون رفرش فقط محتوا کمی محو می‌شود؛
+   بنر تبلیغاتی عمداً از این قاعده کنار است و نباید چشمک بزند */
+.doc-article > :not(.promo-banner),
+.content-main > .toc {
+    transition: opacity 0.12s ease;
+}
+
+.content-main.is-navigating .doc-article > :not(.promo-banner),
+.content-main.is-navigating > .toc {
+    opacity: 0.55;
+}
+
 .doc-article {
     flex: 1;
     min-width: 0;
@@ -958,6 +973,11 @@ a:hover {
     font-weight: 600;
     margin: 28px 0 12px;
     color: var(--fg);
+    scroll-margin-top: 72px;
+}
+
+/* هر مقصد لینک هش (نه فقط تیترها) زیر هدر ثابت پنهان نشود */
+.doc-body [id] {
     scroll-margin-top: 72px;
 }
 
@@ -1222,51 +1242,25 @@ a:hover {
     border-inline-start-color: var(--primary);
 }
 
-/* خط زیرین موقت تیتر پس از کلیک روی TOC */
-.toc-flash {
-    position: relative;
-}
-
-.toc-flash::after {
-    content: '';
-    position: absolute;
-    right: 0;
-    bottom: -4px;
-    width: 0;
-    height: 2px;
-    background: #e4e4e7;
-    animation: toc-flash-underline 2s ease forwards;
-}
-
-@keyframes toc-flash-underline {
-    0% { width: 0; opacity: 0; }
-    15% { width: 100%; opacity: 1; }
-    70% { width: 100%; opacity: 1; }
-    100% { width: 100%; opacity: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .toc-flash::after {
-        width: 100%;
-        opacity: 1;
-        animation: none;
-    }
-}
+/* تیتر انتخاب‌شده از TOC همان هالهٔ آبی نتیجهٔ جستجو را می‌گیرد (پایین‌تر تعریف شده) */
 
 /* ---------- چشمک بلوکِ نتیجهٔ جستجو ---------- */
 
 /* بلوکی که کاربر از جستجو به آن آمده، دو بار چشمک میزند و کمرنگ میشود.
    هالهٔ هم‌رنگ با پخش ۶px، همان حس padding چهار طرف را میدهد بدون اینکه
    چیدمان متن جابه‌جا شود (padding واقعی متن را تکان می‌دهد). */
-:where(.search-hit) {
+:where(.search-hit),
+:where(.toc-flash) {
     border-radius: var(--radius);
 }
 
-.search-hit {
+.search-hit,
+.toc-flash {
     animation: search-hit-blink 2.6s ease-out both;
 }
 
-.code-block pre.search-hit {
+.code-block pre.search-hit,
+.code-block pre.toc-flash {
     border-radius: 0;
 }
 
@@ -1280,7 +1274,8 @@ a:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .search-hit {
+    .search-hit,
+    .toc-flash {
         animation: none;
         background-color: rgba(14, 165, 233, 0.14);
         box-shadow: 0 0 0 6px rgba(14, 165, 233, 0.14);
@@ -1558,10 +1553,18 @@ a:hover {
     .toc {
         order: -1;
         width: 100%;
+        max-width: 780px;
+        margin: 0 auto;
+        align-self: auto;
         max-height: none;
         position: static;
-        padding: 16px 0 20px;
+        padding: 16px 8px 20px;
         border-bottom: 1px solid var(--border-soft);
+    }
+
+    /* در عرض‌های زیر ۱۰۲۴px فهرست بالای صفحه است و «بازگشت به بالا» لازم نیست */
+    .toc-top {
+        display: none;
     }
 
     .doc-article {
@@ -2029,6 +2032,29 @@ a:hover {
         inset-inline-end: 0;
         top: 50%;
         transform: translateY(-50%);
+    }
+}
+
+/* در این بازه دکمهٔ بنر جای کافی کنار متن ندارد و روی نوشته می‌افتد؛
+   مثل موبایل زیر متن و وسط‌چین می‌شود */
+@media (min-width: 1024px) and (max-width: 1366px) {
+    .promo-banner-inner {
+        flex-direction: column;
+        gap: 12px;
+        padding-inline-start: 0;
+        padding-inline-end: 0;
+    }
+
+    .promo-banner-text {
+        flex: 0 1 auto;
+        font-size: 16px;
+    }
+
+    .promo-banner-btn {
+        position: static;
+        inset-inline-end: auto;
+        top: auto;
+        transform: none;
     }
 }
 

@@ -40,3 +40,6 @@ wptf-build-*.json
 
 # Large installer binaries are distributed outside Git
 public/downloads/*
+
+# Local tool metadata - never publish
+.atomcode/

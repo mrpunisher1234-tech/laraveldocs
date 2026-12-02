@@ -3,6 +3,7 @@
    سبک: الهام‌گرفته از مستندات ZCode | تم روشن | راست‌به‌چپ | فونت وزیرمتن
    ========================================================================== */
 
+
 /* ---------- فونت ---------- */
 
 @font-face {
@@ -37,6 +38,7 @@
     font-display: swap;
 }
 
+
 /* ---------- توکن‌های رنگ ---------- */
 
 :root {
@@ -58,6 +60,7 @@
     --font-sans: 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif;
     --font-mono: 'Cascadia Code', 'JetBrains Mono', Consolas, 'Courier New', monospace;
 }
+
 
 /* ---------- پایه ---------- */
 
@@ -109,6 +112,7 @@ a:hover {
     border-radius: 4px;
 }
 
+
 /* ---------- هدر ---------- */
 
 .site-header {
@@ -138,7 +142,9 @@ a:hover {
     min-width: 0;
 }
 
+
 /* برند فقط یک نشان است: نه لینک است و نه تعامل‌پذیر */
+
 .brand {
     display: flex;
     align-items: center;
@@ -223,11 +229,14 @@ a:hover {
     background: var(--fg);
 }
 
+
 /* نشانگر کشویی واحد هدر: دقیقاً روی خط مرزی پایین هدر (hr) می‌نشیند و عرض مستندات را دست نمی‌زند */
+
 .header-nav-indicator {
     position: absolute;
     bottom: -1px;
-    left: 0; /* فیزیکی تا با translateX در RTL هماهنگ باشد */
+    left: 0;
+    /* فیزیکی تا با translateX در RTL هماهنگ باشد */
     height: 2px;
     width: 0;
     background: var(--fg);
@@ -342,6 +351,7 @@ a:hover {
     white-space: nowrap;
 }
 
+
 /* ---------- دکمه‌های دانلود هدر ---------- */
 
 .header-downloads {
@@ -362,14 +372,16 @@ a:hover {
     border-radius: 9999px;
     background: var(--bg);
     color: var(--fg);
-    font-family: var(--font-sans); /* <button> فونت را ارث نمی‌برد */
+    font-family: var(--font-sans);
+    /* <button> فونت را ارث نمی‌برد */
     font-size: 12.5px;
     font-weight: 500;
     line-height: 1;
     white-space: nowrap;
     text-decoration: none;
     flex-shrink: 0;
-    cursor: pointer; /* <button> به‌طور پیش‌فرض اشاره‌گر نمی‌گیرد */
+    cursor: pointer;
+    /* <button> به‌طور پیش‌فرض اشاره‌گر نمی‌گیرد */
     transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 
@@ -390,6 +402,7 @@ a:hover {
     height: 15px;
     flex-shrink: 0;
 }
+
 
 /* ---------- منوی دانلود (عرض‌های کوچک) ---------- */
 
@@ -443,7 +456,8 @@ a:hover {
 .download-menu {
     position: absolute;
     top: calc(100% + 6px);
-    left: 0; /* در RTL یعنی منو به سمت داخل صفحه باز می‌شود */
+    left: 0;
+    /* در RTL یعنی منو به سمت داخل صفحه باز می‌شود */
     z-index: 220;
     min-width: 250px;
     padding: 6px;
@@ -476,7 +490,9 @@ a:hover {
     height: 15px;
 }
 
+
 /* در عرض متوسط متن دکمه‌ها باید بماند؛ فقط کمی جمع‌وجورتر می‌شود */
+
 @media (min-width: 1024px) and (max-width: 1279px) {
     .download-btn {
         gap: 6px;
@@ -485,18 +501,21 @@ a:hover {
     }
 }
 
+
 /* زیر ۱۰۲۴px دو دکمه جای نمی‌شوند: یک دکمه با فلش پایین که باز می‌شود */
+
 @media (max-width: 1023px) {
     .header-downloads {
         display: none;
     }
-
     .header-downloads-compact {
         display: inline-flex;
     }
 }
 
+
 /* مشابه ZCode، در موبایل پنهان است */
+
 @media (max-width: 639px) {
     .header-downloads-compact {
         display: none;
@@ -538,15 +557,14 @@ a:hover {
     .header-inner {
         gap: 16px;
     }
-
     .header-search {
         display: flex;
     }
-
     .mobile-search-btn {
         display: none;
     }
 }
+
 
 /* ---------- چیدمان اصلی ---------- */
 
@@ -559,6 +577,7 @@ a:hover {
     position: relative;
     overflow: hidden;
 }
+
 
 /* ---------- سایدبار ---------- */
 
@@ -646,6 +665,7 @@ a:hover {
     border-right-color: var(--primary);
     font-weight: 400;
 }
+
 
 /* ---------- مودال جستجو (الهام‌گرفته از ZCode) ---------- */
 
@@ -868,7 +888,7 @@ a:hover {
     background: #fafafa;
 }
 
-.search-results:not([hidden]) + .search-modal-foot {
+.search-results:not([hidden])+.search-modal-foot {
     border-top: 1px solid var(--border);
 }
 
@@ -878,6 +898,7 @@ a:hover {
     margin-inline-end: 4px;
     color: var(--muted-fg);
 }
+
 
 /* ---------- محتوای اصلی ---------- */
 
@@ -905,15 +926,17 @@ a:hover {
     padding: 0 16px 64px;
 }
 
+
 /* هنگام ناوبری بدون رفرش فقط محتوا کمی محو می‌شود؛
    بنر تبلیغاتی عمداً از این قاعده کنار است و نباید چشمک بزند */
-.doc-article > :not(.promo-banner),
-.content-main > .toc {
+
+.doc-article> :not(.promo-banner),
+.content-main>.toc {
     transition: opacity 0.12s ease;
 }
 
-.content-main.is-navigating .doc-article > :not(.promo-banner),
-.content-main.is-navigating > .toc {
+.content-main.is-navigating .doc-article> :not(.promo-banner),
+.content-main.is-navigating>.toc {
     opacity: 0.55;
 }
 
@@ -955,6 +978,7 @@ a:hover {
     line-height: 1.8;
 }
 
+
 /* ---------- بدنه مارک‌داون ---------- */
 
 .doc-body {
@@ -963,7 +987,7 @@ a:hover {
     color: var(--body-fg);
 }
 
-.doc-body > :last-child {
+.doc-body> :last-child {
     margin-bottom: 0;
 }
 
@@ -994,7 +1018,9 @@ a:hover {
     scroll-margin-top: 72px;
 }
 
+
 /* هر مقصد لینک هش (نه فقط تیترها) زیر هدر ثابت پنهان نشود */
+
 .doc-body [id] {
     scroll-margin-top: 72px;
 }
@@ -1012,7 +1038,9 @@ a:hover {
     padding-inline-start: 24px;
 }
 
+
 /* شمارهٔ فهرستهای ترتیبی با ارقام فارسی؛ مرورگرهای خیلی قدیمی به رقم لاتین برمیگردند */
+
 @counter-style fa-digits {
     system: numeric;
     symbols: "۰" "۱" "۲" "۳" "۴" "۵" "۶" "۷" "۸" "۹";
@@ -1030,8 +1058,8 @@ a:hover {
     color: var(--faint);
 }
 
-.doc-body li > ul,
-.doc-body li > ol {
+.doc-body li>ul,
+.doc-body li>ol {
     margin-top: 4px;
     margin-bottom: 4px;
 }
@@ -1062,7 +1090,7 @@ a:hover {
     border-radius: var(--radius);
 }
 
-.doc-body > pre {
+.doc-body>pre {
     direction: ltr;
     text-align: left;
     padding: 14px 16px;
@@ -1074,6 +1102,7 @@ a:hover {
     font-size: 13px;
     line-height: 1.7;
 }
+
 
 /* کد درون‌خطی */
 
@@ -1088,6 +1117,7 @@ a:hover {
     padding: 1px 6px;
     color: #18181b;
 }
+
 
 /* بلوک کد */
 
@@ -1163,6 +1193,7 @@ a:hover {
     color: inherit;
 }
 
+
 /* جدول */
 
 .table-wrap {
@@ -1204,6 +1235,7 @@ a:hover {
     height: 14px;
     vertical-align: middle;
 }
+
 
 /* ---------- فهرست «در این صفحه» ---------- */
 
@@ -1260,13 +1292,17 @@ a:hover {
     border-inline-start-color: var(--primary);
 }
 
+
 /* تیتر انتخاب‌شده از TOC همان هالهٔ آبی نتیجهٔ جستجو را می‌گیرد (پایین‌تر تعریف شده) */
 
+
 /* ---------- چشمک بلوکِ نتیجهٔ جستجو ---------- */
+
 
 /* بلوکی که کاربر از جستجو به آن آمده، دو بار چشمک میزند و کمرنگ میشود.
    هالهٔ هم‌رنگ با پخش ۶px، همان حس padding چهار طرف را میدهد بدون اینکه
    چیدمان متن جابه‌جا شود (padding واقعی متن را تکان می‌دهد). */
+
 :where(.search-hit),
 :where(.toc-flash) {
     border-radius: var(--radius);
@@ -1283,12 +1319,30 @@ a:hover {
 }
 
 @keyframes search-hit-blink {
-    0% { background-color: transparent; box-shadow: 0 0 0 0 rgba(14, 165, 233, 0); }
-    8% { background-color: rgba(14, 165, 233, 0.18); box-shadow: 0 0 0 6px rgba(14, 165, 233, 0.18); }
-    26% { background-color: transparent; box-shadow: 0 0 0 0 rgba(14, 165, 233, 0); }
-    42% { background-color: rgba(14, 165, 233, 0.18); box-shadow: 0 0 0 6px rgba(14, 165, 233, 0.18); }
-    70% { background-color: rgba(14, 165, 233, 0.08); box-shadow: 0 0 0 6px rgba(14, 165, 233, 0.08); }
-    100% { background-color: transparent; box-shadow: 0 0 0 0 rgba(14, 165, 233, 0); }
+    0% {
+        background-color: transparent;
+        box-shadow: 0 0 0 0 rgba(14, 165, 233, 0);
+    }
+    8% {
+        background-color: rgba(14, 165, 233, 0.18);
+        box-shadow: 0 0 0 6px rgba(14, 165, 233, 0.18);
+    }
+    26% {
+        background-color: transparent;
+        box-shadow: 0 0 0 0 rgba(14, 165, 233, 0);
+    }
+    42% {
+        background-color: rgba(14, 165, 233, 0.18);
+        box-shadow: 0 0 0 6px rgba(14, 165, 233, 0.18);
+    }
+    70% {
+        background-color: rgba(14, 165, 233, 0.08);
+        box-shadow: 0 0 0 6px rgba(14, 165, 233, 0.08);
+    }
+    100% {
+        background-color: transparent;
+        box-shadow: 0 0 0 0 rgba(14, 165, 233, 0);
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1307,6 +1361,7 @@ a:hover {
     color: var(--faint);
     font-size: 12px;
 }
+
 
 /* ---------- ناوبری قبلی/بعدی ---------- */
 
@@ -1344,6 +1399,7 @@ a:hover {
     font-size: 14px;
     font-weight: 500;
 }
+
 
 /* ---------- صفحه جستجو ---------- */
 
@@ -1451,9 +1507,11 @@ a:hover {
     line-height: 1.9;
 }
 
+
 /* ---------- فوتر ---------- */
 
 .site-footer {
+    position: relative;
     flex-shrink: 0;
     border-top: 1px solid var(--border);
     padding: 20px 24px;
@@ -1476,6 +1534,7 @@ a:hover {
 .footer-sep {
     color: var(--border);
 }
+
 
 /* ---------- اسکرول‌بار ---------- */
 
@@ -1508,6 +1567,7 @@ a:hover {
     background: #a1a1aa;
 }
 
+
 /* ---------- ریسپانسیو ---------- */
 
 .drawer-overlay {
@@ -1524,12 +1584,10 @@ a:hover {
     .menu-btn {
         display: inline-flex;
     }
-
     .drawer-overlay.open {
         display: block;
         opacity: 1;
     }
-
     .sidebar {
         display: none;
         position: fixed;
@@ -1543,31 +1601,25 @@ a:hover {
         box-shadow: 0 0 40px rgba(0, 0, 0, 0.12);
         border-inline-end: 1px solid var(--border);
     }
-
     .sidebar.open {
         display: flex;
         transform: none;
     }
-
     .drawer-close {
         display: inline-flex;
     }
-
     .sidebar-head {
         padding-top: 16px;
     }
-
     .content-scroll {
         width: 100%;
         flex: none;
     }
-
     .content-main {
         width: 100%;
         padding: 0 12px 48px;
         flex-direction: column;
     }
-
     .toc {
         order: -1;
         width: 100%;
@@ -1579,20 +1631,16 @@ a:hover {
         padding: 16px 8px 20px;
         border-bottom: 1px solid var(--border-soft);
     }
-
     /* در عرض‌های زیر ۱۰۲۴px فهرست بالای صفحه است و «بازگشت به بالا» لازم نیست */
     .toc-top {
         display: none;
     }
-
     .doc-article {
         padding-top: 24px;
     }
-
     .doc-pager {
         flex-direction: column;
     }
-
     .pager-card {
         max-width: 100%;
     }
@@ -1606,30 +1654,24 @@ a:hover {
         gap: 16px;
         padding: 0 24px;
     }
-
     .header-start {
         justify-self: start;
         gap: 32px;
     }
-
     .header-nav {
         display: flex;
     }
-
     .header-search {
         width: 100%;
         justify-self: center;
     }
-
     .header-end {
         justify-self: end;
         margin-inline-start: 0;
     }
-
     .menu-btn {
         display: none;
     }
-
     .sidebar-head {
         display: none;
     }
@@ -1646,6 +1688,7 @@ a:hover {
         padding-inline: 32px;
     }
 }
+
 
 /* ---------- تکمیل دسترسی و جزئیات نمایش ---------- */
 
@@ -1683,40 +1726,31 @@ a:hover {
     .brand-name {
         font-size: 13px;
     }
-
     .header-start {
         gap: 10px;
     }
-
     .doc-h1 {
         font-size: 27px;
     }
-
     .doc-summary {
         font-size: 15px;
     }
-
     .doc-body {
         font-size: 15px;
     }
-
     .doc-body h2 {
         font-size: 21px;
         margin-top: 32px;
     }
-
     .search-page-form {
         align-items: stretch;
     }
-
     .search-page-form input {
         min-width: 0;
     }
-
     .search-page-form button {
         padding: 0 14px;
     }
-
     .site-footer {
         padding: 18px 16px;
         text-align: center;
@@ -1747,7 +1781,7 @@ a:hover {
     line-height: 1.4;
 }
 
-.error-page > p {
+.error-page>p {
     margin: 0 0 28px;
     color: var(--muted-fg);
     line-height: 1.9;
@@ -1776,7 +1810,6 @@ a:hover {
     .code-copy {
         display: none !important;
     }
-
     body,
     .shell,
     .content-scroll,
@@ -1786,16 +1819,15 @@ a:hover {
         padding: 0;
         margin: 0;
     }
-
     .doc-article {
         max-width: none;
         padding: 0;
     }
-
     .doc-body {
         color: #000000;
     }
 }
+
 
 /* ---------- حرکت کاهش‌یافته ---------- */
 
@@ -1803,11 +1835,11 @@ a:hover {
     html {
         scroll-behavior: auto;
     }
-
     * {
         transition: none !important;
     }
 }
+
 
 /* ---------- تنظیم دقیق ابعاد هدر مشابه ZCode ---------- */
 
@@ -1847,6 +1879,7 @@ a:hover {
     }
 }
 
+
 /* ---------- تنظیم دقیق ابعاد مودال جستجو مشابه ZCode (عرض 672px) ---------- */
 
 .search-modal {
@@ -1854,8 +1887,10 @@ a:hover {
 }
 
 .search-modal-panel {
-    width: min(100%, 672px); /* 42rem مشابه مودال اصلی */
-    border-radius: 14px;     /* calc(0.625rem + 4px) مشابه CSS اصلی */
+    width: min(100%, 672px);
+    /* 42rem مشابه مودال اصلی */
+    border-radius: 14px;
+    /* calc(0.625rem + 4px) مشابه CSS اصلی */
 }
 
 .search-modal-head {
@@ -1914,6 +1949,7 @@ a:hover {
     font-size: 11.5px;
 }
 
+
 /* ---------- بنر بالای محتوای مستندات ---------- */
 
 .promo-banner,
@@ -1953,7 +1989,9 @@ a:hover {
     outline-offset: 2px;
 }
 
+
 /* عکس سکه فقط در سمت راست به ارتفاع بنر (بدون کشیدگی روی کل بنر) */
+
 .promo-banner-bg {
     position: absolute;
     inset-block: 0;
@@ -1968,18 +2006,15 @@ a:hover {
     opacity: 0.3;
 }
 
+
 /* محو شدن نرم لبه عکس به رنگ یکدست پس‌زمینه بدون کدر کردن سکه */
+
 .promo-banner-overlay {
     position: absolute;
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background: linear-gradient(
-        to left,
-        rgba(24, 25, 29, 0.08) 0%,
-        rgba(24, 25, 29, 0.45) 170px,
-        #18191d 255px
-    );
+    background: linear-gradient( to left, rgba(24, 25, 29, 0.08) 0%, rgba(24, 25, 29, 0.45) 170px, #18191d 255px);
 }
 
 .promo-banner-inner {
@@ -2017,7 +2052,9 @@ a:hover {
     transition: background-color 0.15s ease;
 }
 
+
 /* همان هاور دکمه‌های هدر: سفید → خاکستری ملایم (--muted) */
+
 .promo-banner[href]:hover .promo-banner-btn {
     background: var(--muted);
 }
@@ -2026,7 +2063,6 @@ a:hover {
     .promo-banner-bg {
         opacity: 1;
     }
-
     .promo-banner-inner {
         position: relative;
         flex-direction: row;
@@ -2037,13 +2073,11 @@ a:hover {
         padding-inline-start: 0;
         text-align: center;
     }
-
     .promo-banner-text {
         flex: 1 1 auto;
         font-size: 16.5px;
         text-align: center;
     }
-
     /* دکمه از جریان چیدمان خارج می‌شود تا مرکز متن جابه‌جا نشود */
     .promo-banner-btn {
         position: absolute;
@@ -2053,8 +2087,10 @@ a:hover {
     }
 }
 
+
 /* در این بازه دکمهٔ بنر جای کافی کنار متن ندارد و روی نوشته می‌افتد؛
    مثل موبایل زیر متن و وسط‌چین می‌شود */
+
 @media (min-width: 1024px) and (max-width: 1366px) {
     .promo-banner-inner {
         flex-direction: column;
@@ -2062,12 +2098,10 @@ a:hover {
         padding-inline-start: 0;
         padding-inline-end: 0;
     }
-
     .promo-banner-text {
         flex: 0 1 auto;
         font-size: 16px;
     }
-
     .promo-banner-btn {
         position: static;
         inset-inline-end: auto;
@@ -2076,9 +2110,12 @@ a:hover {
     }
 }
 
+
 /* ---------- گزارش مشکل در افزونه ---------- */
 
+
 /* نسخهٔ موبایل دکمهٔ گزارش: انتهای منوی همبرگری (در دسکتاپ پنهان) */
+
 .sidebar-report {
     display: none;
     padding: 12px 16px 18px;
@@ -2090,12 +2127,22 @@ a:hover {
     justify-content: center;
 }
 
-/* دکمهٔ گزارش: پایینِ چپِ ناحیهٔ محتوا، دقیقاً بالای خط فوتر */
+
+/* دکمهٔ گزارش: بالای ۱۷۱۰px شناور بالای خط فوتر؛ در ۱۰۲۴ تا ۱۷۱۰ داخل فوتر تا روی متن نیفتد */
 .report-cta {
     position: absolute;
-    bottom: 16px;
-    left: 24px; /* در RTL، لبهٔ چپ ناحیهٔ محتوا */
+    bottom: calc(100% + 16px);
+    left: 24px; /* در RTL، لبهٔ چپ */
     z-index: 60;
+}
+
+@media (min-width: 1024px) and (max-width: 1710px) {
+    .report-cta {
+        bottom: auto;
+        top: 50%;
+        left: 24px;
+        transform: translateY(-50%);
+    }
 }
 
 /* در موبایل دکمهٔ شناور حذف و نسخهٔ داخل منو نمایش داده می‌شود */
@@ -2103,7 +2150,6 @@ a:hover {
     .report-cta {
         display: none;
     }
-
     .sidebar-report {
         display: block;
     }
@@ -2125,7 +2171,9 @@ a:hover {
     display: none;
 }
 
+
 /* کادر ۳۰۰×۳۰۰؛ ارتفاع حداقل است تا در صورت نیاز بزرگ‌تر شود */
+
 .report-panel {
     position: relative;
     display: flex;
@@ -2217,7 +2265,9 @@ a:hover {
     outline-offset: 1px;
 }
 
+
 /* همان ظاهر دکمه‌های خودمان: پیل سفید با حاشیه، هاور خاکستری ملایم */
+
 .report-submit {
     height: 34px;
     border: 1px solid var(--border);
@@ -2249,7 +2299,9 @@ a:hover {
     color: #dc2626;
 }
 
+
 /* پیام موفقیت: وسط‌چین افقی و عمودی */
+
 .report-success {
     display: flex;
     flex: 1;
@@ -2277,30 +2329,42 @@ a:hover {
     color: var(--fg);
 }
 
-/* ---------- لایت‌باکس تصویرهای محتوا ---------- */
 
-/* تصویرهای مارک‌داون داخل لینک قرار میگیرند و نشانگر zoom میگیرند */
-.doc-body a.doc-image {
+/* ---------- لایت‌باکس تصویرهای محتوا (هم‌سبک ZCode) ---------- */
+
+.doc-body a.doc-image,
+.changelog-body a.doc-image {
     display: block;
     cursor: zoom-in;
+    transition: opacity 0.15s ease;
 }
 
-.doc-body a.doc-image:focus-visible {
+.doc-body a.doc-image:hover,
+.changelog-body a.doc-image:hover {
+    opacity: 0.9;
+}
+
+.doc-body a.doc-image:focus-visible,
+.changelog-body a.doc-image:focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 3px;
     border-radius: var(--radius);
 }
 
-/* لایهٔ تمامصفحهٔ نمایش تصویر در اندازهٔ کامل */
 .image-lightbox {
     position: fixed;
     inset: 0;
     z-index: 230;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 12px;
     padding: 28px;
-    background: rgba(9, 9, 11, 0.82);
+    background: rgba(0, 0, 0, 0.9);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    cursor: zoom-out;
     animation: image-lightbox-in 0.16s ease;
 }
 
@@ -2318,36 +2382,44 @@ a:hover {
 }
 
 .image-lightbox img {
-    max-width: min(1200px, 94vw);
-    max-height: 88vh;
+    max-width: 90vw;
+    max-height: 86vh;
     width: auto;
     height: auto;
+    object-fit: contain;
     border: 0;
-    border-radius: 12px;
-    background: #ffffff;
-    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+    border-radius: 10px;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
     cursor: zoom-out;
+}
+
+.image-lightbox-hint {
+    font-size: 13px;
+    color: rgba(255, 255, 255, 0.55);
+    text-align: center;
+    user-select: none;
 }
 
 .image-lightbox-close {
     position: absolute;
-    top: 18px;
-    left: 18px;
-    display: flex;
+    top: 16px;
+    right: 16px;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 40px;
     height: 40px;
     padding: 0;
     border: 0;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.14);
-    color: #ffffff;
+    border-radius: 8px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.7);
     cursor: pointer;
+    transition: color 0.15s ease;
 }
 
 .image-lightbox-close:hover {
-    background: rgba(255, 255, 255, 0.26);
+    color: #ffffff;
 }
 
 .image-lightbox-close:focus-visible {
@@ -2361,9 +2433,12 @@ a:hover {
     }
 }
 
+
 /* ---------- هایلایت پلتفرم جاری در دکمه‌های دانلود ---------- */
 
+
 /* دکمه‌ای که با سیستم کاربر همخوان است، نشانگر ظریف میگیرد */
+
 .download-btn.current-platform {
     background: var(--primary-soft);
     border-color: var(--primary);
@@ -2377,7 +2452,9 @@ a:hover {
     color: var(--primary-strong);
 }
 
+
 /* دکمه پلتفرم جاری و هاور آن کاملاً مثل نسخه پرتابل است */
+
 .download-btn.current-platform,
 .download-menu-item.current-platform {
     background: var(--bg);
@@ -2399,6 +2476,7 @@ a:hover {
 .download-menu-item.current-platform:hover .download-icon {
     color: inherit;
 }
+
 
 /* ---------- گروههای دانلود دسکتاپ | هر قرص منوی کوچک خودش را باز میکند ---------- */
 
@@ -2425,11 +2503,14 @@ a:hover {
     transform: rotate(180deg);
 }
 
+
 /* ---------- صفحهٔ تغییرات نسخه ---------- */
+
 
 /* سایدبار راست سایت می‌ماند؛ ستون «در این صفحه» (سمت چپ) روی این مسیر حذف می‌شود
    تا فهرست نسخه‌ها وسط‌چین بنشیند */
-body.changelog-route .content-main > .toc {
+
+body.changelog-route .content-main>.toc {
     display: none;
 }
 
@@ -2440,10 +2521,19 @@ body.changelog-route .content-main {
 
 .changelog-page {
     width: 100%;
-    max-width: 820px;
+    max-width: 1152px;
     margin-inline: auto;
     padding: 2.5rem 1.5rem 4rem;
     direction: rtl;
+}
+
+@media (min-width: 1440px) {
+    .changelog-page {
+        padding-inline-start: 68px;
+        /* تراز دقیق لبهٔ راست با «مقدمه» در مستندات */
+        padding-inline-end: 32px;
+        /* تراز لبهٔ چپ با ستون «در این صفحه» */
+    }
 }
 
 .changelog-page-head {
@@ -2693,23 +2783,26 @@ body.changelog-route .content-main {
     .changelog-page {
         padding: 1.5rem 1rem 3rem;
     }
-
     .changelog-page-title,
     .changelog-title {
         font-size: 1.5rem;
     }
 }
 
-/* افکت محو شدن ملایم صفحه تغییرات نسخه هنگام ناوبری نرم */
-.content-main > .changelog-page {
+
+/* افکت محو شدن ملایم صفحه تغییرات نسخه هنگام ناوبری نرم (بنر عمداً چشمک نمی‌زند) */
+
+.changelog-page> :not(.promo-banner) {
     transition: opacity 0.12s ease;
 }
 
-.content-main.is-navigating > .changelog-page {
+.content-main.is-navigating .changelog-page> :not(.promo-banner) {
     opacity: 0.55;
 }
 
+
 /* ناوبری موبایل بین مستندات و تغییرات نسخه داخل منوی همبرگری */
+
 .sidebar-mobile-nav {
     display: flex;
     gap: 6px;

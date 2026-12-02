@@ -720,13 +720,12 @@
 
     // ---------- لایت‌باکس تصویرهای محتوا ----------
     (function initImageLightbox() {
-        var body = document.querySelector('.doc-body') || document.querySelector('.doc-article');
-        if (!body) return;
+        var container = document.querySelector('.doc-body, .doc-article, .changelog-page');
+        if (!container) return;
 
         // لایهٔ نمایش فقط یک بار ساخته می‌شود؛ تعویض محتوا با ناوبری بدون رفرش آن را از بین نمی‌برد
         if (document.querySelector('.image-lightbox')) return;
 
-        // لایهٔ نمایش یک بار ساخته میشود و باز و بسته شدن با hidden کنترل میشود
         var lightbox = document.createElement('div');
         lightbox.className = 'image-lightbox';
         lightbox.setAttribute('role', 'dialog');
@@ -737,14 +736,19 @@
         var closeButton = document.createElement('button');
         closeButton.type = 'button';
         closeButton.className = 'image-lightbox-close';
-        closeButton.setAttribute('aria-label', 'بستن نمایش تصویر');
-        closeButton.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+        closeButton.setAttribute('aria-label', 'بستن پیش‌نمایش تصویر');
+        closeButton.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
 
         var image = document.createElement('img');
         image.alt = '';
 
+        var hint = document.createElement('div');
+        hint.className = 'image-lightbox-hint';
+        hint.textContent = 'روی تصویر یا بیرون از آن کلیک کنید تا بسته شود · خروج با Esc';
+
         lightbox.appendChild(closeButton);
         lightbox.appendChild(image);
+        lightbox.appendChild(hint);
         document.body.appendChild(lightbox);
 
         var lastFocused = null;
@@ -771,9 +775,9 @@
             if (isVisible(lastFocused)) lastFocused.focus();
         }
 
-        // لینکهای تصویر که از رندر مارک‌داون میآیند، به جای باز شدن تب تازه لایت‌باکس میشوند
+        // لینک‌های تصویر در مستندات و تغییرات نسخه به جای باز شدن تب تازه در لایت‌باکس باز می‌شوند
         document.addEventListener('click', function (event) {
-            var link = event.target.closest ? event.target.closest('a.doc-image') : null;
+            var link = event.target.closest ? event.target.closest('.doc-body a.doc-image, .changelog-body a.doc-image') : null;
             if (!link) return;
 
             var img = link.querySelector('img');
@@ -787,7 +791,7 @@
         image.addEventListener('click', close);
 
         lightbox.addEventListener('click', function (event) {
-            if (event.target === lightbox) close();
+            if (event.target === lightbox || event.target === hint) close();
         });
 
         document.addEventListener('keydown', function (event) {

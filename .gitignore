@@ -41,5 +41,9 @@ wptf-build-*.json
 # Large installer binaries are distributed outside Git
 public/downloads/*
 
+# Local media served from the host (not Git)
+/public/images/*
+/public/videos/*
+
 # Local tool metadata - never publish
 .atomcode/

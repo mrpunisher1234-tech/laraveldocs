@@ -133,7 +133,9 @@ class DocsMarkdown
             }
 
             $imgTag = preg_replace('/\s*\/?>$/', $extraAttrs.'$0', $imgTag, 1) ?? $imgTag;
-            $ratioAttr = $hasExistingDims ? '' : ' data-no-size="1"';
+
+            // همه تصاویر محتوا داخل قاب ۱۶:۹ نمایش داده می‌شوند (حتی وقتی ابعاد فایل معلوم است).
+            $ratioAttr = ' data-no-size="1"';
 
             return '<a href="'.$srcUrl.'" class="doc-image"'.$ratioAttr.' target="_blank" rel="noopener">'.$imgTag.'</a>';
         }, $html) ?? $html;
@@ -308,7 +310,8 @@ CSS;
     position: relative;
     display: inline-block;
     max-width: 100%;
-    border-radius: 12px;
+    border: 1px solid var(--border, #e4e4e7);
+    border-radius: var(--radius, 8px);
     overflow: hidden;
     vertical-align: middle;
     background: rgba(148, 163, 184, 0.14);
@@ -348,6 +351,15 @@ CSS;
     height: auto;
     position: relative;
     z-index: 2;
+    border: 0;
+    border-radius: 0;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    animation: docImageReveal 0.01s linear 5s forwards;
+}
+.doc-image.is-loaded img {
+    opacity: 1;
+    animation: none;
 }
 .doc-image[data-no-size="1"] img {
     width: 100%;
@@ -365,6 +377,11 @@ CSS;
     }
     100% {
         transform: translateX(-100%);
+    }
+}
+@keyframes docImageReveal {
+    to {
+        opacity: 1;
     }
 }
 </style>

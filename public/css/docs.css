@@ -2346,9 +2346,7 @@ a:hover {
 
 .doc-body a.doc-image:focus-visible,
 .changelog-body a.doc-image:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 3px;
-    border-radius: var(--radius);
+    outline: none;
 }
 
 .image-lightbox {

@@ -47,4 +47,3 @@ public/downloads/*
 
 # Local tool metadata - never publish
 .atomcode/
-/for-gemini.txt

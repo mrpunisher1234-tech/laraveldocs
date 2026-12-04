@@ -38,6 +38,18 @@
     font-display: swap;
 }
 
+@font-face {
+    font-family: 'Cascadia Code';
+    src: local('Cascadia Code'), local('CascadiaCodeRoman'), local('CascadiaCode-Regular');
+}
+
+@font-face {
+    font-family: 'Cascadia Code';
+    src: url('../fonts/vazirmatn/Vazirmatn-Regular.woff2') format('woff2');
+    unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200D, U+FB50-FDFF, U+FE70-FEFF;
+    font-display: swap;
+}
+
 
 /* ---------- توکن‌های رنگ ---------- */
 
@@ -1119,10 +1131,11 @@ a:hover {
 }
 
 .code-lang {
-    font-family: var(--font-mono);
+    font-family: 'Cascadia Code', 'JetBrains Mono', Consolas, 'Vazirmatn', sans-serif !important;
     font-size: 11px;
     color: var(--muted-fg);
-    text-transform: lowercase;
+    direction: ltr;
+    unicode-bidi: isolate;
 }
 
 .code-copy {
@@ -1150,11 +1163,15 @@ a:hover {
     color: #15803d;
 }
 
+.code-block pre,
+.code-block pre * {
+    font-family: 'Cascadia Code', 'JetBrains Mono', Consolas, 'Vazirmatn', ui-monospace, monospace, sans-serif !important;
+}
+
 .code-block pre {
     margin: 0;
     padding: 14px 16px;
     overflow-x: auto;
-    font-family: var(--font-mono);
     font-size: 13px;
     line-height: 1.7;
     color: #18181b;
@@ -3211,7 +3228,7 @@ body.changelog-route .content-main {
 
 .blog-article-wrap {
     width: 100%;
-    max-width: 780px;
+    max-width: 1040px;
     margin: 0 auto;
 }
 
@@ -3388,4 +3405,100 @@ body.changelog-route .content-main {
 .search-item.search-page-blog-card:hover {
     background: var(--muted, #f4f4f5);
     border-color: var(--border-important, #27272a);
+}
+
+
+/* ---------- هایلایت کد مشابه AI Studio + اصلاح متن فارسی در LTR ---------- */
+
+.code-block pre,
+.code-block pre code {
+    direction: ltr !important;
+    unicode-bidi: isolate !important;
+}
+
+.code-block pre code .hljs-comment,
+.code-block pre code .hljs-quote,
+.code-block pre code .hljs-string {
+    unicode-bidi: plaintext !important;
+}
+
+.code-block pre code.hljs {
+    background: transparent !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    color: #1c1c1c;
+}
+
+.hljs-comment,
+.hljs-quote {
+    color: #a1a1aa !important;
+    font-style: normal !important;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-subst,
+.hljs-meta .hljs-keyword {
+    color: #cf222e;
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-meta .hljs-string {
+    color: #0a3069;
+}
+
+.hljs-title,
+.hljs-title.function_,
+.hljs-title.class_,
+.hljs-section,
+.hljs-selector-id,
+.hljs-selector-class {
+    color: #8250df;
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-attribute,
+.hljs-property,
+.hljs-selector-attr,
+.hljs-selector-pseudo {
+    color: #0550ae;
+}
+
+.hljs-built_in,
+.hljs-type,
+.hljs-symbol,
+.hljs-bullet {
+    color: #953800;
+}
+
+.hljs-tag,
+.hljs-name {
+    color: #116329;
+}
+
+.hljs-attr {
+    color: #0550ae;
+}
+
+.hljs-meta {
+    color: #6e7781;
+}
+
+.hljs-deletion {
+    color: #82071e;
+    background: #ffebe9;
+}
+
+.hljs-emphasis {
+    font-style: italic;
+}
+
+.hljs-strong {
+    font-weight: 600;
 }

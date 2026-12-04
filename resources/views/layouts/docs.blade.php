@@ -48,6 +48,7 @@
 </script>
 <script async src="https://www.googletagmanager.com/gtag/js?id={{ urlencode($gaMeasurementId) }}"></script>
 @endif
+@vite(['resources/js/highlight.js'])
 </head>
 <body id="top" @class([
     'changelog-route' => request()->routeIs('changelog.*'),

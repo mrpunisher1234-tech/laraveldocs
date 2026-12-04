@@ -18,6 +18,7 @@
     },
     "dependencies": {
         "@ckeditor/ckeditor5-markdown-gfm": "49.1.0",
-        "ckeditor5": "49.1.0"
+        "ckeditor5": "49.1.0",
+        "highlight.js": "^11.12.0"
     }
 }

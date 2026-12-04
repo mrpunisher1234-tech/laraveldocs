@@ -1,6 +1,6 @@
 /* مستندات اپ ساز وردپرس | تعاملات سمت کاربر */
 
-(function () {
+(function() {
     'use strict';
 
     var sidebar = document.getElementById('sidebar');
@@ -31,18 +31,35 @@
     }
 
     var searchDigitMap = {
-        '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4',
-        '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
-        '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4',
-        '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
-        'ي': 'ی', 'ك': 'ک'
+        '۰': '0',
+        '۱': '1',
+        '۲': '2',
+        '۳': '3',
+        '۴': '4',
+        '۵': '5',
+        '۶': '6',
+        '۷': '7',
+        '۸': '8',
+        '۹': '9',
+        '٠': '0',
+        '١': '1',
+        '٢': '2',
+        '٣': '3',
+        '٤': '4',
+        '٥': '5',
+        '٦': '6',
+        '٧': '7',
+        '٨': '8',
+        '٩': '9',
+        'ي': 'ی',
+        'ك': 'ک'
     };
 
     // کلید مقایسهٔ متن؛ همان قاعدهای که در سرور (DocsController::matchKey و
     // Persian::searchKey) استفاده میشود. یکی را تغییر دادید، دیگری را هم بهروز کنید.
     function normalizeSearchText(text) {
         return (text || '')
-            .replace(/[۰-۹٠-٩يك]/g, function (character) {
+            .replace(/[۰-۹٠-٩يك]/g, function(character) {
                 return searchDigitMap[character];
             })
             .replace(/[\u200b-\u200f\u202a-\u202e]/g, '')
@@ -58,7 +75,7 @@
         if (isDrawerOpen()) closeDrawer(false);
         searchModal.hidden = false;
 
-        window.requestAnimationFrame(function () {
+        window.requestAnimationFrame(function() {
             searchInput.focus();
             searchInput.select();
         });
@@ -84,25 +101,25 @@
     }
 
     if (headerSearchButton) {
-        headerSearchButton.addEventListener('click', function () {
+        headerSearchButton.addEventListener('click', function() {
             openSearchModal(this);
         });
     }
 
     if (mobileSearchButton) {
-        mobileSearchButton.addEventListener('click', function () {
+        mobileSearchButton.addEventListener('click', function() {
             openSearchModal(this);
         });
     }
 
     if (searchModalClose) {
-        searchModalClose.addEventListener('click', function () {
+        searchModalClose.addEventListener('click', function() {
             closeSearchModal(true);
         });
     }
 
     if (searchModal) {
-        searchModal.addEventListener('click', function (event) {
+        searchModal.addEventListener('click', function(event) {
             if (event.target === searchModal) closeSearchModal(true);
         });
     }
@@ -117,7 +134,7 @@
         menuToggle.setAttribute('aria-expanded', 'true');
         document.body.style.overflow = 'hidden';
 
-        window.requestAnimationFrame(function () {
+        window.requestAnimationFrame(function() {
             if (drawerClose) drawerClose.focus();
         });
     }
@@ -139,17 +156,17 @@
     }
 
     if (menuToggle) menuToggle.addEventListener('click', openDrawer);
-    if (drawerClose) drawerClose.addEventListener('click', function () { closeDrawer(true); });
-    if (overlay) overlay.addEventListener('click', function () { closeDrawer(true); });
+    if (drawerClose) drawerClose.addEventListener('click', function() { closeDrawer(true); });
+    if (overlay) overlay.addEventListener('click', function() { closeDrawer(true); });
 
     if (mobileQuery.addEventListener) {
-        mobileQuery.addEventListener('change', function (event) {
+        mobileQuery.addEventListener('change', function(event) {
             if (!event.matches) closeDrawer(false);
         });
     }
 
-    document.querySelectorAll('.nav-link-sidebar').forEach(function (link) {
-        link.addEventListener('click', function () {
+    document.querySelectorAll('.nav-link-sidebar').forEach(function(link) {
+        link.addEventListener('click', function() {
             if (mobileQuery.matches) closeDrawer(false);
         });
     });
@@ -173,7 +190,7 @@
         }
     }
 
-    document.addEventListener('keydown', function (event) {
+    document.addEventListener('keydown', function(event) {
         if (event.key === 'Escape') {
             if (isSearchModalOpen()) {
                 closeSearchModal(true);
@@ -245,7 +262,7 @@
 
         activeIndex = index;
 
-        links.forEach(function (link, i) {
+        links.forEach(function(link, i) {
             link.classList.toggle('active', i === activeIndex);
         });
 
@@ -260,8 +277,8 @@
             return;
         }
 
-        var docsItems = items.filter(function (item) { return item.type !== 'blog'; });
-        var blogItems = items.filter(function (item) { return item.type === 'blog'; });
+        var docsItems = items.filter(function(item) { return item.type !== 'blog'; });
+        var blogItems = items.filter(function(item) { return item.type === 'blog'; });
 
         function buildItem(item, isBlog) {
             var li = document.createElement('li');
@@ -311,7 +328,7 @@
         if (docsItems.length) {
             var docsList = document.createElement('ul');
             docsList.className = 'search-results-list';
-            docsItems.forEach(function (item) {
+            docsItems.forEach(function(item) {
                 docsList.appendChild(buildItem(item, false));
             });
             searchResults.appendChild(docsList);
@@ -327,7 +344,7 @@
 
             var blogList = document.createElement('ul');
             blogList.className = 'search-results-list';
-            blogItems.forEach(function (item) {
+            blogItems.forEach(function(item) {
                 blogList.appendChild(buildItem(item, true));
             });
 
@@ -365,40 +382,40 @@
         showMessage('در حال جستجو...');
 
         fetch(url.href, {
-            headers: {
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            credentials: 'same-origin',
-            signal: abortController.signal
-        })
-            .then(function (response) {
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                credentials: 'same-origin',
+                signal: abortController.signal
+            })
+            .then(function(response) {
                 if (!response.ok) throw new Error('Search failed');
                 return response.json();
             })
-            .then(function (data) {
+            .then(function(data) {
                 if (sequence !== requestSequence) return;
                 renderResults(Array.isArray(data.results) ? data.results : [], query);
             })
-            .catch(function (error) {
+            .catch(function(error) {
                 if (error.name === 'AbortError' || sequence !== requestSequence) return;
                 showMessage('جستجو انجام نشد. اتصال را بررسی کنید.');
             });
     }
 
     if (searchInput && searchBox && searchResults) {
-        searchInput.addEventListener('input', function () {
+        searchInput.addEventListener('input', function() {
             window.clearTimeout(debounceTimer);
             debounceTimer = window.setTimeout(runSearch, 250);
         });
 
-        searchInput.addEventListener('focus', function () {
+        searchInput.addEventListener('focus', function() {
             if (searchInput.value.trim().length >= 2 && searchResults.hidden) {
                 runSearch();
             }
         });
 
-        searchInput.addEventListener('keydown', function (event) {
+        searchInput.addEventListener('keydown', function(event) {
             if (event.key === 'ArrowDown') {
                 event.preventDefault();
                 setActive(activeIndex + 1);
@@ -420,14 +437,14 @@
         });
     }
 
-    document.addEventListener('keydown', function (event) {
+    document.addEventListener('keydown', function(event) {
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
             event.preventDefault();
             openSearchModal(headerSearchButton || mobileSearchButton || searchInput);
         }
     });
 
-    document.addEventListener('click', function (event) {
+    document.addEventListener('click', function(event) {
         if (searchBox && !searchBox.contains(event.target)) hideResults();
     });
 
@@ -436,7 +453,7 @@
             return navigator.clipboard.writeText(text);
         }
 
-        return new Promise(function (resolve, reject) {
+        return new Promise(function(resolve, reject) {
             var textarea = document.createElement('textarea');
             textarea.value = text;
             textarea.setAttribute('readonly', '');
@@ -461,10 +478,133 @@
 
     var copyIcon = '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
 
+    var codeLangLabels = {
+        plaintext: 'Plaintext (متن ساده)',
+        text: 'Plaintext (متن ساده)',
+        txt: 'Plaintext (متن ساده)',
+        code: 'Plaintext (متن ساده)',
+        c: 'C (زبان سی)',
+        cs: 'C# (سی‌شارپ)',
+        csharp: 'C# (سی‌شارپ)',
+        cpp: 'C++ (سی‌پلاس‌پلاس)',
+        css: 'CSS (سی‌اس‌اس)',
+        scss: 'SCSS (اس‌سی‌اس‌اس)',
+        less: 'Less (لس)',
+        html: 'HTML (اچ‌تی‌ام‌ال)',
+        xml: 'XML (ایکس‌ام‌ال)',
+        diff: 'Diff (تغییرات)',
+        go: 'Go (گو)',
+        golang: 'Go (گو)',
+        java: 'Java (جاوا)',
+        javascript: 'JavaScript (جاوااسکریپت)',
+        js: 'JavaScript (جاوااسکریپت)',
+        jsx: 'JSX (جی‌اس‌ایکس)',
+        typescript: 'TypeScript (تایپ‌اسکریپت)',
+        ts: 'TypeScript (تایپ‌اسکریپت)',
+        tsx: 'TSX (تی‌اس‌ایکس)',
+        php: 'PHP (پی‌اچ‌پی)',
+        python: 'Python (پایتون)',
+        py: 'Python (پایتون)',
+        ruby: 'Ruby (روبی)',
+        rb: 'Ruby (روبی)',
+        kotlin: 'Kotlin (کاتلین)',
+        kt: 'Kotlin (کاتلین)',
+        swift: 'Swift (سوئیفت)',
+        dart: 'Dart (دارت)',
+        rust: 'Rust (راست)',
+        rs: 'Rust (راست)',
+        bash: 'Bash (دستور ترمینال)',
+        sh: 'Bash (دستور ترمینال)',
+        shell: 'Bash (دستور ترمینال)',
+        zsh: 'Bash (دستور ترمینال)',
+        powershell: 'PowerShell (پاورشل)',
+        ps1: 'PowerShell (پاورشل)',
+        json: 'JSON (جیسون)',
+        yaml: 'YAML (یامل)',
+        yml: 'YAML (یامل)',
+        sql: 'SQL (اس‌کیو‌ال)',
+        groovy: 'Groovy (گرووی)',
+        gradle: 'Gradle (گریدل)',
+        markdown: 'Markdown (مارک‌داون)',
+        md: 'Markdown (مارک‌داون)',
+        ini: 'INI (تنظیمات)',
+        toml: 'TOML (تام‌ال)',
+        properties: 'Properties (ویژگی‌ها)',
+        nginx: 'Nginx (انجین‌اکس)',
+        apache: 'Apache (آپاچی)'
+    };
+
+    // بدون این لیست، highlightAuto ممکن است کد Kotlin را به‌عنوان زبان دیگری
+    // تشخیص دهد و کامنت‌های // را هایلایت نکند.
+    var autoHighlightLangs = [
+        'kotlin', 'java', 'xml', 'bash', 'shell', 'javascript', 'typescript',
+        'css', 'php', 'json', 'sql', 'yaml', 'python', 'groovy', 'gradle',
+        'c', 'cpp', 'csharp', 'go', 'ruby', 'swift', 'diff',
+        'powershell', 'markdown', 'ini', 'properties'
+    ];
+
+    function guessCodeLanguage(text) {
+        var source = text.trim();
+        if (/^<\?(?:php\b|=)/i.test(source)) return 'php';
+
+        var markup = source.replace(/^(?:<!--[\s\S]*?-->\s*)+/, '');
+        if (/^<(?:!doctype\s+html\b|(?:html|head|body|div|section|article|span|p|a|button)(?=[\s/>]))/i.test(markup)) return 'html';
+        if (/^<!--/.test(source) || /^<(?:\?xml\b|[a-z][\w:.-]*(?=[\s/>]))/i.test(markup)) return 'xml';
+
+        var code = source.replace(/\/\*[\s\S]*?\*\//g, '')
+            .replace(/^[ \t]*(?:\/\/|#[ \t]|--[ \t]).*$/gm, '')
+            .replace(/\bhttps?:\/\/[^\s"'<>`]+/gi, '');
+        if (/\bfun\s+\w+\s*\(|\bobject\s+\w+\s*\{|\bval\s+\w+\s*[=:]|\barrayOf\s*\(|::class\b/.test(code)) return 'kotlin';
+
+        if (/^<#|^#![^\r\n]*\b(?:pwsh|powershell)\b/i.test(source) || /\$env:|\[Environment\]::/i.test(code) ||
+            /^[ \t]*(?:setx[ \t]+\S|\$[\w:]+[ \t]*=|(?:Get|Set|New|Expand|Write|Read|Remove|Test|Start|Stop|Invoke|Import|Export|Select|Where|ForEach|Out|ConvertTo|ConvertFrom)-[a-z][\w-]*\b)/im.test(code)) return 'powershell';
+        if (/\bimport[ \t]+['"](?:dart:|package:)|\bextends[ \t]+(?:StatelessWidget|StatefulWidget)\b|\b(?:Widget[ \t]+build|runApp|setState)[ \t]*\(|\bFuture[ \t]*<[\w?]|^[ \t]*void[ \t]+main[ \t]*\([ \t]*(?:\)|List<String>)/m.test(code)) return 'dart';
+        if (/^[ \t]*repositories[ \t]*\{/m.test(code) && /\b(?:maven(?:Central|Local)?|google)[ \t]*[({]/.test(code)) return 'gradle';
+        if (/^#![^\r\n]*\bpython[\d.]*\b/.test(source) ||
+            /^[ \t]*(?:(?:async[ \t]+)?def[ \t]+\w+[ \t]*\(|class[ \t]+\w+(?:\([^\r\n]*\))?[ \t]*:|from[ \t]+[\w.]+[ \t]+import\b|import[ \t]+[\w.]+(?:[ \t]+as[ \t]+\w+)?[ \t]*(?:#.*)?$|print[ \t]*\([^\r\n]*\)[ \t]*(?:#.*)?$)/m.test(code)) return 'python';
+        if (/^[ \t]*(?:select[ \t]+\S|insert[ \t]+into\b|update[ \t]+[\w.]+[ \t]+set\b|delete[ \t]+from\b|(?:create|alter|drop)[ \t]+(?:table|view|index)\b)/im.test(code)) return 'sql';
+        if (/^[ \t]*[.#:\w][^{}\r\n;=]*\{\s*(?:--)?[a-z][\w-]*[ \t]*:/im.test(code)) return 'css';
+
+        var lines = source.split(/\r?\n/).map(function(line) { return line.trim(); }).filter(Boolean);
+        var statements = lines.filter(function(line) { return !/^[#;!]/.test(line); });
+        var shellCommand = /^(?:(?:adb|flutter|dart|pod|keytool|gradlew|pip3?|docker|cd|grep|curl|echo|mkdir|npm|git)[ \t]+\S|\.\/gradlew(?=[ \t]|$)|export[ \t]+(?:[a-zA-Z_]\w*(?:=|$)|-\w+\b))/;
+        if (/^#![^\r\n]*\b(?:bash|sh|zsh)\b/.test(source) || statements.some(function(line) {
+            return shellCommand.test(line.replace(/^\$[ \t]+/, ''));
+        })) return 'bash';
+
+        var configAssignment = /^[\w.-]+[ \t]*=/;
+        var configSection = /^\[[\w.-]+(?:[ \t]+[\w.-]+)*\](?:[ \t]*[#;].*)?$/;
+        if (statements.some(function(line) { return configAssignment.test(line); }) &&
+            statements.every(function(line) { return configAssignment.test(line) || configSection.test(line); }) &&
+            lines.some(function(line) { return /^[#;!]/.test(line) || configSection.test(line) || /^[\w.-]+[ \t]*=[ \t]*https?\\:\/\//i.test(line); })) {
+            return lines.some(function(line) { return /^;/.test(line) || configSection.test(line); }) ? 'ini' : 'properties';
+        }
+
+        var referenceLines = statements.map(function(line) { return line.replace(/[ \t]+#.*$/, '').trim(); });
+        var referenceUrl = /^(?:[-*][ \t]+)?https?:\/\/\S+$/i;
+        if ((referenceLines.length && referenceLines.every(function(line) { return referenceUrl.test(line); })) ||
+            referenceLines.some(function(line) { return /^(?:[│├└]|[|`+]-{2})/.test(line); })) return 'plaintext';
+
+        if (statements.some(function(line) { return /^(?:-[ \t]+)?[\w.-]+:(?:[ \t]|$)/.test(line); })) return 'yaml';
+        if (!statements.length && lines.some(function(line) {
+            return /^#[ \t]+/.test(line) && shellCommand.test(line.replace(/^#[ \t]+/, ''));
+        })) return 'bash';
+        if (/(?:^|[ \t])#/m.test(source) && referenceLines.every(function(line) {
+            return referenceUrl.test(line) || !/[()[\]{}=;<>$`"']|^\/\//.test(line);
+        })) return 'plaintext';
+
+        return null;
+    }
+
+    function highlightPlaintextComments(text) {
+        return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/(^[ \t]*|[ \t]+)(#[^\r\n]*)/gm, '$1<span class="hljs-comment">$2</span>');
+    }
+
     function initCodeBlocks(root) {
         var scope = root || document;
 
-        scope.querySelectorAll('.doc-body pre > code').forEach(function (code) {
+        scope.querySelectorAll('.doc-body pre > code').forEach(function(code) {
             var pre = code.parentElement;
             if (pre.parentElement.classList.contains('code-block')) return;
 
@@ -476,8 +616,6 @@
 
             var language = document.createElement('span');
             language.className = 'code-lang';
-            var match = (code.className || '').match(/language-([\w-]+)/);
-            language.textContent = match ? match[1] : 'text';
 
             var copy = document.createElement('button');
             copy.type = 'button';
@@ -485,16 +623,16 @@
             copy.innerHTML = copyIcon + '<span>کپی</span>';
             copy.setAttribute('aria-label', 'کپی کردن کد');
 
-            copy.addEventListener('click', function () {
+            copy.addEventListener('click', function() {
                 var label = copy.querySelector('span');
 
-                copyText(code.textContent).then(function () {
+                copyText(code.textContent).then(function() {
                     copy.classList.add('copied');
                     label.textContent = 'کپی شد';
-                }).catch(function () {
+                }).catch(function() {
                     label.textContent = 'کپی نشد';
-                }).finally(function () {
-                    window.setTimeout(function () {
+                }).finally(function() {
+                    window.setTimeout(function() {
                         copy.classList.remove('copied');
                         label.textContent = 'کپی';
                     }, 1600);
@@ -508,8 +646,48 @@
             block.appendChild(head);
             block.appendChild(pre);
         });
+        highlightCodeBlocks(scope);
+
     }
 
+    function highlightCodeBlocks(root) {
+        var scope = root || document;
+        scope.querySelectorAll('.doc-body pre > code, .code-block pre > code').forEach(function(code) {
+            var match = code.className.match(/(?:^|\s)language-([\w-]+)/i);
+            var lang = match ? match[1].toLowerCase() : 'text';
+
+            if (window.hljs && code.dataset.highlighted !== 'yes') {
+                if (lang === 'plaintext' || lang === 'text' || lang === 'txt' || lang === 'code') {
+                    var text = code.textContent;
+                    var guess = guessCodeLanguage(text);
+                    var result;
+                    if (guess === 'plaintext') {
+                        result = { language: guess, value: highlightPlaintextComments(text) };
+                    } else if (guess) {
+                        result = window.hljs.highlight(text, { language: guess, ignoreIllegals: true });
+                    } else {
+                        result = window.hljs.highlightAuto(text, autoHighlightLangs);
+                    }
+                    code.innerHTML = result.value;
+                    code.classList.add('hljs');
+                    code.result = { language: result.language };
+                } else {
+                    window.hljs.highlightElement(code);
+                }
+
+                code.dataset.highlighted = 'yes';
+            }
+
+            var detectedLang = code.result?.language || lang;
+            var label = code.closest('.code-block')?.querySelector('.code-lang');
+            if (label) {
+                label.textContent = Object.hasOwn(codeLangLabels, detectedLang)
+                    ? codeLangLabels[detectedLang]
+                    : detectedLang + ' (زبان دیگر)';
+            }
+        });
+    }
+    window.highlightCodeBlocks = highlightCodeBlocks;
     var tocLinks = [];
     var tocRafPending = false;
     var tocClickedLink = null;
@@ -517,7 +695,7 @@
     var tocFlashTarget = null;
 
     function applyTocActive(active) {
-        tocLinks.forEach(function (link) {
+        tocLinks.forEach(function(link) {
             var selected = link === active;
             link.classList.toggle('active', selected);
             if (selected) {
@@ -569,8 +747,8 @@
 
         if (!tocLinks.length) return;
 
-        tocLinks.forEach(function (link) {
-            link.addEventListener('click', function () {
+        tocLinks.forEach(function(link) {
+            link.addEventListener('click', function() {
                 tocClickedLink = link;
                 applyTocActive(tocClickedLink);
 
@@ -587,7 +765,7 @@
                     tocFlashTarget = target;
                     void target.offsetWidth;
                     target.classList.add('toc-flash');
-                    tocFlashTimer = window.setTimeout(function () {
+                    tocFlashTimer = window.setTimeout(function() {
                         if (tocFlashTarget) tocFlashTarget.classList.remove('toc-flash');
                         tocFlashTarget = null;
                         tocFlashTimer = null;
@@ -617,8 +795,8 @@
     })();
 
     function initTocTop() {
-        document.querySelectorAll('.toc-top').forEach(function (link) {
-            link.addEventListener('click', function (event) {
+        document.querySelectorAll('.toc-top').forEach(function(link) {
+            link.addEventListener('click', function(event) {
                 event.preventDefault();
 
                 var contentScroller = document.querySelector('.content-scroll');
@@ -643,7 +821,7 @@
             searchHighlightTimer = null;
         }
 
-        document.querySelectorAll('.search-hit').forEach(function (oldTarget) {
+        document.querySelectorAll('.search-hit').forEach(function(oldTarget) {
             oldTarget.classList.remove('search-hit');
         });
 
@@ -655,7 +833,7 @@
         var container = null;
 
         if (targetVersion) {
-            document.querySelectorAll('.changelog-entry[data-changelog-version]').forEach(function (entry) {
+            document.querySelectorAll('.changelog-entry[data-changelog-version]').forEach(function(entry) {
                 if (!container && entry.getAttribute('data-changelog-version') === targetVersion) {
                     container = entry;
                 }
@@ -663,9 +841,9 @@
         }
 
         if (!container) {
-            container = document.querySelector('.doc-body')
-                || document.querySelector('.doc-article')
-                || document.querySelector('.changelog-feed');
+            container = document.querySelector('.doc-body') ||
+                document.querySelector('.doc-article') ||
+                document.querySelector('.changelog-feed');
         }
 
         if (!container) return;
@@ -694,12 +872,12 @@
 
         var instant = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        window.requestAnimationFrame(function () {
+        window.requestAnimationFrame(function() {
             target.classList.add('search-hit');
             target.scrollIntoView({ block: 'center', behavior: instant ? 'auto' : 'smooth' });
         });
 
-        searchHighlightTimer = window.setTimeout(function () {
+        searchHighlightTimer = window.setTimeout(function() {
             target.classList.remove('search-hit');
             searchHighlightTimer = null;
         }, 2600);
@@ -723,7 +901,7 @@
             trigger.setAttribute('aria-expanded', 'false');
         }
 
-        trigger.addEventListener('click', function (event) {
+        trigger.addEventListener('click', function(event) {
             event.stopPropagation();
 
             var willOpen = menu.hidden;
@@ -732,13 +910,13 @@
             trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
         });
 
-        document.addEventListener('click', function (event) {
+        document.addEventListener('click', function(event) {
             if (!menu.hidden && !menu.contains(event.target) && !trigger.contains(event.target)) {
                 close();
             }
         });
 
-        document.addEventListener('keydown', function (event) {
+        document.addEventListener('keydown', function(event) {
             if (event.key === 'Escape') {
                 close();
             }
@@ -787,7 +965,7 @@
             lightbox.hidden = false;
             document.body.style.overflow = 'hidden';
 
-            window.requestAnimationFrame(function () {
+            window.requestAnimationFrame(function() {
                 closeButton.focus();
             });
         }
@@ -803,7 +981,7 @@
         }
 
         // لینک‌های تصویر در مستندات و تغییرات نسخه به جای باز شدن تب تازه در لایت‌باکس باز می‌شوند
-        document.addEventListener('click', function (event) {
+        document.addEventListener('click', function(event) {
             var link = event.target.closest ? event.target.closest('.doc-body a.doc-image, .changelog-body a.doc-image') : null;
             if (!link) return;
 
@@ -817,11 +995,11 @@
         closeButton.addEventListener('click', close);
         image.addEventListener('click', close);
 
-        lightbox.addEventListener('click', function (event) {
+        lightbox.addEventListener('click', function(event) {
             if (event.target === lightbox || event.target === hint) close();
         });
 
-        document.addEventListener('keydown', function (event) {
+        document.addEventListener('keydown', function(event) {
             if (event.key === 'Escape' && !lightbox.hidden) close();
         });
     })();
@@ -843,7 +1021,7 @@
 
         if (!platform) return;
 
-        document.querySelectorAll('[data-platform="' + platform + '"]').forEach(function (element) {
+        document.querySelectorAll('[data-platform="' + platform + '"]').forEach(function(element) {
             element.classList.add('current-platform');
         });
     })();
@@ -866,7 +1044,7 @@
         }
 
         function setExpanded(state) {
-            openers.forEach(function (button) {
+            openers.forEach(function(button) {
                 button.setAttribute('aria-expanded', state ? 'true' : 'false');
             });
         }
@@ -902,7 +1080,7 @@
             errorBox.hidden = false;
         }
 
-        openers.forEach(function (button) {
+        openers.forEach(function(button) {
             button.addEventListener('click', openModal);
         });
 
@@ -910,19 +1088,19 @@
             closeButton.addEventListener('click', closeModal);
         }
 
-        modal.addEventListener('click', function (event) {
+        modal.addEventListener('click', function(event) {
             if (event.target === modal) {
                 closeModal();
             }
         });
 
-        document.addEventListener('keydown', function (event) {
+        document.addEventListener('keydown', function(event) {
             if (event.key === 'Escape' && !modal.hidden) {
                 closeModal();
             }
         });
 
-        form.addEventListener('submit', function (event) {
+        form.addEventListener('submit', function(event) {
             event.preventDefault();
 
             var tokenField = form.querySelector('input[name="_token"]');
@@ -943,11 +1121,11 @@
                     'X-Requested-With': 'XMLHttpRequest'
                 },
                 body: new FormData(form)
-            }).then(function (response) {
-                return response.json().then(function (data) {
+            }).then(function(response) {
+                return response.json().then(function(data) {
                     return { ok: response.ok, data: data };
                 });
-            }).then(function (result) {
+            }).then(function(result) {
                 if (result.ok) {
                     form.hidden = true;
 
@@ -975,7 +1153,7 @@
                 if (submitButton) {
                     submitButton.disabled = false;
                 }
-            }).catch(function () {
+            }).catch(function() {
                 showError('ارتباط برقرار نشد. دوباره تلاش کنید.');
 
                 if (submitButton) {
@@ -990,7 +1168,7 @@
         if (!groups.length) return;
 
         function closeAll(except) {
-            groups.forEach(function (group) {
+            groups.forEach(function(group) {
                 if (group === except) return;
                 var menu = group.querySelector('.download-menu');
                 var trigger = group.querySelector('.download-group-trigger');
@@ -1000,12 +1178,12 @@
             });
         }
 
-        groups.forEach(function (group) {
+        groups.forEach(function(group) {
             var trigger = group.querySelector('.download-group-trigger');
             var menu = group.querySelector('.download-menu');
             if (!trigger || !menu) return;
 
-            trigger.addEventListener('click', function (event) {
+            trigger.addEventListener('click', function(event) {
                 event.stopPropagation();
                 var willOpen = menu.hidden;
                 closeAll(willOpen ? group : null);
@@ -1014,14 +1192,14 @@
             });
         });
 
-        document.addEventListener('click', function (event) {
-            var inside = groups.some(function (group) {
+        document.addEventListener('click', function(event) {
+            var inside = groups.some(function(group) {
                 return group.contains(event.target);
             });
             if (!inside) closeAll(null);
         });
 
-        document.addEventListener('keydown', function (event) {
+        document.addEventListener('keydown', function(event) {
             if (event.key === 'Escape') closeAll(null);
         });
     })();
@@ -1034,13 +1212,13 @@
         if (!groups.length) return;
 
         if (!sourceMenu || !sourceMenu.children.length) {
-            groups.forEach(function (group) {
+            groups.forEach(function(group) {
                 group.hidden = true;
             });
             return;
         }
 
-        groups.forEach(function (group) {
+        groups.forEach(function(group) {
             var trigger = group.querySelector('.changelog-download-trigger');
             var menu = group.querySelector('.changelog-download-menu');
             if (!trigger || !menu) return;
@@ -1051,14 +1229,14 @@
             if (group.dataset.bound === '1') return;
             group.dataset.bound = '1';
 
-            trigger.addEventListener('click', function (event) {
+            trigger.addEventListener('click', function(event) {
                 event.stopPropagation();
                 var willOpen = menu.hidden;
 
-                document.querySelectorAll('[data-changelog-download] .changelog-download-menu').forEach(function (other) {
+                document.querySelectorAll('[data-changelog-download] .changelog-download-menu').forEach(function(other) {
                     other.hidden = true;
                 });
-                document.querySelectorAll('[data-changelog-download] .changelog-download-trigger').forEach(function (btn) {
+                document.querySelectorAll('[data-changelog-download] .changelog-download-trigger').forEach(function(btn) {
                     btn.setAttribute('aria-expanded', 'false');
                 });
 
@@ -1068,8 +1246,8 @@
         });
     }
 
-    document.addEventListener('click', function (event) {
-        document.querySelectorAll('[data-changelog-download]').forEach(function (group) {
+    document.addEventListener('click', function(event) {
+        document.querySelectorAll('[data-changelog-download]').forEach(function(group) {
             if (!group.contains(event.target)) {
                 var menu = group.querySelector('.changelog-download-menu');
                 var trigger = group.querySelector('.changelog-download-trigger');
@@ -1079,9 +1257,9 @@
         });
     });
 
-    document.addEventListener('keydown', function (event) {
+    document.addEventListener('keydown', function(event) {
         if (event.key !== 'Escape') return;
-        document.querySelectorAll('[data-changelog-download]').forEach(function (group) {
+        document.querySelectorAll('[data-changelog-download]').forEach(function(group) {
             var menu = group.querySelector('.changelog-download-menu');
             var trigger = group.querySelector('.changelog-download-trigger');
             if (menu) menu.hidden = true;
@@ -1125,7 +1303,7 @@
         }
 
         function waitMs(ms) {
-            return new Promise(function (resolve) {
+            return new Promise(function(resolve) {
                 window.setTimeout(resolve, ms);
             });
         }
@@ -1145,13 +1323,13 @@
                     'X-Requested-With': 'XMLHttpRequest',
                     'Accept': 'application/json'
                 }
-            }).then(function (response) {
+            }).then(function(response) {
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 return response.json();
             });
 
             // حداقل ~۰.۸۵ ثانیه پیام «در حال بارگذاری...» نمایش داده شود تا کاربر متوجه لود شدن شود
-            Promise.all([fetchPromise, waitMs(850)]).then(function (results) {
+            Promise.all([fetchPromise, waitMs(850)]).then(function(results) {
                 var data = results[0];
 
                 if (!document.body.contains(feed)) return;
@@ -1173,20 +1351,20 @@
                 } else {
                     setStatus('', '');
                 }
-            }).catch(function () {
+            }).catch(function() {
                 if (!document.body.contains(status)) return;
                 setStatus('بارگذاری نسخه‌های قدیمی‌تر ناموفق بود. دوباره تلاش کنید.', 'changelog-error');
-            }).finally(function () {
+            }).finally(function() {
                 isLoading = false;
             });
         }
 
         // تا پایان ریست اسکرول در ناوبری نرم صبر می‌کند؛ با rootMargin=80px فقط نزدیک انتهای لیست تریگر می‌شود
-        window.requestAnimationFrame(function () {
+        window.requestAnimationFrame(function() {
             if (!document.body.contains(sentinel) || !hasMore) return;
 
-            changelogObserver = new IntersectionObserver(function (entries) {
-                entries.forEach(function (entry) {
+            changelogObserver = new IntersectionObserver(function(entries) {
+                entries.forEach(function(entry) {
                     if (entry.isIntersecting) loadMore();
                 });
             }, { root: root, rootMargin: '0px 0px 80px 0px' });
@@ -1211,31 +1389,31 @@
             trigger.setAttribute('aria-expanded', 'false');
         }
 
-        trigger.addEventListener('click', function (event) {
+        trigger.addEventListener('click', function(event) {
             event.stopPropagation();
             var willOpen = menu.hidden;
             menu.hidden = !willOpen;
             trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
         });
 
-        menu.addEventListener('click', function (event) {
+        menu.addEventListener('click', function(event) {
             if (event.target.closest('a[href]')) {
                 close();
             }
         });
 
-        document.addEventListener('click', function (event) {
+        document.addEventListener('click', function(event) {
             if (!wrap.contains(event.target)) close();
         });
 
-        document.addEventListener('keydown', function (event) {
+        document.addEventListener('keydown', function(event) {
             if (event.key === 'Escape') close();
         });
     }
 
     // ---------- شیمر عکس‌های کاور وبلاگ ----------
     function initBlogCoverShimmers() {
-        document.querySelectorAll('.blog-card-cover, .blog-post-cover').forEach(function (wrap) {
+        document.querySelectorAll('.blog-card-cover, .blog-post-cover').forEach(function(wrap) {
             if (wrap.dataset.imageReady === '1') return;
             wrap.dataset.imageReady = '1';
             var img = wrap.querySelector('img');
@@ -1277,10 +1455,10 @@
     function activateInjectedScripts(container) {
         if (!container) return;
 
-        container.querySelectorAll('script').forEach(function (oldScript) {
+        container.querySelectorAll('script').forEach(function(oldScript) {
             var script = document.createElement('script');
 
-            Array.prototype.slice.call(oldScript.attributes).forEach(function (attribute) {
+            Array.prototype.slice.call(oldScript.attributes).forEach(function(attribute) {
                 script.setAttribute(attribute.name, attribute.value);
             });
 
@@ -1313,11 +1491,11 @@
         var activeController = null;
 
         // خط فعال هدر از روی تبِ واقعیِ فعال دنبال می‌شود (مستندات / تغییرات نسخه)
-        var activeHeaderTab = (window.history.state && window.history.state.headerTab)
-            ? window.history.state.headerTab
-            : (/^\/changelog(\/|$)/.test(window.location.pathname)
-                ? 'changelog'
-                : (/^\/blog(\/|$)/.test(window.location.pathname) ? 'blog' : 'nav'));
+        var activeHeaderTab = (window.history.state && window.history.state.headerTab) ?
+            window.history.state.headerTab :
+            (/^\/changelog(\/|$)/.test(window.location.pathname) ?
+                'changelog' :
+                (/^\/blog(\/|$)/.test(window.location.pathname) ? 'blog' : 'nav'));
 
         var headerIndicator = null;
 
@@ -1347,8 +1525,8 @@
         function syncActiveNavState(tab) {
             var isChangelog = tab === 'changelog';
             var isBlog = document.body.classList.contains('blog-route') || tab === 'blog';
-            var docsActive = ! isChangelog && ! isBlog;
-            var changelogActive = isChangelog && ! isBlog;
+            var docsActive = !isChangelog && !isBlog;
+            var changelogActive = isChangelog && !isBlog;
 
             if (headerNavLink) {
                 headerNavLink.classList.toggle('active', docsActive);
@@ -1368,7 +1546,7 @@
                 }
             }
 
-            document.querySelectorAll('.sidebar-mobile-link').forEach(function (link) {
+            document.querySelectorAll('.sidebar-mobile-link').forEach(function(link) {
                 var linkPath = new URL(link.href, window.location.href).pathname;
                 var linkIsChangelog = /^\/changelog(\/|$)/.test(linkPath);
                 var active = linkIsChangelog ? changelogActive : docsActive;
@@ -1486,7 +1664,7 @@
                 return;
             }
 
-            sidebarNav.querySelectorAll('a.nav-link-sidebar').forEach(function (link) {
+            sidebarNav.querySelectorAll('a.nav-link-sidebar').forEach(function(link) {
                 var url = new URL(link.href, window.location.href);
                 var isCurrent = url.pathname === target.pathname;
 
@@ -1534,13 +1712,13 @@
 
         // دادهٔ ساختاریافتهٔ مخصوص صفحهٔ قبلی حذف و نسخهٔ صفحهٔ تازه جایگذاری می‌شود
         function syncPageJsonLd(snippets) {
-            document.querySelectorAll('script[data-docs-page-jsonld]').forEach(function (node) {
+            document.querySelectorAll('script[data-docs-page-jsonld]').forEach(function(node) {
                 node.parentNode.removeChild(node);
             });
 
             if (!Array.isArray(snippets) || !snippets.length) return;
 
-            snippets.forEach(function (json) {
+            snippets.forEach(function(json) {
                 var node = document.createElement('script');
                 node.type = 'application/ld+json';
                 node.setAttribute('data-docs-page-jsonld', '1');
@@ -1593,18 +1771,18 @@
                     'X-Requested-With': 'XMLHttpRequest',
                     'Accept': 'application/json'
                 }
-            }).then(function (response) {
+            }).then(function(response) {
                 if (!response.ok) throw new Error('HTTP ' + response.status);
 
                 // /docs از سمت سرور به اولین صفحهٔ مستند ریدایرکت می‌شود؛
                 // پس URL نهایی (بعد از ریدایرکت) ملاک نمایش، تاریخچه و حالت فعال است
-                return response.json().then(function (data) {
+                return response.json().then(function(data) {
                     return {
                         data: data,
                         finalUrl: new URL(response.url || url.href, window.location.href)
                     };
                 });
-            }).then(function (result) {
+            }).then(function(result) {
                 var data = result.data;
                 var finalUrl = result.finalUrl;
 
@@ -1690,7 +1868,7 @@
                 window.scrollTo(0, saved ? (saved.windowScrollY || 0) : 0);
 
                 if (url.hash) scrollToHash(url.hash);
-            }).catch(function (error) {
+            }).catch(function(error) {
                 if (error && error.name === 'AbortError') return;
                 if (token !== navigationToken) return;
 
@@ -1698,12 +1876,12 @@
 
                 // هر خطای شبکه یا پاسخ نامعتبر → ناوبری کامل مرورگر
                 window.location.href = url.href;
-            }).finally(function () {
+            }).finally(function() {
                 if (token === navigationToken) activeController = null;
             });
         }
 
-        document.addEventListener('click', function (event) {
+        document.addEventListener('click', function(event) {
             var target = event.target;
 
             if (!target || typeof target.closest !== 'function') return;
@@ -1718,7 +1896,7 @@
             goTo(anchor.href, true, null, clickedTab);
         });
 
-        window.addEventListener('popstate', function (event) {
+        window.addEventListener('popstate', function(event) {
             var url = new URL(window.location.href);
             var targetTab = (event.state && event.state.headerTab) ? event.state.headerTab : headerTabForPath(url.pathname);
 
@@ -1737,12 +1915,12 @@
 
         var initialState = window.history.state;
 
-        var initialScrollTop = initialState && typeof initialState.scrollTop === 'number'
-            ? initialState.scrollTop
-            : (contentScroller ? contentScroller.scrollTop : 0);
-        var initialWindowScroll = initialState && typeof initialState.windowScrollY === 'number'
-            ? initialState.windowScrollY
-            : (window.scrollY || 0);
+        var initialScrollTop = initialState && typeof initialState.scrollTop === 'number' ?
+            initialState.scrollTop :
+            (contentScroller ? contentScroller.scrollTop : 0);
+        var initialWindowScroll = initialState && typeof initialState.windowScrollY === 'number' ?
+            initialState.windowScrollY :
+            (window.scrollY || 0);
 
         // پرش هش و هایلایت جستجو خودشان موقعیت را تعیین می‌کنند، نه موقعیت قبلی
         if (window.location.hash || new URLSearchParams(window.location.search).get('hl')) {
@@ -1753,7 +1931,7 @@
         // بازگشت بین‌اسنادی (مثلاً پس از رفرش): چون scrollRestoration=manual است
         // مرورگر خودش اسکرول را برنمی‌گرداند و از state همان ورودی استفاده می‌کنیم
         if (initialScrollTop > 0) {
-            window.requestAnimationFrame(function () {
+            window.requestAnimationFrame(function() {
                 if (contentScroller) contentScroller.scrollTop = initialScrollTop;
                 if (initialWindowScroll > 0) window.scrollTo(0, initialWindowScroll);
             });
@@ -1769,12 +1947,12 @@
         positionHeaderIndicator(false);
 
         if (document.fonts && document.fonts.ready) {
-            document.fonts.ready.then(function () {
+            document.fonts.ready.then(function() {
                 positionHeaderIndicator(false);
             });
         }
 
-        window.addEventListener('resize', function () {
+        window.addEventListener('resize', function() {
             positionHeaderIndicator(false);
         });
     })();

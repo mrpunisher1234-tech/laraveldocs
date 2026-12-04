@@ -290,7 +290,8 @@
 
     if (form) {
         form.addEventListener('submit', function (event) {
-            if (!hiddenInput.value) {
+            // فقط وقتی فیلد تاریخ اجباری است، جلوی ارسال بدون تاریخ را بگیر.
+            if (displayInput.hasAttribute('required') && !hiddenInput.value) {
                 event.preventDefault();
                 open();
                 displayInput.focus();

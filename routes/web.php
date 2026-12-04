@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminController;
+use App\Http\Controllers\Admin\BlogController as AdminBlogController;
 use App\Http\Controllers\Admin\ChangelogController as AdminChangelogController;
 use App\Http\Controllers\Admin\GroupController;
 use App\Http\Controllers\Admin\MediaController;
@@ -8,6 +9,7 @@ use App\Http\Controllers\Admin\PageController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\ChangelogController;
+use App\Http\Controllers\BlogController;
 use App\Http\Controllers\DocsController;
 use App\Http\Controllers\IssueReportController;
 use Illuminate\Support\Facades\Route;
@@ -22,6 +24,9 @@ Route::prefix('docs')->group(function () {
 });
 
 Route::get('/changelog', [ChangelogController::class, 'index'])->name('changelog.index');
+
+Route::get('/blog', [BlogController::class, 'index'])->name('blog.index');
+Route::get('/blog/{post:slug}', [BlogController::class, 'show'])->name('blog.show');
 
 Route::get('/search', [DocsController::class, 'search'])
     ->middleware('throttle:30,1')
@@ -74,6 +79,49 @@ Route::get('/sitemap.xml', function () {
             'lastmod' => $page->updated_at ? $page->updated_at->toAtomString() : $homeLastMod,
             'changefreq' => 'weekly',
             'priority' => '0.8',
+        ];
+    }
+
+    $latestChangelog = App\Models\Changelog::query()
+        ->published()
+        ->max('updated_at');
+
+    $urls[] = [
+        'loc' => route('changelog.index'),
+        'lastmod' => $latestChangelog
+            ? \Illuminate\Support\Carbon::parse($latestChangelog)->toAtomString()
+            : $homeLastMod,
+        'changefreq' => 'weekly',
+        'priority' => '0.8',
+    ];
+
+    $blogPosts = App\Models\BlogPost::query()
+        ->published()
+        ->orderByDesc('published_at')
+        ->orderByDesc('id')
+        ->get();
+
+    $latestBlog = $blogPosts->max('updated_at');
+
+    $urls[] = [
+        'loc' => route('blog.index'),
+        'lastmod' => $latestBlog
+            ? \Illuminate\Support\Carbon::parse($latestBlog)->toAtomString()
+            : $homeLastMod,
+        'changefreq' => 'weekly',
+        'priority' => '0.8',
+    ];
+
+    foreach ($blogPosts as $post) {
+        $blogLastMod = $post->updated_at ?? $post->published_at;
+
+        $urls[] = [
+            'loc' => route('blog.show', ['post' => $post->slug]),
+            'lastmod' => $blogLastMod
+                ? \Illuminate\Support\Carbon::parse($blogLastMod)->toAtomString()
+                : $homeLastMod,
+            'changefreq' => 'monthly',
+            'priority' => '0.7',
         ];
     }
 
@@ -136,6 +184,10 @@ Route::prefix('admin')->group(function () {
         Route::resource('changelogs', AdminChangelogController::class)
             ->except(['show'])
             ->names('admin.changelogs');
+
+        Route::resource('blog', AdminBlogController::class)
+            ->except(['show'])
+            ->names('admin.blog');
 
         Route::post('media/upload', [MediaController::class, 'upload'])->name('admin.media.upload');
 

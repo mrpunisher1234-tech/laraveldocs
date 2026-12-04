@@ -310,7 +310,7 @@ CSS;
     position: relative;
     display: inline-block;
     max-width: 100%;
-    border: 1px solid var(--border, #e4e4e7);
+    border: 1px solid var(--border-important, #27272a);
     border-radius: var(--radius, 8px);
     overflow: hidden;
     vertical-align: middle;

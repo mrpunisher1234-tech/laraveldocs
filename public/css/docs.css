@@ -49,6 +49,7 @@
     --body-fg: #3f3f46;
     --faint: #a1a1aa;
     --border: #e4e4e7;
+    --border-important: #27272a;
     --border-soft: #f4f4f5;
     --primary: #0ea5e9;
     --primary-strong: #0284c7;
@@ -236,7 +237,6 @@ a:hover {
     position: absolute;
     bottom: -1px;
     left: 0;
-    /* فیزیکی تا با translateX در RTL هماهنگ باشد */
     height: 2px;
     width: 0;
     background: var(--fg);
@@ -373,7 +373,6 @@ a:hover {
     background: var(--bg);
     color: var(--fg);
     font-family: var(--font-sans);
-    /* <button> فونت را ارث نمی‌برد */
     font-size: 12.5px;
     font-weight: 500;
     line-height: 1;
@@ -381,7 +380,6 @@ a:hover {
     text-decoration: none;
     flex-shrink: 0;
     cursor: pointer;
-    /* <button> به‌طور پیش‌فرض اشاره‌گر نمی‌گیرد */
     transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 
@@ -457,7 +455,6 @@ a:hover {
     position: absolute;
     top: calc(100% + 6px);
     left: 0;
-    /* در RTL یعنی منو به سمت داخل صفحه باز می‌شود */
     z-index: 220;
     min-width: 250px;
     padding: 6px;
@@ -490,9 +487,6 @@ a:hover {
     height: 15px;
 }
 
-
-/* در عرض متوسط متن دکمه‌ها باید بماند؛ فقط کمی جمع‌وجورتر می‌شود */
-
 @media (min-width: 1024px) and (max-width: 1279px) {
     .download-btn {
         gap: 6px;
@@ -500,9 +494,6 @@ a:hover {
         font-size: 12px;
     }
 }
-
-
-/* زیر ۱۰۲۴px دو دکمه جای نمی‌شوند: یک دکمه با فلش پایین که باز می‌شود */
 
 @media (max-width: 1023px) {
     .header-downloads {
@@ -512,9 +503,6 @@ a:hover {
         display: inline-flex;
     }
 }
-
-
-/* مشابه ZCode، در موبایل پنهان است */
 
 @media (max-width: 639px) {
     .header-downloads-compact {
@@ -667,7 +655,7 @@ a:hover {
 }
 
 
-/* ---------- مودال جستجو (الهام‌گرفته از ZCode) ---------- */
+/* ---------- مودال جستجو ---------- */
 
 .search-modal {
     position: fixed;
@@ -926,9 +914,10 @@ a:hover {
     padding: 0 16px 64px;
 }
 
-
-/* هنگام ناوبری بدون رفرش فقط محتوا کمی محو می‌شود؛
-   بنر تبلیغاتی عمداً از این قاعده کنار است و نباید چشمک بزند */
+.content-main:focus,
+.content-main:focus-visible {
+    outline: none;
+}
 
 .doc-article> :not(.promo-banner),
 .content-main>.toc {
@@ -1018,9 +1007,6 @@ a:hover {
     scroll-margin-top: 72px;
 }
 
-
-/* هر مقصد لینک هش (نه فقط تیترها) زیر هدر ثابت پنهان نشود */
-
 .doc-body [id] {
     scroll-margin-top: 72px;
 }
@@ -1037,9 +1023,6 @@ a:hover {
     margin: 0 0 16px;
     padding-inline-start: 24px;
 }
-
-
-/* شمارهٔ فهرستهای ترتیبی با ارقام فارسی؛ مرورگرهای خیلی قدیمی به رقم لاتین برمیگردند */
 
 @counter-style fa-digits {
     system: numeric;
@@ -1103,9 +1086,6 @@ a:hover {
     line-height: 1.7;
 }
 
-
-/* کد درون‌خطی */
-
 .doc-body code {
     font-family: var(--font-mono);
     font-size: 0.85em;
@@ -1117,9 +1097,6 @@ a:hover {
     padding: 1px 6px;
     color: #18181b;
 }
-
-
-/* بلوک کد */
 
 .code-block {
     direction: ltr;
@@ -1192,9 +1169,6 @@ a:hover {
     border-radius: 0;
     color: inherit;
 }
-
-
-/* جدول */
 
 .table-wrap {
     margin: 0 0 20px;
@@ -1291,17 +1265,6 @@ a:hover {
     color: var(--primary-strong);
     border-inline-start-color: var(--primary);
 }
-
-
-/* تیتر انتخاب‌شده از TOC همان هالهٔ آبی نتیجهٔ جستجو را می‌گیرد (پایین‌تر تعریف شده) */
-
-
-/* ---------- چشمک بلوکِ نتیجهٔ جستجو ---------- */
-
-
-/* بلوکی که کاربر از جستجو به آن آمده، دو بار چشمک میزند و کمرنگ میشود.
-   هالهٔ هم‌رنگ با پخش ۶px، همان حس padding چهار طرف را میدهد بدون اینکه
-   چیدمان متن جابه‌جا شود (padding واقعی متن را تکان می‌دهد). */
 
 :where(.search-hit),
 :where(.toc-flash) {
@@ -1531,6 +1494,12 @@ a:hover {
     color: var(--fg);
 }
 
+.site-footer a.download-btn,
+.site-footer a.download-btn:hover {
+    color: var(--fg);
+    text-decoration: none;
+}
+
 .footer-sep {
     color: var(--border);
 }
@@ -1631,7 +1600,6 @@ a:hover {
         padding: 16px 8px 20px;
         border-bottom: 1px solid var(--border-soft);
     }
-    /* در عرض‌های زیر ۱۰۲۴px فهرست بالای صفحه است و «بازگشت به بالا» لازم نیست */
     .toc-top {
         display: none;
     }
@@ -1690,7 +1658,7 @@ a:hover {
 }
 
 
-/* ---------- تکمیل دسترسی و جزئیات نمایش ---------- */
+/* ---------- تکمیل دسترسی ---------- */
 
 .sr-only {
     position: absolute;
@@ -1828,9 +1796,6 @@ a:hover {
     }
 }
 
-
-/* ---------- حرکت کاهش‌یافته ---------- */
-
 @media (prefers-reduced-motion: reduce) {
     html {
         scroll-behavior: auto;
@@ -1841,7 +1806,7 @@ a:hover {
 }
 
 
-/* ---------- تنظیم دقیق ابعاد هدر مشابه ZCode ---------- */
+/* ---------- تنظیم دقیق ابعاد هدر ---------- */
 
 .brand-name {
     font-size: 15px;
@@ -1880,7 +1845,7 @@ a:hover {
 }
 
 
-/* ---------- تنظیم دقیق ابعاد مودال جستجو مشابه ZCode (عرض 672px) ---------- */
+/* ---------- تنظیم دقیق ابعاد مودال جستجو ---------- */
 
 .search-modal {
     padding: 13vh 16px 32px;
@@ -1888,9 +1853,7 @@ a:hover {
 
 .search-modal-panel {
     width: min(100%, 672px);
-    /* 42rem مشابه مودال اصلی */
     border-radius: 14px;
-    /* calc(0.625rem + 4px) مشابه CSS اصلی */
 }
 
 .search-modal-head {
@@ -1989,9 +1952,6 @@ a:hover {
     outline-offset: 2px;
 }
 
-
-/* عکس سکه فقط در سمت راست به ارتفاع بنر (بدون کشیدگی روی کل بنر) */
-
 .promo-banner-bg {
     position: absolute;
     inset-block: 0;
@@ -2006,15 +1966,12 @@ a:hover {
     opacity: 0.3;
 }
 
-
-/* محو شدن نرم لبه عکس به رنگ یکدست پس‌زمینه بدون کدر کردن سکه */
-
 .promo-banner-overlay {
     position: absolute;
     inset: 0;
     z-index: -1;
     pointer-events: none;
-    background: linear-gradient( to left, rgba(24, 25, 29, 0.08) 0%, rgba(24, 25, 29, 0.45) 170px, #18191d 255px);
+    background: linear-gradient(to left, rgba(24, 25, 29, 0.08) 0%, rgba(24, 25, 29, 0.45) 170px, #18191d 255px);
 }
 
 .promo-banner-inner {
@@ -2052,9 +2009,6 @@ a:hover {
     transition: background-color 0.15s ease;
 }
 
-
-/* همان هاور دکمه‌های هدر: سفید → خاکستری ملایم (--muted) */
-
 .promo-banner[href]:hover .promo-banner-btn {
     background: var(--muted);
 }
@@ -2069,7 +2023,6 @@ a:hover {
         justify-content: center;
         align-items: center;
         gap: 0;
-        /* پدینگ سمت راست حذف شد تا محور مرکز، دقیقاً وسط خودِ بنر باشد */
         padding-inline-start: 0;
         text-align: center;
     }
@@ -2078,7 +2031,6 @@ a:hover {
         font-size: 16.5px;
         text-align: center;
     }
-    /* دکمه از جریان چیدمان خارج می‌شود تا مرکز متن جابه‌جا نشود */
     .promo-banner-btn {
         position: absolute;
         inset-inline-end: 0;
@@ -2086,10 +2038,6 @@ a:hover {
         transform: translateY(-50%);
     }
 }
-
-
-/* در این بازه دکمهٔ بنر جای کافی کنار متن ندارد و روی نوشته می‌افتد؛
-   مثل موبایل زیر متن و وسط‌چین می‌شود */
 
 @media (min-width: 1024px) and (max-width: 1366px) {
     .promo-banner-inner {
@@ -2113,9 +2061,6 @@ a:hover {
 
 /* ---------- گزارش مشکل در افزونه ---------- */
 
-
-/* نسخهٔ موبایل دکمهٔ گزارش: انتهای منوی همبرگری (در دسکتاپ پنهان) */
-
 .sidebar-report {
     display: none;
     padding: 12px 16px 18px;
@@ -2127,25 +2072,17 @@ a:hover {
     justify-content: center;
 }
 
-
-/* دکمهٔ گزارش: بالای ۱۷۱۰px شناور بالای خط فوتر؛ در ۱۰۲۴ تا ۱۷۱۰ داخل فوتر تا روی متن نیفتد */
 .report-cta {
     position: absolute;
-    bottom: calc(100% + 16px);
-    left: 24px; /* در RTL، لبهٔ چپ */
+    top: 50%;
+    left: 24px;
+    transform: translateY(-50%);
     z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
-@media (min-width: 1024px) and (max-width: 1710px) {
-    .report-cta {
-        bottom: auto;
-        top: 50%;
-        left: 24px;
-        transform: translateY(-50%);
-    }
-}
-
-/* در موبایل دکمهٔ شناور حذف و نسخهٔ داخل منو نمایش داده می‌شود */
 @media (max-width: 1023px) {
     .report-cta {
         display: none;
@@ -2170,9 +2107,6 @@ a:hover {
 .report-modal[hidden] {
     display: none;
 }
-
-
-/* کادر ۳۰۰×۳۰۰؛ ارتفاع حداقل است تا در صورت نیاز بزرگ‌تر شود */
 
 .report-panel {
     position: relative;
@@ -2241,7 +2175,6 @@ a:hover {
 
 .report-input {
     height: 34px;
-    /* dir=auto مانده تا ایمیل LTR تایپ شود، ولی متن/placeholder از راست چیده شود */
     text-align: right;
 }
 
@@ -2264,9 +2197,6 @@ a:hover {
     outline: 2px solid var(--fg);
     outline-offset: 1px;
 }
-
-
-/* همان ظاهر دکمه‌های خودمان: پیل سفید با حاشیه، هاور خاکستری ملایم */
 
 .report-submit {
     height: 34px;
@@ -2299,9 +2229,6 @@ a:hover {
     color: #dc2626;
 }
 
-
-/* پیام موفقیت: وسط‌چین افقی و عمودی */
-
 .report-success {
     display: flex;
     flex: 1;
@@ -2330,7 +2257,7 @@ a:hover {
 }
 
 
-/* ---------- لایت‌باکس تصویرهای محتوا (هم‌سبک ZCode) ---------- */
+/* ---------- لایت‌باکس تصویر ---------- */
 
 .doc-body a.doc-image,
 .changelog-body a.doc-image {
@@ -2432,10 +2359,7 @@ a:hover {
 }
 
 
-/* ---------- هایلایت پلتفرم جاری در دکمه‌های دانلود ---------- */
-
-
-/* دکمه‌ای که با سیستم کاربر همخوان است، نشانگر ظریف میگیرد */
+/* ---------- هایلایت پلتفرم جاری ---------- */
 
 .download-btn.current-platform {
     background: var(--primary-soft);
@@ -2449,9 +2373,6 @@ a:hover {
 .download-menu-item.current-platform .download-icon {
     color: var(--primary-strong);
 }
-
-
-/* دکمه پلتفرم جاری و هاور آن کاملاً مثل نسخه پرتابل است */
 
 .download-btn.current-platform,
 .download-menu-item.current-platform {
@@ -2476,7 +2397,7 @@ a:hover {
 }
 
 
-/* ---------- گروههای دانلود دسکتاپ | هر قرص منوی کوچک خودش را باز میکند ---------- */
+/* ---------- گروههای دانلود دسکتاپ ---------- */
 
 .download-group {
     position: relative;
@@ -2504,10 +2425,6 @@ a:hover {
 
 /* ---------- صفحهٔ تغییرات نسخه ---------- */
 
-
-/* سایدبار راست سایت می‌ماند؛ ستون «در این صفحه» (سمت چپ) روی این مسیر حذف می‌شود
-   تا فهرست نسخه‌ها وسط‌چین بنشیند */
-
 body.changelog-route .content-main>.toc {
     display: none;
 }
@@ -2521,16 +2438,14 @@ body.changelog-route .content-main {
     width: 100%;
     max-width: 1152px;
     margin-inline: auto;
-    padding: 2.5rem 1.5rem 4rem;
+    padding: 2rem 1.5rem 4rem;
     direction: rtl;
 }
 
 @media (min-width: 1440px) {
     .changelog-page {
         padding-inline-start: 68px;
-        /* تراز دقیق لبهٔ راست با «مقدمه» در مستندات */
         padding-inline-end: 32px;
-        /* تراز لبهٔ چپ با ستون «در این صفحه» */
     }
 }
 
@@ -2787,9 +2702,6 @@ body.changelog-route .content-main {
     }
 }
 
-
-/* افکت محو شدن ملایم صفحه تغییرات نسخه هنگام ناوبری نرم (بنر عمداً چشمک نمی‌زند) */
-
 .changelog-page> :not(.promo-banner) {
     transition: opacity 0.12s ease;
 }
@@ -2799,7 +2711,7 @@ body.changelog-route .content-main {
 }
 
 
-/* ناوبری موبایل بین مستندات و تغییرات نسخه داخل منوی همبرگری */
+/* ---------- ناوبری موبایل ---------- */
 
 .sidebar-mobile-nav {
     display: flex;
@@ -2843,4 +2755,637 @@ body.changelog-route .content-main {
     .sidebar-mobile-nav {
         display: none;
     }
+}
+
+
+/* =========================================================
+   Blog (تمام‌عرض، بدون سایدبار، هماهنگ با توکن‌های سایت)
+   ========================================================= */
+
+@media (min-width: 1024px) {
+    body.blog-route .sidebar {
+        display: none;
+    }
+    body.blog-route .content-scroll {
+        width: 100%;
+    }
+    /* ✅ فقط صفحه لیست کارت‌ها #fafafa می‌شه */
+    body.blog-route .content-scroll:has(.blog-shell) {
+        background: #fafafa;
+    }
+    body.blog-route .content-main {
+        display: block;
+        width: 100%;
+        max-width: none;
+        margin: 0;
+        padding: 32px 24px 56px;
+    }
+}
+
+@media (max-width: 1023px) {
+    body.blog-route .content-main {
+        display: block;
+        padding: 24px 16px 40px;
+    }
+}
+
+.blog-shell {
+    width: 100%;
+    max-width: none;
+    margin: 0 auto;
+}
+
+.blog-shell>.promo-banner,
+.blog-article-wrap>.promo-banner {
+    margin-top: 0;
+}
+
+.blog-shell> :not(.promo-banner),
+.blog-article-wrap> :not(.promo-banner) {
+    transition: opacity 0.12s ease;
+}
+
+.content-main.is-navigating .blog-shell> :not(.promo-banner),
+.content-main.is-navigating .blog-article-wrap> :not(.promo-banner) {
+    opacity: 0.55;
+}
+
+.blog-hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px 24px;
+    margin: 24px 0 24px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+}
+
+.blog-hero-title {
+    margin: 0 0 6px;
+    font-size: clamp(22px, 2.6vw, 28px);
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--fg);
+}
+
+.blog-hero-sub {
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted-fg);
+}
+
+.blog-cat-dropdown {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+.blog-cat-trigger.has-filter {
+    color: var(--primary-strong);
+}
+
+.blog-cat-menu {
+    left: 0;
+    right: auto;
+    max-height: 280px;
+    overflow-y: auto;
+}
+
+.blog-cat-menu .download-menu-item.is-active {
+    background: var(--bg);
+    color: var(--primary-strong);
+    font-weight: 600;
+}
+
+.blog-cat-menu .download-menu-item.is-active:hover {
+    background: var(--muted);
+    color: var(--primary-strong);
+}
+
+.blog-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+}
+
+@media (max-width: 1399px) {
+    .blog-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 1023px) {
+    .blog-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 639px) {
+    .blog-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* ============================================
+   ✅ Blog Card - استایل‌های به‌روز شده
+   ============================================ */
+
+.blog-card {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 1px 2px rgba(9, 9, 11, 0.03);
+    overflow: hidden;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+    display: flex;
+    flex-direction: column;
+}
+
+.blog-card:hover {
+    border-color: var(--border-important, #27272a);
+    background: var(--bg);
+    box-shadow: 0 8px 22px -8px rgba(9, 9, 11, 0.09);
+}
+
+
+/* ✅ هدر کارت با پترن نقطه‌ای و گرادیان آبی */
+
+.blog-card-head {
+    min-height: 82px;
+    display: flex;
+    align-items: center;
+    padding: 16px 20px 14px;
+    border-bottom: 1px solid var(--border);
+    background-color: #fafafa;
+    background-image: radial-gradient(circle at 50% 0%, rgba(14, 165, 233, 0.09), transparent 72%), radial-gradient(#e4e4e7 1px, transparent 1px);
+    background-size: 100% 100%, 14px 14px;
+}
+
+@media (max-width: 639px) {
+    .blog-card-head {
+        min-height: 0;
+    }
+}
+
+.blog-card-link,
+.blog-card-link:hover,
+.blog-card-link:focus-visible {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    text-decoration: none !important;
+    color: inherit;
+    outline: none;
+}
+
+.blog-card-cover,
+.blog-post-cover {
+    position: relative;
+    overflow: hidden;
+    background: rgba(148, 163, 184, 0.14);
+}
+
+.blog-card-cover {
+    aspect-ratio: 16 / 9;
+    border-bottom: 1px solid var(--border);
+}
+
+.blog-card-cover::before,
+.blog-post-cover::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.12) 30%, rgba(255, 255, 255, 0.32) 50%, rgba(255, 255, 255, 0.12) 70%, transparent 100%);
+    transform: translateX(100%);
+    animation: blogMediaShimmerRTL 1.7s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.blog-card-cover.is-loaded,
+.blog-post-cover.is-loaded {
+    background: var(--muted);
+}
+
+.blog-card-cover.is-loaded::before,
+.blog-post-cover.is-loaded::before {
+    opacity: 0;
+    animation: none;
+}
+
+.blog-card-cover img,
+.blog-post-cover img {
+    display: block;
+    width: 100%;
+    position: relative;
+    z-index: 2;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    animation: blogImageReveal 0.01s linear 5s forwards;
+}
+
+.blog-card-cover img {
+    height: 100%;
+    object-fit: cover;
+}
+
+.blog-card-cover.is-loaded img,
+.blog-post-cover.is-loaded img {
+    opacity: 1;
+    animation: none;
+}
+
+@keyframes blogMediaShimmerRTL {
+    0% {
+        transform: translateX(100%);
+    }
+    100% {
+        transform: translateX(-100%);
+    }
+}
+
+@keyframes blogImageReveal {
+    to {
+        opacity: 1;
+    }
+}
+
+
+/* ✅ بادی کارت با padding بهینه */
+
+.blog-card-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    padding: 14px 20px 18px;
+}
+
+.blog-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.blog-card-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 9999px;
+    background: var(--muted);
+    border: 1px solid var(--border);
+    color: var(--body-fg);
+    font-size: 11.5px;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+
+/* ✅ آیکون داخل بج */
+
+.blog-badge-icon {
+    width: 12px;
+    height: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted-fg);
+    flex-shrink: 0;
+}
+
+.blog-badge-icon svg {
+    width: 12px;
+    height: 12px;
+}
+
+.blog-card-date {
+    font-size: 12px;
+    color: var(--muted-fg);
+    white-space: nowrap;
+}
+
+.blog-card-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.55;
+    color: var(--fg);
+}
+
+.blog-card-summary {
+    margin: 0 0 18px;
+    font-size: 13.5px;
+    line-height: 1.8;
+    color: var(--muted-fg);
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.blog-card-foot {
+    margin-top: auto;
+    padding-top: 14px;
+    border-top: 1px solid var(--border-soft);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.blog-card-read {
+    font-size: 12px;
+    color: var(--muted-fg);
+    white-space: nowrap;
+}
+
+.blog-card-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 14px 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    flex-shrink: 0;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.blog-card:hover .blog-card-cta,
+.blog-card-cta:hover {
+    border-color: #d4d4d8;
+    background: var(--muted);
+    color: var(--fg);
+    text-decoration: none;
+}
+
+.blog-empty {
+    padding: 48px 20px;
+    text-align: center;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    color: var(--muted-fg);
+}
+
+.blog-empty p {
+    margin: 0;
+}
+
+.blog-pagination {
+    margin-top: 32px;
+    display: flex;
+    justify-content: center;
+}
+
+.blog-pagination-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.blog-page {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: var(--bg);
+    color: var(--fg);
+    font-size: 12.5px;
+    font-weight: 500;
+    text-decoration: none !important;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.blog-page:hover {
+    border-color: #d4d4d8;
+    background: var(--muted);
+    color: var(--fg);
+}
+
+.blog-page.is-current {
+    background: var(--bg);
+    border-color: var(--primary);
+    color: var(--primary-strong);
+    font-weight: 600;
+}
+
+.blog-page.is-disabled {
+    color: var(--faint);
+    cursor: not-allowed;
+}
+
+.blog-page.is-disabled:hover {
+    background: var(--bg);
+    border-color: var(--border);
+    color: var(--faint);
+}
+
+.blog-page.is-ellipsis {
+    border-color: transparent;
+    background: transparent;
+    color: var(--faint);
+}
+
+
+/* ---------- صفحه تکی مقاله وبلاگ ---------- */
+
+.blog-article-wrap {
+    width: 100%;
+    max-width: 780px;
+    margin: 0 auto;
+}
+
+.blog-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    color: var(--muted-fg);
+}
+
+.blog-breadcrumb a {
+    color: var(--muted-fg);
+    text-decoration: none;
+}
+
+.blog-breadcrumb a:hover {
+    color: var(--primary-strong);
+}
+
+.blog-post-head {
+    margin-bottom: 28px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+}
+
+.blog-post-topbar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    column-gap: 16px;
+    row-gap: 10px;
+    margin-bottom: 18px;
+}
+
+.blog-post-topbar .blog-breadcrumb {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-bottom: 0;
+}
+
+.blog-post-topbar .blog-card-badge {
+    grid-row: 2;
+    grid-column: 1;
+    justify-self: start;
+}
+
+.blog-post-topbar .blog-post-date {
+    grid-row: 2;
+    grid-column: 2;
+    justify-self: center;
+    font-size: 12.5px;
+    color: var(--muted-fg);
+    white-space: nowrap;
+}
+
+.blog-post-topbar .blog-post-readtime {
+    grid-row: 2;
+    grid-column: 3;
+    justify-self: end;
+    font-size: 12.5px;
+    color: var(--muted-fg);
+    white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+    .blog-post-topbar {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+    .blog-post-topbar .blog-breadcrumb,
+    .blog-post-topbar .blog-card-badge,
+    .blog-post-topbar .blog-post-date,
+    .blog-post-topbar .blog-post-readtime {
+        grid-row: auto;
+        grid-column: 1;
+        justify-self: start;
+    }
+}
+
+.blog-post-title {
+    margin: 8px 0 12px;
+    font-size: clamp(23px, 3.2vw, 32px);
+    font-weight: 700;
+    line-height: 1.38;
+    color: var(--fg);
+}
+
+.blog-post-summary {
+    margin: 0;
+    font-size: 15.5px;
+    line-height: 1.85;
+    color: var(--muted-fg);
+}
+
+.blog-post-cover {
+    margin-top: 20px;
+    border: 1px solid var(--border-important, #27272a);
+    border-radius: var(--radius);
+}
+
+.blog-post-cover img {
+    height: auto;
+    max-height: 440px;
+    object-fit: cover;
+}
+
+.blog-post-body {
+    line-height: 1.9;
+}
+
+.blog-post-footer {
+    margin-top: 36px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+}
+
+
+/* ---------- سرچ یکپارچه ---------- */
+
+.search-result-item:not(.search-result-blog):hover {
+    background: rgba(14, 165, 233, 0.08);
+}
+
+.search-result-item:not(.search-result-blog):hover .search-result-title {
+    color: var(--primary-strong);
+}
+
+.search-blog-section {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 2px solid var(--border-important, #27272a);
+}
+
+.search-section-label {
+    padding: 6px 18px 4px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--fg);
+}
+
+.search-result-item.search-result-blog:hover,
+.search-result-item.search-result-blog.active {
+    background: var(--muted, #f4f4f5);
+    color: var(--fg, #09090b);
+    box-shadow: inset -3px 0 0 var(--border-important, #27272a);
+}
+
+.search-result-item.search-result-blog:hover .search-result-title,
+.search-result-item.search-result-blog.active .search-result-title {
+    color: var(--fg, #09090b);
+}
+
+.search-list>.search-item:not(.search-page-blog-card):hover {
+    background: rgba(14, 165, 233, 0.08);
+    border-color: var(--primary);
+}
+
+.search-page-blog-section {
+    margin-top: 28px;
+    padding-top: 24px;
+    border-top: 2px solid var(--border-important, #27272a);
+}
+
+.search-page-blog-title {
+    margin: 0 0 14px;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--fg);
+}
+
+.search-item.search-page-blog-card:hover {
+    background: var(--muted, #f4f4f5);
+    border-color: var(--border-important, #27272a);
 }

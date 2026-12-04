@@ -23,6 +23,7 @@
             <a href="{{ route('admin.dashboard') }}" @class(['active' => request()->routeIs('admin.dashboard')])>داشبورد</a>
             <a href="{{ route('admin.pages.index') }}" @class(['active' => request()->routeIs('admin.pages.*')])>صفحه‌ها</a>
             <a href="{{ route('admin.changelogs.index') }}" @class(['active' => request()->routeIs('admin.changelogs.*')])>نسخه‌ها</a>
+            <a href="{{ route('admin.blog.index') }}" @class(['active' => request()->routeIs('admin.blog.*')])>وبلاگ</a>
             <a href="{{ route('admin.groups.index') }}" @class(['active' => request()->routeIs('admin.groups.*')])>بخش‌ها</a>
             <a href="{{ route('admin.reports.index') }}" @class(['active' => request()->routeIs('admin.reports.*')])>گزارش‌ها</a>
             <a href="{{ route('admin.settings.edit') }}" @class(['active' => request()->routeIs('admin.settings.*')])>تنظیمات دانلود</a>

@@ -48,6 +48,11 @@ class AppServiceProvider extends ServiceProvider
             ], $flags);
 
             try {
+                $gaEnabled = Setting::get('ga_enabled') === '1';
+                $gaMeasurementId = strtoupper(trim((string) Setting::get('ga_measurement_id')));
+                $gaActive = $gaEnabled && preg_match('/^G-[A-Z0-9]{4,20}$/', $gaMeasurementId) === 1;
+                $cookieBannerEnabled = Setting::get('cookie_banner_enabled') === '1';
+
                 $view->with([
                     'downloadWindowsUrl' => Setting::get('download_windows_url'),
                     'downloadPortableUrl' => Setting::get('download_portable_url'),
@@ -56,6 +61,9 @@ class AppServiceProvider extends ServiceProvider
                     'downloadLinuxUrl' => Setting::get('download_linux_url'),
                     'siteJsonLd' => $siteJsonLd,
                     'appJsonLd' => $appJsonLd,
+                    'cookieBannerEnabled' => $cookieBannerEnabled,
+                    'gaActive' => $gaActive,
+                    'gaMeasurementId' => $gaMeasurementId,
                 ]);
             } catch (QueryException $exception) {
                 Log::warning('خواندن تنظیمات دانلود ناموفق بود: '.$exception->getMessage());
@@ -68,6 +76,9 @@ class AppServiceProvider extends ServiceProvider
                     'downloadLinuxUrl' => null,
                     'siteJsonLd' => $siteJsonLd,
                     'appJsonLd' => $appJsonLd,
+                    'cookieBannerEnabled' => false,
+                    'gaActive' => false,
+                    'gaMeasurementId' => '',
                 ]);
             }
         });

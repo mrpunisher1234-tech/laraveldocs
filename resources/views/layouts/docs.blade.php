@@ -22,8 +22,37 @@
 <link rel="preload" href="{{ asset('fonts/vazirmatn/Vazirmatn-Regular.woff2') }}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ asset('css/docs.css') }}?v={{ filemtime(public_path('css/docs.css')) }}">
 @stack('styles')
+@if (! empty($gaActive))
+<script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    @if (! empty($cookieBannerEnabled))
+    (function () {
+        var consent = 'denied';
+        try {
+            if (localStorage.getItem('wptf_cookie_consent') === 'granted') {
+                consent = 'granted';
+            }
+        } catch (e) {}
+        gtag('consent', 'default', {
+            analytics_storage: consent,
+            ad_storage: 'denied',
+            ad_user_data: 'denied',
+            ad_personalization: 'denied',
+            wait_for_update: 500
+        });
+    })();
+    @endif
+    gtag('js', new Date());
+    gtag('config', @json($gaMeasurementId));
+</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id={{ urlencode($gaMeasurementId) }}"></script>
+@endif
 </head>
-<body id="top" @class(['changelog-route' => request()->routeIs('changelog.*')])>
+<body id="top" @class([
+    'changelog-route' => request()->routeIs('changelog.*'),
+    'blog-route' => request()->routeIs('blog.*'),
+])>
 <a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
 
 <header class="site-header">
@@ -56,16 +85,16 @@
 
         <div class="header-search">
             <div class="header-search-wrap">
-                <button type="button" class="header-search-button" id="headerSearchButton" aria-label="باز کردن جستجوی مستندات" aria-haspopup="dialog">
+                <button type="button" class="header-search-button" id="headerSearchButton" aria-label="باز کردن جستجوی مستندات و وبلاگ" aria-haspopup="dialog">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="header-search-icon" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
-                    <span class="header-search-text">جستجو در مستندات...</span>
+                    <span class="header-search-text">جستجو در مستندات و وبلاگ...</span>
                     <kbd class="header-search-kbd" dir="ltr">Ctrl K</kbd>
                 </button>
             </div>
         </div>
 
         <div class="header-end">
-            <button type="button" class="icon-btn mobile-search-btn" id="mobileSearchButton" aria-label="باز کردن جستجوی مستندات" aria-haspopup="dialog">
+            <button type="button" class="icon-btn mobile-search-btn" id="mobileSearchButton" aria-label="باز کردن جستجوی مستندات و وبلاگ" aria-haspopup="dialog">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
             </button>
             @if ($downloadWindowsUrl || $downloadPortableUrl || $downloadMacosUrl || $downloadMacosIntelUrl || $downloadLinuxUrl)
@@ -246,8 +275,13 @@
 
 <footer class="site-footer">
     <span>{{ config('docs.name') }} | {{ config('docs.tagline') }}</span>
-    {{-- بالای ۱۷۱۰px شناور بالای خط فوتر؛ در ۱۰۲۴ تا ۱۷۱۰px درون خود فوتر --}}
+    {{-- دکمه‌های فوتر: در همه سایزهای دسکتاپ داخل فوتر؛ موبایل همان دکمهٔ منو --}}
     <div class="report-cta">
+        <a href="{{ url('/blog') }}" class="download-btn">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="download-icon" aria-hidden="true"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
+            <span class="download-btn-label">وبلاگ</span>
+        </a>
+
         <button type="button" class="download-btn report-open" id="reportOpen" aria-haspopup="dialog" aria-controls="reportModal" aria-expanded="false">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="download-icon" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M17.47 9c1.93-.2 3.53-1.9 3.53-4"/><path d="M18 13h4"/><path d="M21 21c0-2.1-1.7-3.9-3.8-4"/></svg>
             <span class="download-btn-label">گزارش مشکل</span>
@@ -255,11 +289,11 @@
     </div>
 </footer>
 
-<div class="search-modal" id="searchModal" role="dialog" aria-modal="true" aria-label="جستجو در مستندات" hidden>
+<div class="search-modal" id="searchModal" role="dialog" aria-modal="true" aria-label="جستجو در مستندات و وبلاگ" hidden>
     <div class="search-modal-panel" id="searchBox" data-search-page="{{ route('docs.search') }}" data-search-api="{{ route('docs.api-search') }}">
         <div class="search-modal-head">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="search-modal-icon" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
-            <input type="text" id="searchInput" class="search-modal-input" placeholder="جستجو در مستندات..." aria-label="جستجو در مستندات" aria-controls="searchResults" aria-expanded="false" autocomplete="off" spellcheck="false" maxlength="100">
+            <input type="text" id="searchInput" class="search-modal-input" placeholder="جستجو در مستندات و وبلاگ..." aria-label="جستجو در مستندات و وبلاگ" aria-controls="searchResults" aria-expanded="false" autocomplete="off" spellcheck="false" maxlength="100">
             <button type="button" class="search-modal-esc" id="searchModalClose" aria-label="بستن جستجو" dir="ltr">ESC</button>
         </div>
         <div class="search-results" id="searchResults" aria-live="polite" hidden></div>
@@ -273,5 +307,82 @@
 
 <script src="{{ asset('js/docs.js') }}?v={{ filemtime(public_path('js/docs.js')) }}" defer></script>
 @stack('scripts')
+@if (! empty($cookieBannerEnabled))
+<div class="cookie-banner" id="cookieBanner" role="region" aria-label="رضایت استفاده از کوکی‌ها" hidden>
+    <div class="cookie-banner-body">
+        <p class="cookie-banner-text">
+            این وب‌سایت برای بهبود تجربه کاربری و تحلیل آمار بازدید از کوکی‌ها استفاده می‌کند.
+        </p>
+        <div class="cookie-banner-actions">
+            <button type="button" class="download-btn" id="cookieAccept">پذیرفتن</button>
+            <button type="button" class="download-btn" id="cookieDecline">فقط ضروری‌ها</button>
+        </div>
+    </div>
+</div>
+
+<style>
+.cookie-banner {
+    position: fixed;
+    bottom: 16px;
+    inset-inline-start: 16px;
+    z-index: 60;
+    width: min(400px, calc(100vw - 32px));
+    background: var(--bg, #ffffff);
+    color: var(--fg, #09090b);
+    border: 1px solid var(--border-important, #27272a);
+    border-radius: var(--radius, 8px);
+    box-shadow: 0 10px 30px rgba(9, 9, 11, 0.12);
+    padding: 14px 16px;
+    font-family: var(--font-sans);
+}
+.cookie-banner[hidden] { display: none; }
+.cookie-banner-text {
+    margin: 0 0 12px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--body-fg, #3f3f46);
+}
+.cookie-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+#cookieAccept {
+    border-color: var(--primary, #0ea5e9);
+    color: var(--primary-strong, #0284c7);
+}
+#cookieAccept:hover {
+    border-color: var(--primary-strong, #0284c7);
+    background: var(--primary-soft, #e0f2fe);
+    color: var(--primary-strong, #0284c7);
+}
+</style>
+
+<script>
+(function () {
+    var key = 'wptf_cookie_consent';
+    var banner = document.getElementById('cookieBanner');
+    if (!banner) return;
+
+    var saved = null;
+    try { saved = localStorage.getItem(key); } catch (e) {}
+
+    if (saved !== 'granted' && saved !== 'denied') {
+        banner.hidden = false;
+    }
+
+    function applyChoice(choice) {
+        try { localStorage.setItem(key, choice); } catch (e) {}
+        if (typeof window.gtag === 'function') {
+            window.gtag('consent', 'update', { analytics_storage: choice });
+        }
+        banner.hidden = true;
+    }
+
+    document.getElementById('cookieAccept').addEventListener('click', function () { applyChoice('granted'); });
+    document.getElementById('cookieDecline').addEventListener('click', function () { applyChoice('denied'); });
+})();
+</script>
+@endif
 </body>
 </html>

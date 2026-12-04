@@ -44,6 +44,8 @@ class SeoTest extends TestCase
         foreach ($pages as $page) {
             $response->assertSee(route('docs.page', ['group' => $page->group->slug, 'page' => $page->slug]), false);
         }
+
+        $response->assertSee(route('changelog.index'), false);
     }
 
     public function test_sitemap_ignores_unpublished_pages(): void

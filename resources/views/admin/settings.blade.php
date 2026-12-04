@@ -314,6 +314,42 @@
         @endif
     </div>
 
+    <div class="form-panel" style="margin-top:20px;">
+        <h2 class="admin-section-title">گوگل آنالیتیکس و بنر رضایت کوکی</h2>
+        <p class="hint" style="margin:6px 0 12px;">
+            در صورت فعال بودن بنر کوکی همراه با گوگل آنالیتیکس، تا پیش از کلیک کاربر روی «پذیرفتن»، کوکی آمار ثبت نمی‌شود (مطابق با Google Consent Mode v2).
+        </p>
+
+        <div class="field">
+            <label style="display:flex; align-items:center; gap:8px;">
+                <input type="checkbox" name="cookie_banner_enabled" value="1"
+                       {{ old('cookie_banner_enabled', $cookieBannerEnabled) ? 'checked' : '' }}>
+                نمایش بنر رضایت کوکی (Cookie Consent) در پایین سایت
+            </label>
+        </div>
+
+        <div class="field" style="margin-top:14px;">
+            <label style="display:flex; align-items:center; gap:8px;">
+                <input type="checkbox" name="ga_enabled" value="1"
+                       {{ old('ga_enabled', $gaEnabled) ? 'checked' : '' }}>
+                گوگل آنالیتیکس (GA4) فعال شود
+            </label>
+        </div>
+
+        <div class="field">
+            <label for="ga_measurement_id">شناسه اندازه‌گیری گوگل آنالیتیکس (Measurement ID)</label>
+            <input type="text" id="ga_measurement_id" name="ga_measurement_id" dir="ltr"
+                   value="{{ old('ga_measurement_id', $gaMeasurementId) }}"
+                   placeholder="G-XXXXXXXXXX">
+            <p class="hint">
+                این شناسه از پنل Google Analytics ← Admin ← Data Streams کپی می‌شود و با <code>G-</code> شروع می‌شود.
+            </p>
+            @error('ga_measurement_id')
+            <p class="hint" style="color:#dc2626; margin:6px 0 0;">{{ $message }}</p>
+            @enderror
+        </div>
+    </div>
+
     <div class="form-actions" style="max-width:860px;">
         <button type="submit" class="btn btn-primary">ذخیره</button>
         <a href="{{ route('admin.dashboard') }}" class="btn">بازگشت</a>

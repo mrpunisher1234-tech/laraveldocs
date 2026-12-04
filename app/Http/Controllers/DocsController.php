@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BlogPost;
 use App\Models\Changelog;
 use App\Models\DocGroup;
 use App\Models\DocPage;
@@ -108,6 +109,7 @@ class DocsController extends Controller
     {
         $q = trim((string) $request->query('q', ''));
         $results = collect();
+        $blogResults = collect();
         $needle = $this->matchKey($q);
 
         if (mb_strlen($q) >= 2 && mb_strlen($q) <= 100 && $needle !== '') {
@@ -124,12 +126,27 @@ class DocsController extends Controller
                     'url' => $this->resultUrl($page, $q),
                     'snippet' => $this->snippet($page->content, $q),
                 ]);
+
+            $blogResults = BlogPost::query()
+                ->published()
+                ->orderByDesc('published_at')
+                ->orderByDesc('id')
+                ->get()
+                ->filter(fn (BlogPost $post) => $this->blogPostMatches($post, $needle))
+                ->take(10)
+                ->values()
+                ->map(fn (BlogPost $post) => [
+                    'post' => $post,
+                    'url' => route('blog.show', ['post' => $post->slug]),
+                    'snippet' => $this->snippet($post->content, $q),
+                ]);
         }
 
         return view('docs.search', [
             'nav' => $this->navigation(),
             'q' => $q,
             'results' => $results,
+            'blogResults' => $blogResults,
         ]);
     }
 
@@ -160,6 +177,7 @@ class DocsController extends Controller
                 return [
                     'title' => $page->title,
                     'group' => $page->group?->title ?? '',
+                    'type' => 'docs',
                     'url' => $this->resultUrl($page, $q),
                     'snippet' => $page->summary && ! $inContent
                         ? $page->summary
@@ -176,6 +194,7 @@ class DocsController extends Controller
             ->map(fn (Changelog $release) => [
                 'title' => $release->title,
                 'group' => 'تغییرات نسخه',
+                'type' => 'docs',
                 'url' => route('changelog.index', [
                     'version' => $release->version,
                     'hl' => $q,
@@ -183,11 +202,33 @@ class DocsController extends Controller
                 'snippet' => $this->snippet($release->content, $q),
             ]);
 
-        $pickedChangelogs = $changelogs->take(max(2, 8 - $pages->count()));
-        $pickedPages = $pages->take(8 - $pickedChangelogs->count());
+        $blogs = BlogPost::query()
+            ->published()
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->get()
+            ->filter(fn (BlogPost $post) => $this->blogPostMatches($post, $needle))
+            ->values()
+            ->map(fn (BlogPost $post) => [
+                'title' => $post->title,
+                'group' => 'وبلاگ',
+                'type' => 'blog',
+                'url' => route('blog.show', ['post' => $post->slug]),
+                'snippet' => $post->summary ?: $this->snippet($post->content, $q),
+            ]);
+
+        $pickedPages = $pages->take(6);
+        $pickedChangelogs = $changelogs->take(max(0, 6 - $pickedPages->count()));
+        $docsItems = $pickedPages->concat($pickedChangelogs);
+
+        $pickedBlogs = $docsItems->isEmpty()
+            ? $blogs->take(6)
+            : $blogs->take(min(3, max(2, 8 - $docsItems->count())));
+
+        $finalDocs = $docsItems->take(max(0, 8 - $pickedBlogs->count()));
 
         return response()->json([
-            'results' => $pickedPages->concat($pickedChangelogs)->take(8)->values(),
+            'results' => $finalDocs->concat($pickedBlogs)->values(),
         ]);
     }
 
@@ -203,6 +244,14 @@ class DocsController extends Controller
         return str_contains($this->matchKey($release->version), $needle)
             || str_contains($this->matchKey($release->title), $needle)
             || str_contains($this->matchKey($this->plainText($release->content)), $needle);
+    }
+
+    private function blogPostMatches(BlogPost $post, string $needle): bool
+    {
+        return str_contains($this->matchKey($post->title), $needle)
+            || str_contains($this->matchKey((string) $post->summary), $needle)
+            || str_contains($this->matchKey((string) $post->category), $needle)
+            || str_contains($this->matchKey($this->plainText((string) $post->content)), $needle);
     }
 
     /**

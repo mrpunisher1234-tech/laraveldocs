@@ -59,6 +59,9 @@ class SettingsController extends Controller
 
     private const PROMO_URL_KEY = 'promo_banner_url';
     private const CLOUD_ENABLED_KEY = 'downloads_cloud_enabled';
+    private const COOKIE_BANNER_ENABLED_KEY = 'cookie_banner_enabled';
+    private const GA_ENABLED_KEY = 'ga_enabled';
+    private const GA_MEASUREMENT_ID_KEY = 'ga_measurement_id';
 
     /**
      * @var array<string, string>
@@ -106,6 +109,9 @@ class SettingsController extends Controller
             'downloadTitles' => array_map(fn (array $config): string => $config['title'], self::DOWNLOADS),
             'promoBannerUrl' => Setting::get(self::PROMO_URL_KEY),
             'promoBannerImage' => 'images/bg.png',
+            'cookieBannerEnabled' => Setting::get(self::COOKIE_BANNER_ENABLED_KEY) === '1',
+            'gaEnabled' => Setting::get(self::GA_ENABLED_KEY) === '1',
+            'gaMeasurementId' => (string) (Setting::get(self::GA_MEASUREMENT_ID_KEY) ?? ''),
             'cloudEnabled' => $this->cloudEnabled(),
             'cloud' => $cloud,
             'cloudConfigured' => $this->cloudConfigured(),
@@ -128,6 +134,28 @@ class SettingsController extends Controller
         $rules = [
             self::PROMO_URL_KEY => ['nullable', 'string', 'max:2048', $this->urlRule()],
             self::CLOUD_ENABLED_KEY => ['nullable', 'in:1'],
+            self::COOKIE_BANNER_ENABLED_KEY => ['nullable', 'in:1'],
+            self::GA_ENABLED_KEY => ['nullable', 'in:1'],
+            self::GA_MEASUREMENT_ID_KEY => [
+                'nullable',
+                'required_if:ga_enabled,1',
+                'string',
+                'max:32',
+                function (string $attribute, mixed $value, Closure $fail) use ($request): void {
+                    $trimmed = strtoupper(trim((string) $value));
+                    $enabled = $request->input(self::GA_ENABLED_KEY) === '1';
+
+                    if ($enabled && $trimmed === '') {
+                        $fail('وقتی گوگل آنالیتیکس فعال است، وارد کردن شناسه اندازه‌گیری (مثل G-XXXXXXXXXX) الزامی است.');
+
+                        return;
+                    }
+
+                    if ($trimmed !== '' && ! preg_match('/^G-[A-Z0-9]{4,20}$/', $trimmed)) {
+                        $fail('شناسه گوگل آنالیتیکس معتبر نیست؛ باید با G- شروع شود (مثال: G-XXXXXXXXXX).');
+                    }
+                },
+            ],
         ];
 
         foreach (self::CLOUD_SETTINGS as $key => $envKey) {
@@ -144,7 +172,11 @@ class SettingsController extends Controller
             ]));
         }
 
-        $data = $request->validate($rules, [], [
+        $messages = [
+            'ga_measurement_id.required_if' => 'وقتی گوگل آنالیتیکس فعال است، وارد کردن شناسه اندازه‌گیری (مثل G-XXXXXXXXXX) الزامی است.',
+        ];
+
+        $data = $request->validate($rules, $messages, [
             'download_windows_url' => 'نشانی دانلود ویندوز',
             'download_portable_url' => 'نشانی نسخه پرتابل',
             'download_macos_url' => 'نشانی دانلود مک (Apple Silicon)',
@@ -157,6 +189,9 @@ class SettingsController extends Controller
             'download_linux_file' => 'فایل لینوکس',
             self::PROMO_URL_KEY => 'نشانی بنر بالای مستندات',
             self::CLOUD_ENABLED_KEY => 'وضعیت فضای ابری',
+            self::COOKIE_BANNER_ENABLED_KEY => 'بنر رضایت کوکی',
+            self::GA_ENABLED_KEY => 'وضعیت گوگل آنالیتیکس',
+            self::GA_MEASUREMENT_ID_KEY => 'شناسه گوگل آنالیتیکس',
             'arvan_access_key' => 'کلید دسترسی آروان',
             'arvan_secret_key' => 'کلید مخفی آروان',
             'arvan_bucket' => 'نام باکت آروان',
@@ -186,6 +221,11 @@ class SettingsController extends Controller
             $trimmed = trim((string) ($data[$key] ?? ''));
             Setting::put($key, $trimmed !== '' ? $trimmed : null);
         }
+
+        Setting::put(self::COOKIE_BANNER_ENABLED_KEY, ($data[self::COOKIE_BANNER_ENABLED_KEY] ?? null) === '1' ? '1' : null);
+        Setting::put(self::GA_ENABLED_KEY, ($data[self::GA_ENABLED_KEY] ?? null) === '1' ? '1' : null);
+        $gaId = strtoupper(trim((string) ($data[self::GA_MEASUREMENT_ID_KEY] ?? '')));
+        Setting::put(self::GA_MEASUREMENT_ID_KEY, $gaId !== '' ? $gaId : null);
 
         try {
             foreach (self::DOWNLOADS as $urlKey => $config) {

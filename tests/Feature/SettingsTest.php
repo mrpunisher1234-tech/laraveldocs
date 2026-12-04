@@ -85,9 +85,9 @@ class SettingsTest extends TestCase
 
         $this->get(route('docs.page', ['group' => 'start', 'page' => 'welcome']))
             ->assertOk()
-            // رشتهٔ دقیق کلاس دکمهٔ هدر؛ دکمهٔ «گزارش مشکل» کلاسش
-            // «download-btn report-open» است و نباید با این مقایسه تداخل کند.
-            ->assertDontSee('class="download-btn"', false);
+            // رشتهٔ دقیق دکمهٔ دانلود هدر؛ دکمهٔ «گزارش مشکل» و «وبلاگ» فوتر
+            // کلاس مشترک download-btn دارند و نباید با این مقایسه تداخل کنند.
+            ->assertDontSee('download-group-trigger', false);
 
         Setting::put('download_windows_url', '/downloads/app-setup.exe');
 
@@ -133,6 +133,44 @@ class SettingsTest extends TestCase
             ->assertSee('https://raschin.ir/product/app-builder', false)
             ->assertSee('target="_blank"', false)
             ->assertSee('rel="noopener noreferrer"', false);
+    }
+
+    public function test_admin_can_save_cookie_banner_and_ga_settings(): void
+    {
+        $this->actingAs($this->makeUser());
+
+        $this->put(route('admin.settings.update'), [
+            'cookie_banner_enabled' => '1',
+            'ga_enabled' => '1',
+            'ga_measurement_id' => 'g-abc123xyz9',
+        ])->assertRedirect(route('admin.settings.edit'));
+
+        $this->assertSame('1', Setting::get('cookie_banner_enabled'));
+        $this->assertSame('1', Setting::get('ga_enabled'));
+        $this->assertSame('G-ABC123XYZ9', Setting::get('ga_measurement_id'));
+
+        $this->put(route('admin.settings.update'), [
+            'ga_enabled' => '1',
+            'ga_measurement_id' => '',
+        ])->assertSessionHasErrors('ga_measurement_id');
+    }
+
+    public function test_ga_and_cookie_banner_render_when_enabled(): void
+    {
+        $this->seed(\Database\Seeders\DocsSeeder::class);
+
+        Setting::put('ga_enabled', '1');
+        Setting::put('ga_measurement_id', 'G-ABC123XYZ9');
+        Setting::put('cookie_banner_enabled', '1');
+
+        $this->get(route('docs.page', ['group' => 'start', 'page' => 'welcome']))
+            ->assertOk()
+            ->assertSee('googletagmanager.com/gtag/js?id=G-ABC123XYZ9', false)
+            ->assertSee('cookie-banner', false)
+            ->assertSee('wptf_cookie_consent', false)
+            ->assertSee('class="download-btn" id="cookieAccept"', false)
+            ->assertSee('class="download-btn" id="cookieDecline"', false)
+            ->assertSee('border: 1px solid var(--border-important, #27272a);', false);
     }
 
     private function makeUser(): User

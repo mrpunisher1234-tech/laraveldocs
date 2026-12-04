@@ -12,7 +12,7 @@
 <main class="error-page">
     <a href="{{ route('docs.index') }}" class="brand" aria-label="{{ config('docs.name') }}">
         <span class="brand-mark">
-            <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="13" height="20" x="5" y="2" rx="2.5"/><path d="M11 18.5h2"/></svg>
+            <img src="{{ asset('favicon.svg') }}" class="brand-logo-image" alt="" aria-hidden="true">
         </span>
         <span class="brand-name">{{ config('docs.name') }}</span>
     </a>

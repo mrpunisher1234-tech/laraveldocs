@@ -260,13 +260,13 @@
             return;
         }
 
-        var list = document.createElement('ul');
-        list.className = 'search-results-list';
+        var docsItems = items.filter(function (item) { return item.type !== 'blog'; });
+        var blogItems = items.filter(function (item) { return item.type === 'blog'; });
 
-        items.forEach(function (item) {
+        function buildItem(item, isBlog) {
             var li = document.createElement('li');
             var link = document.createElement('a');
-            link.className = 'search-result-item';
+            link.className = 'search-result-item' + (isBlog ? ' search-result-blog' : '');
             link.href = item.url;
             link.insertAdjacentHTML('afterbegin', fileIconSvg);
 
@@ -304,10 +304,37 @@
             link.appendChild(body);
             link.appendChild(enter);
             li.appendChild(link);
-            list.appendChild(li);
-        });
 
-        searchResults.appendChild(list);
+            return li;
+        }
+
+        if (docsItems.length) {
+            var docsList = document.createElement('ul');
+            docsList.className = 'search-results-list';
+            docsItems.forEach(function (item) {
+                docsList.appendChild(buildItem(item, false));
+            });
+            searchResults.appendChild(docsList);
+        }
+
+        if (blogItems.length) {
+            var blogSection = document.createElement('div');
+            blogSection.className = 'search-blog-section';
+
+            var blogLabel = document.createElement('div');
+            blogLabel.className = 'search-section-label';
+            blogLabel.textContent = 'مقالات وبلاگ';
+
+            var blogList = document.createElement('ul');
+            blogList.className = 'search-results-list';
+            blogItems.forEach(function (item) {
+                blogList.appendChild(buildItem(item, true));
+            });
+
+            blogSection.appendChild(blogLabel);
+            blogSection.appendChild(blogList);
+            searchResults.appendChild(blogSection);
+        }
 
         var all = document.createElement('a');
         all.className = 'search-result-all';
@@ -720,7 +747,7 @@
 
     // ---------- لایت‌باکس تصویرهای محتوا ----------
     (function initImageLightbox() {
-        var container = document.querySelector('.doc-body, .doc-article, .changelog-page');
+        var container = document.querySelector('.doc-body, .doc-article, .changelog-page, .blog-shell, .blog-article-wrap');
         if (!container) return;
 
         // لایهٔ نمایش فقط یک بار ساخته می‌شود؛ تعویض محتوا با ناوبری بدون رفرش آن را از بین نمی‌برد
@@ -1168,6 +1195,65 @@
         });
     }
 
+    // ---------- دراپ‌داون دسته‌بندی وبلاگ ----------
+    function initBlogCategoryDropdown() {
+        var wrap = document.getElementById('blogCategoryDropdown');
+        var trigger = document.getElementById('blogCategoryTrigger');
+        var menu = document.getElementById('blogCategoryMenu');
+
+        if (!wrap || !trigger || !menu) return;
+        if (wrap.dataset.bound === '1') return;
+        wrap.dataset.bound = '1';
+
+        function close() {
+            if (menu.hidden) return;
+            menu.hidden = true;
+            trigger.setAttribute('aria-expanded', 'false');
+        }
+
+        trigger.addEventListener('click', function (event) {
+            event.stopPropagation();
+            var willOpen = menu.hidden;
+            menu.hidden = !willOpen;
+            trigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        });
+
+        menu.addEventListener('click', function (event) {
+            if (event.target.closest('a[href]')) {
+                close();
+            }
+        });
+
+        document.addEventListener('click', function (event) {
+            if (!wrap.contains(event.target)) close();
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') close();
+        });
+    }
+
+    // ---------- شیمر عکس‌های کاور وبلاگ ----------
+    function initBlogCoverShimmers() {
+        document.querySelectorAll('.blog-card-cover, .blog-post-cover').forEach(function (wrap) {
+            if (wrap.dataset.imageReady === '1') return;
+            wrap.dataset.imageReady = '1';
+            var img = wrap.querySelector('img');
+            if (!img) return;
+
+            function markLoaded() {
+                wrap.classList.add('is-loaded');
+            }
+
+            if (img.complete && img.naturalWidth > 0) {
+                markLoaded();
+            } else {
+                img.addEventListener('load', markLoaded, { once: true });
+                img.addEventListener('error', markLoaded, { once: true });
+            }
+        });
+    }
+
     // ---------- راه‌اندازی رفتارهای وابسته به محتوای صفحه ----------
     // پس از هر تعویض محتوا (ناوبری بدون رفرش) دوباره اجرا می‌شود.
     function initPageWidgets() {
@@ -1183,6 +1269,8 @@
         initSearchHighlight();
         initChangelogDownloadMenus();
         initChangelogInfiniteScroll();
+        initBlogCategoryDropdown();
+        initBlogCoverShimmers();
     }
 
     // ساختن نسخهٔ تازه از scriptهای درون‌ریزی‌شده تا مرورگر اجرایشان کند
@@ -1227,7 +1315,9 @@
         // خط فعال هدر از روی تبِ واقعیِ فعال دنبال می‌شود (مستندات / تغییرات نسخه)
         var activeHeaderTab = (window.history.state && window.history.state.headerTab)
             ? window.history.state.headerTab
-            : (/^\/changelog(\/|$)/.test(window.location.pathname) ? 'changelog' : 'nav');
+            : (/^\/changelog(\/|$)/.test(window.location.pathname)
+                ? 'changelog'
+                : (/^\/blog(\/|$)/.test(window.location.pathname) ? 'blog' : 'nav'));
 
         var headerIndicator = null;
 
@@ -1249,24 +1339,29 @@
 
         // تب متناظر با نشانی فعلی: /changelog تغییرات نسخه، بقیه مستندات
         function headerTabForPath(pathname) {
-            return /^\/changelog(\/|$)/.test(pathname) ? 'changelog' : 'nav';
+            if (/^\/changelog(\/|$)/.test(pathname)) return 'changelog';
+            if (/^\/blog(\/|$)/.test(pathname)) return 'blog';
+            return 'nav';
         }
 
         function syncActiveNavState(tab) {
             var isChangelog = tab === 'changelog';
+            var isBlog = document.body.classList.contains('blog-route') || tab === 'blog';
+            var docsActive = ! isChangelog && ! isBlog;
+            var changelogActive = isChangelog && ! isBlog;
 
             if (headerNavLink) {
-                headerNavLink.classList.toggle('active', !isChangelog);
-                if (isChangelog) {
-                    headerNavLink.removeAttribute('aria-current');
-                } else {
+                headerNavLink.classList.toggle('active', docsActive);
+                if (docsActive) {
                     headerNavLink.setAttribute('aria-current', 'page');
+                } else {
+                    headerNavLink.removeAttribute('aria-current');
                 }
             }
 
             if (changelogLink) {
-                changelogLink.classList.toggle('active', isChangelog);
-                if (isChangelog) {
+                changelogLink.classList.toggle('active', changelogActive);
+                if (changelogActive) {
                     changelogLink.setAttribute('aria-current', 'page');
                 } else {
                     changelogLink.removeAttribute('aria-current');
@@ -1276,7 +1371,7 @@
             document.querySelectorAll('.sidebar-mobile-link').forEach(function (link) {
                 var linkPath = new URL(link.href, window.location.href).pathname;
                 var linkIsChangelog = /^\/changelog(\/|$)/.test(linkPath);
-                var active = linkIsChangelog === isChangelog;
+                var active = linkIsChangelog ? changelogActive : docsActive;
 
                 link.classList.toggle('active', active);
                 if (active) {
@@ -1291,6 +1386,12 @@
             syncActiveNavState(activeHeaderTab);
 
             if (!siteHeader) return;
+
+            // در صفحهٔ وبلاگ هیچ‌کدام از تب‌های مستندات/تغییرات نباید فعال یا دارای نشانگر باشند
+            if (document.body.classList.contains('blog-route') || activeHeaderTab === 'blog') {
+                siteHeader.classList.remove('has-sliding-indicator', 'indicator-animated');
+                return;
+            }
 
             var indicator = ensureHeaderIndicator();
             if (!indicator) return;
@@ -1364,8 +1465,9 @@
             }
 
             if (url.origin !== window.location.origin) return false;
-            // /docs و /changelog و صفحات مستندات با ناوبری نرم و بدون رفرش باز می‌شوند
-            if (!/^(\/docs(\/[^/]+\/[^/]+)?|\/changelog)\/?$/.test(url.pathname)) return false;
+
+            // /docs و /changelog و /blog با ناوبری نرم و بدون رفرش باز می‌شوند
+            if (!/^(\/docs(\/[^/]+\/[^/]+)?|\/changelog|\/blog(\/[^/]+)?)\/?$/.test(url.pathname)) return false;
 
             // در همان صفحه، تنها لنگر (#sec-2) → پرش طبیعی مرورگر
             if (url.pathname + url.search === renderedKey && url.hash) return false;
@@ -1514,7 +1616,9 @@
 
                 // هماهنگ‌سازی کلاس مسیر changelog با مقصد تازه تا .toc درست نمایش/مخفی شود
                 var isChangelog = !!(data.is_changelog || /^\/changelog(\/|$)/.test(finalUrl.pathname));
+                var isBlog = !!(data.is_blog || /^\/blog(\/|$)/.test(finalUrl.pathname));
                 document.body.classList.toggle('changelog-route', isChangelog);
+                document.body.classList.toggle('blog-route', isBlog);
 
                 mainContent.innerHTML = data.html;
                 mainContent.classList.remove('is-navigating');
@@ -1528,6 +1632,8 @@
                 renderedKey = finalUrl.pathname + finalUrl.search;
 
                 var currentTab = nextTab || headerTabForPath(finalUrl.pathname);
+                activeHeaderTab = currentTab;
+                positionHeaderIndicator(false);
 
                 if (addToHistory) {
                     // موقعیت صفحهٔ فعلی روی همان ورودی تاریخچه ذخیره میشود تا Back دقیق برگردد
@@ -1621,7 +1727,7 @@
                 return; // فقط لنگر همان صفحه
             }
 
-            if (!/^(\/docs(\/[^/]+\/[^/]+)?|\/changelog)\/?$/.test(url.pathname)) {
+            if (!/^(\/docs(\/[^/]+\/[^/]+)?|\/changelog|\/blog(\/[^/]+)?)\/?$/.test(url.pathname)) {
                 window.location.href = url.href; // برگشت به صفحهٔ غیرجزئی → بارگذاری کامل
                 return;
             }

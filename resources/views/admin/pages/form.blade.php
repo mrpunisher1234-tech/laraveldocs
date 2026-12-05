@@ -52,7 +52,7 @@
 
     <div class="field">
         <label for="content">محتوا</label>
-        <textarea id="content" name="content" data-media-upload-url="{{ route('admin.media.upload') }}" required>{{ old('content', $page->content) }}</textarea>
+        <textarea id="content" name="content" data-media-upload-url="{{ route('admin.media.upload') }}" data-media-local-only="{{ $page->usesLocalMedia() ? 'true' : 'false' }}" required>{{ old('content', $page->content) }}</textarea>
         <p class="hint editor-required-error" role="alert" hidden>محتوا را وارد کنید.</p>
         <p class="hint editor-upload-status" role="status" hidden></p>
         <p class="hint">

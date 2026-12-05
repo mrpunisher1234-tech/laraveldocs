@@ -71,17 +71,22 @@ class SeoTest extends TestCase
     {
         $origin = 'https://wptoflutter.ir';
 
-        $this->get($origin.'/')
+        $home = $this->get($origin.'/')
             ->assertOk()
             ->assertSee('<link rel="canonical" href="'.$origin.'">', false)
             ->assertSee('<meta property="og:type" content="website">', false)
             ->assertSee('<meta name="robots" content="index, follow,', false)
             ->assertSee('data-header-tab="home"', false)
             ->assertSeeText('از اینجا شروع کنید')
+            ->assertSeeText('فروشگاه وردپرسی‌تان را به اپلیکیشن تبدیل کنید')
             ->assertSee('/landing/store-demo.mp4', false)
             ->assertSee('href="'.$origin.'/docs"', false)
-            ->assertDontSee('id="sidebar"', false)
+            ->assertDontSee('class="landing-banner"', false)
+            ->assertDontSee('class="landing-eyebrow"', false)
+            ->assertDontSee('class="landing-explore"', false)
             ->assertDontSee('class="toc"', false);
+
+        $this->assertMatchesRegularExpression('/<aside[^>]+id="sidebar"[^>]+\shidden\s*>/', $home->getContent());
 
         $this->get($origin.'/robots.txt')
             ->assertOk()
@@ -92,6 +97,20 @@ class SeoTest extends TestCase
             ->assertSee('<loc>'.$origin.'</loc>', false)
             ->assertSee('<loc>'.$origin.'/blog</loc>', false)
             ->assertSee('<loc>'.$origin.'/docs/start/introduction</loc>', false);
+    }
+
+    public function test_home_returns_a_sidebar_free_partial_for_soft_navigation(): void
+    {
+        $response = $this->get(route('home'), ['X-Docs-Partial' => '1'])
+            ->assertOk()
+            ->assertHeader('Vary', 'X-Docs-Partial')
+            ->assertJsonPath('canonical', route('home'))
+            ->assertJsonPath('og_type', 'website');
+
+        $html = $response->json('html');
+        $this->assertStringContainsString('class="landing-hero"', $html);
+        $this->assertStringNotContainsString('id="sidebar"', $html);
+        $this->assertStringNotContainsString('class="landing-banner"', $html);
     }
 
     public function test_doc_pages_are_index_follow(): void

@@ -259,17 +259,7 @@ class DocsController extends Controller
      */
     private function navigation(): array
     {
-        return DocGroup::whereHas('publishedPages')
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->with('publishedPages:id,group_id,title,slug,sort_order')
-            ->get()
-            ->map(fn (DocGroup $group) => [
-                'title' => $group->title,
-                'slug' => $group->slug,
-                'pages' => $group->publishedPages,
-            ])
-            ->all();
+        return DocGroup::sidebarNavigation();
     }
 
     private function resultUrl(DocPage $page, string $query): string

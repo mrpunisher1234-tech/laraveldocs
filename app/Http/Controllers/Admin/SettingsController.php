@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Support\LandingMedia;
 use App\Support\UploadLimit;
 use Closure;
 use Illuminate\Contracts\Filesystem\Filesystem;
@@ -11,9 +12,11 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use League\Flysystem\FileAttributes;
 use RuntimeException;
@@ -58,7 +61,6 @@ class SettingsController extends Controller
     ];
 
     private const PROMO_URL_KEY = 'promo_banner_url';
-    private const LANDING_BANNER_URL_KEY = 'landing_banner_url';
     private const CLOUD_ENABLED_KEY = 'downloads_cloud_enabled';
     private const COOKIE_BANNER_ENABLED_KEY = 'cookie_banner_enabled';
     private const GA_ENABLED_KEY = 'ga_enabled';
@@ -109,7 +111,8 @@ class SettingsController extends Controller
             'downloads' => $files,
             'downloadTitles' => array_map(fn (array $config): string => $config['title'], self::DOWNLOADS),
             'promoBannerUrl' => Setting::get(self::PROMO_URL_KEY),
-            'landingBannerUrl' => Setting::get(self::LANDING_BANNER_URL_KEY),
+            'landingMedia' => LandingMedia::slots(),
+            'landingGallery' => LandingMedia::gallery(),
             'promoBannerImage' => 'images/bg.png',
             'cookieBannerEnabled' => Setting::get(self::COOKIE_BANNER_ENABLED_KEY) === '1',
             'gaEnabled' => Setting::get(self::GA_ENABLED_KEY) === '1',
@@ -135,7 +138,6 @@ class SettingsController extends Controller
 
         $rules = [
             self::PROMO_URL_KEY => ['nullable', 'string', 'max:2048', $this->urlRule()],
-            self::LANDING_BANNER_URL_KEY => ['nullable', 'url:https,http', 'max:2048'],
             self::CLOUD_ENABLED_KEY => ['nullable', 'in:1'],
             self::COOKIE_BANNER_ENABLED_KEY => ['nullable', 'in:1'],
             self::GA_ENABLED_KEY => ['nullable', 'in:1'],
@@ -191,7 +193,6 @@ class SettingsController extends Controller
             'download_macos_intel_file' => 'فایل نصبی مک (Intel)',
             'download_linux_file' => 'فایل لینوکس',
             self::PROMO_URL_KEY => 'نشانی بنر بالای مستندات',
-            self::LANDING_BANNER_URL_KEY => 'نشانی خرید در صفحهٔ اصلی',
             self::CLOUD_ENABLED_KEY => 'وضعیت فضای ابری',
             self::COOKIE_BANNER_ENABLED_KEY => 'بنر رضایت کوکی',
             self::GA_ENABLED_KEY => 'وضعیت گوگل آنالیتیکس',
@@ -206,9 +207,6 @@ class SettingsController extends Controller
         ]);
 
         Setting::put(self::PROMO_URL_KEY, trim((string) ($data[self::PROMO_URL_KEY] ?? '')));
-        if (array_key_exists(self::LANDING_BANNER_URL_KEY, $data)) {
-            Setting::put(self::LANDING_BANNER_URL_KEY, $data[self::LANDING_BANNER_URL_KEY]);
-        }
         Setting::put(self::CLOUD_ENABLED_KEY, ($data[self::CLOUD_ENABLED_KEY] ?? null) === '1' ? '1' : null);
 
         foreach (self::CLOUD_SETTINGS as $key => $envKey) {
@@ -260,6 +258,160 @@ class SettingsController extends Controller
         return redirect()
             ->route('admin.settings.edit')
             ->with('success', 'تنظیمات دانلود ذخیره شد.');
+    }
+
+    public function updateLandingMedia(Request $request): RedirectResponse
+    {
+        $allowedSlots = implode(',', array_keys(LandingMedia::SLOTS));
+        $captionSlots = implode(',', array_keys(LandingMedia::DEFAULT_CAPTIONS));
+        $captionRule = ['nullable', 'string', 'max:160'];
+        $rules = [
+            'landing_media' => ['array:'.$allowedSlots],
+            'landing_reset' => ['array:'.$allowedSlots],
+            'landing_caption' => ['array:'.$captionSlots],
+            'landing_caption.*' => $captionRule,
+            'landing_kind' => ['in:image,video'],
+            'landing_gallery_complete' => ['required_with:landing_gallery', 'in:1'],
+            'landing_gallery' => ['array'],
+            'landing_gallery.*' => ['array:kind,file,image_url,link_url,alt,caption'],
+            'landing_gallery.*.kind' => ['in:image,video'],
+            'landing_gallery.*.file' => ['nullable', 'file', 'mimetypes:'.implode(',', LandingMedia::MIME_TYPES)],
+            'landing_gallery.*.image_url' => ['nullable', 'string', 'max:2048', 'url:https'],
+            'landing_gallery.*.link_url' => ['nullable', 'string', 'max:2048', 'url:http,https'],
+            'landing_gallery.*.alt' => ['nullable', 'string', 'max:160'],
+            'landing_gallery.*.caption' => $captionRule,
+        ];
+        $attributes = [
+            'landing_caption.*' => 'متن زیر اسلاید',
+            'landing_gallery.*.caption' => 'متن زیر اسلاید',
+        ];
+        $maxKb = UploadLimit::maxKb();
+        if ($maxKb !== null) {
+            $rules['landing_gallery.*.file'][] = 'max:'.$maxKb;
+        }
+
+        foreach (LandingMedia::SLOTS as $slot => $media) {
+            $field = 'landing_media.'.$slot;
+            $rules[$field] = [
+                'nullable',
+                'file',
+                'mimetypes:'.LandingMedia::MIME_TYPES[$media['kind']],
+            ];
+            if ($maxKb !== null) {
+                $rules[$field][] = 'max:'.$maxKb;
+            }
+            $rules['landing_reset.'.$slot] = ['in:1'];
+            $attributes[$field] = $media['label'];
+        }
+
+        $data = $request->validate($rules, [], $attributes);
+        $galleryRows = $data['landing_gallery'] ?? [];
+        $savedGallery = $galleryRows !== [] ? LandingMedia::gallery() : [];
+        foreach ($galleryRows as $id => $row) {
+            $saved = $savedGallery[$id] ?? null;
+            $kind = $row['kind'] ?? $saved['kind'] ?? 'image';
+            $external = array_key_exists('image_url', $row) ? $row['image_url'] : ($saved['image_url'] ?? null);
+            $errorKey = 'landing_gallery.'.$id;
+            if ($saved === null && ! preg_match('/\A(?:new-)?\d+\z/', (string) $id)) {
+                throw ValidationException::withMessages([$errorKey => 'این رسانه دیگر در گالری وجود ندارد. صفحه را تازه کنید.']);
+            }
+            if ($saved !== null && $kind !== $saved['kind']) {
+                throw ValidationException::withMessages([$errorKey.'.kind' => 'نوع رسانهٔ ذخیره‌شده را نمی‌توان تغییر داد.']);
+            }
+            if ($kind === 'video' && $external !== null) {
+                throw ValidationException::withMessages([$errorKey.'.image_url' => 'برای ویدیو، فایل MP4 یا WebM بارگذاری کنید.']);
+            }
+            if (isset($row['file']) && ! in_array($row['file']->getMimeType(), explode(',', LandingMedia::MIME_TYPES[$kind]), true)) {
+                throw ValidationException::withMessages([$errorKey.'.file' => 'فرمت فایل با نوع رسانه هم‌خوانی ندارد.']);
+            }
+            if (! isset($row['file']) && $external === null && ! isset($saved['path'])) {
+                throw ValidationException::withMessages([$errorKey.'.file' => $kind === 'video'
+                    ? 'فایل ویدیو را انتخاب کنید.' : 'یک فایل تصویر یا نشانی مستقیم تصویر وارد کنید.']);
+            }
+        }
+
+        $updates = [];
+        foreach (LandingMedia::SLOTS as $slot => $media) {
+            $file = $data['landing_media'][$slot] ?? null;
+            if ($file instanceof UploadedFile) {
+                $updates[LandingMedia::key($slot)] = $this->storeLandingUpload($file, $slot, $media['kind']);
+            } elseif (isset($data['landing_reset'][$slot])) {
+                $updates[LandingMedia::key($slot)] = null;
+            }
+        }
+
+        foreach ($data['landing_caption'] ?? [] as $slot => $caption) {
+            $updates[LandingMedia::captionKey($slot)] = $caption;
+        }
+
+        $gallery = [];
+        foreach ($galleryRows as $id => $row) {
+            $saved = $savedGallery[$id] ?? [];
+            $kind = $row['kind'] ?? $saved['kind'] ?? 'image';
+            $imageUrl = array_key_exists('image_url', $row) ? $row['image_url'] : ($saved['image_url'] ?? null);
+            $path = $imageUrl === null ? ($saved['path'] ?? null) : null;
+            if (isset($row['file'])) {
+                $path = $this->storeLandingUpload($row['file'], 'gallery', $kind);
+                $imageUrl = null;
+            }
+
+            $gallery[isset($savedGallery[$id]) ? $id : (string) Str::uuid()] = array_replace($saved, array_intersect_key($row, array_flip(['link_url', 'alt', 'caption'])), [
+                'kind' => $kind,
+                'path' => $path,
+                'image_url' => $imageUrl,
+            ]);
+        }
+
+        DB::transaction(function () use ($updates, $gallery): void {
+            foreach ($updates as $key => $url) {
+                Setting::put($key, $url);
+            }
+            if ($gallery !== []) {
+                LandingMedia::importLegacyGallery();
+                foreach ($gallery as $id => $item) {
+                    LandingMedia::saveItem($id, $item);
+                }
+            }
+        });
+
+        $anchor = isset($data['landing_kind']) ? 'landing-gallery-'.$data['landing_kind'] : 'landing-media-settings';
+
+        return redirect()->to(route('admin.settings.edit').'#'.$anchor)
+            ->with('success', 'رسانه‌های صفحهٔ اصلی ذخیره شدند.');
+    }
+
+    public function deleteLandingGalleryItem(string $item): RedirectResponse
+    {
+        $media = DB::transaction(function () use ($item): array {
+            LandingMedia::importLegacyGallery();
+            $record = Setting::query()->where('key', LandingMedia::itemKey($item))->lockForUpdate()->firstOrFail();
+            $media = json_decode($record->value, true, flags: JSON_THROW_ON_ERROR);
+            $record->delete();
+
+            return $media;
+        });
+
+        $redirect = redirect()->to(route('admin.settings.edit').'#landing-gallery-'.$media['kind']);
+        $path = $media['path'] ?? null;
+        if ($path !== null && preg_match('~\A(?:/images/docs/landing-(?:gallery|wide)-[a-f0-9-]{36}\.(?:jpe?g|png|webp|gif)|/videos/landing-gallery-[a-f0-9-]{36}\.(?:mp4|webm))\z~', $path)) {
+            $stillUsed = collect(LandingMedia::gallery())->contains(fn (array $entry) => ($entry['path'] ?? null) === $path || ($entry['image_url'] ?? null) === asset($path));
+            $file = public_path(ltrim($path, '/'));
+            if (! $stillUsed && File::isFile($file) && ! File::delete($file)) {
+                return $redirect->with('error', 'رسانه از گالری حذف شد، اما پاک کردن فایل از سرور ممکن نبود.');
+            }
+        }
+
+        return $redirect->with('success', 'رسانه از گالری حذف شد.');
+    }
+
+    private function storeLandingUpload(UploadedFile $file, string $slot, string $kind = 'image'): string
+    {
+        $directory = $kind === 'video' ? 'videos' : 'images/docs';
+        $filename = 'landing-'.$slot.'-'.Str::uuid().'.'.$file->extension();
+        File::ensureDirectoryExists(public_path($directory));
+        $file->move(public_path($directory), $filename);
+
+        return '/'.$directory.'/'.$filename;
     }
 
     public function unlinkDownload(Request $request, string $download): RedirectResponse

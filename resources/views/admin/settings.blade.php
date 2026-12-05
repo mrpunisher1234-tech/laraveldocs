@@ -13,6 +13,46 @@
     </div>
 </div>
 
+<form id="landing-media-settings" class="form-panel" action="{{ route('admin.settings.landing-media.update') }}" method="post" enctype="multipart/form-data">
+    @csrf
+    @method('PUT')
+    <h2 class="admin-section-title">رسانه‌های صفحهٔ اصلی</h2>
+    <p class="hint">تصاویر در <code dir="ltr">public/images/docs</code> و ویدیو در <code dir="ltr">public/videos</code> ذخیره می‌شوند. سقف فعلی آپلود: {{ $maxUploadLabel }}.</p>
+    <p class="hint">متن هر اسلاید هنگام انتخاب آن، وسط و زیر گالری دیده می‌شود. برای استفاده از متن پیش‌فرض، کادر را خالی بگذارید.</p>
+    @foreach ($landingMedia as $slot => $media)
+    <fieldset class="admin-gallery-row">
+        <legend>{{ $media['label'] }}</legend>
+        <div class="field-row">
+            <div class="field">
+                <label for="landing-media-{{ $slot }}">{{ $media['kind'] === 'video' ? 'فایل ویدیو' : 'فایل تصویر' }}</label>
+                <input type="file" id="landing-media-{{ $slot }}" name="landing_media[{{ $slot }}]"
+                       accept="{{ $media['kind'] === 'video' ? 'video/mp4,video/webm' : 'image/jpeg,image/png,image/webp,image/gif' }}">
+                @error('landing_media.'.$slot)
+                <p class="hint" role="alert">{{ $message }}</p>
+                @enderror
+                <p class="hint"><a href="{{ asset($media['url']) }}" target="_blank" rel="noopener noreferrer">{{ $media['custom'] ? 'مشاهده فایل فعلی' : 'مشاهده نمونهٔ پیش‌فرض' }}</a></p>
+                @if ($media['custom'])
+                <label class="hint"><input type="checkbox" name="landing_reset[{{ $slot }}]" value="1"> بازگشت به فایل پیش‌فرض</label>
+                @endif
+            </div>
+            @php($caption = old('landing_caption.'.$slot, $media['caption_override']))
+            <div class="field">
+                <label for="landing-caption-{{ $slot }}">متن زیر اسلاید</label>
+                <input type="text" id="landing-caption-{{ $slot }}" name="landing_caption[{{ $slot }}]"
+                       value="{{ is_string($caption) ? $caption : '' }}"
+                       placeholder="{{ $media['caption_default'] }}" maxlength="160" dir="auto">
+            </div>
+        </div>
+    </fieldset>
+    @endforeach
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary">ذخیره اسلایدهای پیش‌فرض</button>
+    </div>
+</form>
+
+@include('admin.settings-gallery-section', ['kind' => 'image', 'heading' => 'تصاویر گالری', 'mediaLabel' => 'تصویر'])
+@include('admin.settings-gallery-section', ['kind' => 'video', 'heading' => 'ویدیوهای گالری', 'mediaLabel' => 'ویدیو'])
+
 <form action="{{ route('admin.settings.update') }}" method="post" enctype="multipart/form-data">
     @csrf
     @method('PUT')
@@ -123,13 +163,6 @@
             برای عوض کردن تصویر، همین فایل را جایگزین کنید (نامش باید <code dir="ltr">bg.png</code> بماند).
         </p>
 
-        <div class="field">
-            <label for="landing_banner_url">نشانی خرید در صفحهٔ اصلی</label>
-            <input type="url" id="landing_banner_url" name="landing_banner_url" dir="ltr"
-                   value="{{ old('landing_banner_url', $landingBannerUrl) }}"
-                   placeholder="https://www.rtl-theme.com/...">
-            <p class="hint">لینک محصول در راست‌چین را وارد کنید. این نشانی فقط روی بنر صفحهٔ اصلی تأثیر می‌گذارد.</p>
-        </div>
     </div>
 
     <div class="form-panel" style="margin-top:20px;">
@@ -462,3 +495,7 @@
     </p>
 </div>
 @endsection
+
+@push('scripts')
+<script src="{{ asset('js/landing-admin.js') }}?v={{ filemtime(public_path('js/landing-admin.js')) }}" defer></script>
+@endpush

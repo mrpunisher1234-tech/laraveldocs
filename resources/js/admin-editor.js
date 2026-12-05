@@ -10,6 +10,7 @@ import {
     Essentials,
     FontSize,
     Heading,
+    HorizontalLine,
     HtmlDataProcessor,
     Image,
     ImageInsert,
@@ -230,7 +231,8 @@ class ArvanMediaPlugin extends Plugin {
         const csrfToken = editor.config.get('arvanCsrfToken');
         const setBusy = editor.config.get('arvanSetBusy');
         const setStatus = editor.config.get('arvanSetStatus');
-        let useArvanStorage = true;
+        const localMediaOnly = editor.config.get('localMediaOnly') === true;
+        let useArvanStorage = !localMediaOnly;
 
         editor.ui.componentFactory.add('toggleArvanStorage', () => {
             const button = new ButtonView(editor.locale);
@@ -239,7 +241,7 @@ class ArvanMediaPlugin extends Plugin {
                 button.set({
                     isOn: useArvanStorage,
                     label: useArvanStorage ? '☑ ذخیره در آروان' : '☐ ذخیره در هاست',
-                    tooltip: useArvanStorage ?
+                    tooltip: localMediaOnly ? 'رسانه‌های این کارت فقط روی هاست ذخیره می‌شوند' : useArvanStorage ?
                         'آیا در ابرآروان ذخیره شود؟ بله (برای ذخیره در هاست کلیک کنید)' :
                         'آیا در ابرآروان ذخیره شود؟ خیر — ذخیره در public/images و public/videos (برای آروان کلیک کنید)',
                 });
@@ -248,10 +250,12 @@ class ArvanMediaPlugin extends Plugin {
             button.set({
                 withText: true,
                 isToggleable: true,
+                isEnabled: !localMediaOnly,
             });
             syncButton();
 
             button.on('execute', () => {
+                if (localMediaOnly) return;
                 useArvanStorage = !useArvanStorage;
                 syncButton();
             });
@@ -459,6 +463,7 @@ if (sourceElement) {
                 Essentials,
                 FontSize,
                 Heading,
+                HorizontalLine,
                 Image,
                 ImageInsert,
                 ImageInsertViaUrl,
@@ -486,6 +491,7 @@ if (sourceElement) {
                 content: 'fa',
             },
             arvanUploadUrl: uploadUrl,
+            localMediaOnly: sourceElement.dataset.mediaLocalOnly === 'true',
             arvanCsrfToken: csrfToken,
             arvanSetBusy: setBusy,
             arvanSetStatus: setStatus,

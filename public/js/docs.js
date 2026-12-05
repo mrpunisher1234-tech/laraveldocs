@@ -125,7 +125,7 @@
     }
 
     function openDrawer() {
-        if (!sidebar || !mobileQuery.matches) return;
+        if (!sidebar || sidebar.hidden || !mobileQuery.matches) return;
 
         lastFocused = document.activeElement;
         sidebar.classList.add('open');
@@ -925,7 +925,7 @@
 
     // ---------- لایت‌باکس تصویرهای محتوا ----------
     (function initImageLightbox() {
-        var container = document.querySelector('.doc-body, .doc-article, .changelog-page, .blog-shell, .blog-article-wrap');
+        var container = document.getElementById('main-content');
         if (!container) return;
 
         // لایهٔ نمایش فقط یک بار ساخته می‌شود؛ تعویض محتوا با ناوبری بدون رفرش آن را از بین نمی‌برد
@@ -981,8 +981,9 @@
         }
 
         // لینک‌های تصویر در مستندات و تغییرات نسخه به جای باز شدن تب تازه در لایت‌باکس باز می‌شوند
-        document.addEventListener('click', function(event) {
-            var link = event.target.closest ? event.target.closest('.doc-body a.doc-image, .changelog-body a.doc-image') : null;
+        container.addEventListener('click', function(event) {
+            if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            var link = event.target.closest('.doc-body a.doc-image, .changelog-body a.doc-image, a[data-image-lightbox]');
             if (!link) return;
 
             var img = link.querySelector('img');
@@ -1434,6 +1435,61 @@
 
     // ---------- راه‌اندازی رفتارهای وابسته به محتوای صفحه ----------
     // پس از هر تعویض محتوا (ناوبری بدون رفرش) دوباره اجرا می‌شود.
+    function initLandingGallery(container) {
+        var gallery = container.querySelector('[data-landing-gallery]');
+        if (!gallery || gallery.dataset.ready) return;
+        gallery.dataset.ready = 'true';
+
+        var slides = Array.from(gallery.querySelectorAll('[data-gallery-position]'));
+        var caption = gallery.querySelector('[data-gallery-caption]');
+        var captionLink = gallery.querySelector('[data-gallery-link]');
+        var current = slides.findIndex(function(slide) { return slide.dataset.galleryPosition === 'current'; });
+
+        function show(index, focusSlide) {
+            var previousVideo = slides[current].querySelector('video');
+            if (index !== current && previousVideo) previousVideo.pause();
+            current = index;
+
+            slides.forEach(function(slide, position) {
+                var offset = (position - current + slides.length) % slides.length;
+                var active = offset === 0;
+                var state = active ? 'current' : offset === 1 ? 'after' : offset === slides.length - 1 ? 'before' : 'offstage';
+                slide.dataset.galleryPosition = state;
+                slide.hidden = state === 'offstage';
+                slide.querySelector('.landing-frame').inert = !active;
+                slide.querySelector('[data-gallery-select]').hidden = active || slide.hidden;
+                var video = slide.querySelector('video');
+                if (video) video.controls = active;
+            });
+
+            if (caption.textContent !== slides[current].dataset.caption) {
+                caption.textContent = slides[current].dataset.caption;
+            }
+            var destination = slides[current].dataset.link;
+            captionLink.hidden = !destination;
+            if (destination) captionLink.href = destination;
+            else captionLink.removeAttribute('href');
+            if (focusSlide) slides[current].focus({preventScroll: true});
+        }
+
+        gallery.addEventListener('click', function(event) {
+            var arrow = event.target.closest('[data-gallery-step]');
+            var preview = event.target.closest('[data-gallery-select]');
+            if (arrow) show((current + Number(arrow.dataset.galleryStep) + slides.length) % slides.length);
+            if (preview) show(Number(preview.dataset.gallerySelect), true);
+        });
+
+        gallery.addEventListener('keydown', function(event) {
+            if (!['ArrowLeft', 'ArrowRight'].includes(event.key) || event.target.closest('a, video')) return;
+            event.preventDefault();
+            var step = event.key === 'ArrowLeft' ? 1 : -1;
+            show((current + step + slides.length) % slides.length, Boolean(event.target.closest('.landing-slide')));
+        });
+
+        gallery.querySelectorAll('[data-gallery-step]').forEach(function(control) { control.hidden = false; });
+        show(current);
+    }
+
     function initPageWidgets() {
         var mainContent = document.getElementById('main-content');
         if (!mainContent) return;
@@ -1449,6 +1505,7 @@
         initChangelogInfiniteScroll();
         initBlogCategoryDropdown();
         initBlogCoverShimmers();
+        initLandingGallery(mainContent);
     }
 
     // ساختن نسخهٔ تازه از scriptهای درون‌ریزی‌شده تا مرورگر اجرایشان کند
@@ -1607,8 +1664,11 @@
             return position;
         }
 
+        function supportsPartialNavigation(pathname) {
+            return pathname === '/' || /^(\/docs(\/[^/]+\/[^/]+)?|\/changelog|\/blog(\/[^/]+)?)\/?$/.test(pathname);
+        }
+
         function isInternalDocsLink(anchor, event) {
-            if (!sidebarNav) return false;
             if (!anchor || !anchor.href) return false;
             if (event.defaultPrevented) return false;
             if (event.button !== 0) return false;
@@ -1628,8 +1688,7 @@
 
             if (url.origin !== window.location.origin) return false;
 
-            // /docs و /changelog و /blog با ناوبری نرم و بدون رفرش باز می‌شوند
-            if (!/^(\/docs(\/[^/]+\/[^/]+)?|\/changelog|\/blog(\/[^/]+)?)\/?$/.test(url.pathname)) return false;
+            if (!supportsPartialNavigation(url.pathname)) return false;
 
             // در همان صفحه، تنها لنگر (#sec-2) → پرش طبیعی مرورگر
             if (url.pathname + url.search === renderedKey && url.hash) return false;
@@ -1686,6 +1745,9 @@
 
             var ogDescription = document.querySelector('meta[property="og:description"]');
             if (ogDescription && data.description) ogDescription.setAttribute('content', data.description);
+
+            var ogType = document.querySelector('meta[property="og:type"]');
+            if (ogType) ogType.setAttribute('content', data.og_type || 'article');
 
             // صفحهٔ جستجو noindex است؛ با آمدن به مستندات باید دوباره indexable شود
             var robots = document.querySelector('meta[name="robots"]');
@@ -1744,7 +1806,7 @@
             if (activeController) activeController.abort();
             activeController = 'AbortController' in window ? new AbortController() : null;
 
-            mainContent.classList.add('is-navigating');
+            mainContent.classList.toggle('is-navigating', leavingHeaderTab !== 'home' && nextTab !== 'home');
 
             fetch(url.href, {
                 method: 'GET',
@@ -1777,10 +1839,14 @@
                 }
 
                 // هماهنگ‌سازی کلاس مسیر changelog با مقصد تازه تا .toc درست نمایش/مخفی شود
+                var isLanding = finalUrl.pathname === '/';
                 var isChangelog = !!(data.is_changelog || /^\/changelog(\/|$)/.test(finalUrl.pathname));
                 var isBlog = !!(data.is_blog || /^\/blog(\/|$)/.test(finalUrl.pathname));
                 document.body.classList.toggle('changelog-route', isChangelog);
                 document.body.classList.toggle('blog-route', isBlog);
+                document.body.classList.toggle('landing-route', isLanding);
+                if (sidebar) sidebar.hidden = isLanding;
+                if (menuToggle) menuToggle.hidden = isLanding;
 
                 mainContent.innerHTML = data.html;
                 mainContent.classList.remove('is-navigating');
@@ -1889,7 +1955,7 @@
                 return; // فقط لنگر همان صفحه
             }
 
-            if (!/^(\/docs(\/[^/]+\/[^/]+)?|\/changelog|\/blog(\/[^/]+)?)\/?$/.test(url.pathname)) {
+            if (!supportsPartialNavigation(url.pathname)) {
                 window.location.href = url.href; // برگشت به صفحهٔ غیرجزئی → بارگذاری کامل
                 return;
             }

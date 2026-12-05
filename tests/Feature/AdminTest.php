@@ -145,6 +145,47 @@ class AdminTest extends TestCase
             ->assertDontSee('admin-editor-', false);
     }
 
+    public function test_cards_and_selected_guides_require_local_media_uploads(): void
+    {
+        $this->actingAs($this->makeUser());
+        $cards = DocGroup::where('slug', 'cards')->firstOrFail();
+        $start = DocGroup::where('slug', 'start')->firstOrFail();
+
+        foreach ([
+            [$cards, 'card-01-example', 'true'],
+            [$cards, 'card-30-example', 'true'],
+            [$cards, 'card-31-example', 'false'],
+            [$start, 'card-03-example', 'false'],
+        ] as [$group, $slug, $localOnly]) {
+            $page = DocPage::create([
+                'group_id' => $group->id,
+                'slug' => $slug,
+                'title' => 'Media storage check',
+                'content' => 'Example content',
+            ]);
+
+            $this->get(route('admin.pages.edit', $page))
+                ->assertOk()
+                ->assertSee('data-media-local-only="'.$localOnly.'"', false);
+        }
+
+        foreach (['two-modes', 'search', 'cart', 'gateways', 'desktop-guide', 'faq', 'routes-overview'] as $slug) {
+            $page = DocPage::where('slug', $slug)->firstOrFail();
+            $this->get(route('admin.pages.edit', $page))
+                ->assertOk()
+                ->assertSee('data-media-local-only="true"', false);
+        }
+
+        $page = DocPage::where('slug', 'identity')->firstOrFail();
+        $this->get(route('admin.pages.edit', $page))
+            ->assertOk()
+            ->assertSee('data-media-local-only="false"', false);
+
+        $this->get(route('admin.pages.create'))
+            ->assertOk()
+            ->assertSee('data-media-local-only="false"', false);
+    }
+
     public function test_markdown_survives_storage_and_dangerous_html_is_stripped(): void
     {
         $this->actingAs($this->makeUser());

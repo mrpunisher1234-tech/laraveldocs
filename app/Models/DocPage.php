@@ -27,6 +27,17 @@ class DocPage extends Model
         return $query->where('is_published', true);
     }
 
+    public function usesLocalMedia(): bool
+    {
+        $groupSlug = $this->group?->slug;
+
+        if ($groupSlug === 'cards') {
+            return preg_match('/^card-(?:0[1-9]|[12][0-9]|30)-/', $this->slug ?? '') === 1;
+        }
+
+        return in_array($this->slug, config('docs.local_media_pages')[$groupSlug] ?? [], true);
+    }
+
     /**
      * خروجی اچ‌تی‌ام‌ال صفحه از مارک‌داون
      */

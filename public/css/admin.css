@@ -281,6 +281,7 @@ table.grid tr:last-child td { border-bottom: 0; }
 }
 
 .field input[type='text'],
+.field input[type='url'],
 .field input[type='email'],
 .field input[type='password'],
 .field input[type='number'],
@@ -513,6 +514,104 @@ table.grid tr:last-child td { border-bottom: 0; }
     margin: 0;
     font-size: 16px;
     font-weight: 600;
+}
+
+.admin-landing-gallery {
+    margin: 16px 0;
+}
+
+.admin-gallery-row {
+    min-width: 0;
+    margin: 0 0 12px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.admin-gallery-row legend {
+    padding-inline: 6px;
+    font-weight: 600;
+}
+
+.admin-gallery-row .field {
+    min-width: 0;
+    margin-bottom: 10px;
+}
+
+.admin-landing-gallery [hidden] {
+    display: none;
+}
+
+.admin-gallery-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.admin-gallery-picker {
+    position: relative;
+    cursor: pointer;
+}
+
+.admin-gallery-picker:focus-within {
+    outline: 2px solid var(--primary);
+}
+
+.admin-gallery-picker input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.admin-gallery-list-title {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+}
+
+.admin-gallery-item {
+    display: grid;
+    grid-template-columns: minmax(0, 132px) minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.admin-gallery-preview img,
+.admin-gallery-preview video {
+    display: block;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
+    background: var(--muted);
+    border-radius: 6px;
+}
+
+.admin-gallery-details {
+    overflow-wrap: anywhere;
+}
+
+.admin-gallery-details p {
+    margin: 0 0 8px;
+}
+
+.admin-gallery-details summary {
+    margin: 8px 0;
+    cursor: pointer;
+}
+
+@media (max-width: 520px) {
+    .admin-gallery-item {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-gallery-preview {
+        width: min(180px, 100%);
+    }
 }
 
 .table-empty {

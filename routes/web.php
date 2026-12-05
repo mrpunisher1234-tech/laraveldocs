@@ -12,11 +12,10 @@ use App\Http\Controllers\ChangelogController;
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\DocsController;
 use App\Http\Controllers\IssueReportController;
+use App\Http\Controllers\LandingController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn () => view('landing', [
-    'landingBannerUrl' => App\Models\Setting::get('landing_banner_url'),
-]))->name('home');
+Route::get('/', LandingController::class)->name('home');
 
 Route::get('/login', fn () => redirect()->route('admin.login'))->name('login');
 
@@ -197,6 +196,9 @@ Route::prefix('admin')->group(function () {
 
         Route::get('settings', [SettingsController::class, 'edit'])->name('admin.settings.edit');
         Route::put('settings', [SettingsController::class, 'update'])->name('admin.settings.update');
+        Route::put('settings/landing-media', [SettingsController::class, 'updateLandingMedia'])->name('admin.settings.landing-media.update');
+        Route::delete('settings/landing-media/gallery/{item}', [SettingsController::class, 'deleteLandingGalleryItem'])
+            ->where('item', 'wide|[a-f0-9-]{36}')->name('admin.settings.landing-media.destroy');
         Route::post('settings/downloads/{download}/unlink', [SettingsController::class, 'unlinkDownload'])
             ->name('admin.downloads.unlink');
         Route::post('settings/downloads/{download}/file-delete', [SettingsController::class, 'deleteDownloadFile'])

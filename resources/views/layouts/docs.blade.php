@@ -22,6 +22,7 @@
 <meta property="og:image" content="{{ asset('app-icon.png') }}">
 <link rel="preload" href="{{ asset('fonts/vazirmatn/Vazirmatn-Regular.woff2') }}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ asset('css/docs.css') }}?v={{ filemtime(public_path('css/docs.css')) }}">
+<link rel="stylesheet" href="{{ asset('css/landing.css') }}?v={{ filemtime(public_path('css/landing.css')) }}">
 @stack('styles')
 @if (! empty($gaActive))
 <script>
@@ -56,16 +57,12 @@
     'changelog-route' => request()->routeIs('changelog.*'),
     'blog-route' => request()->routeIs('blog.*'),
 ])>
-<a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
-
 <header class="site-header">
     <div class="header-inner">
         <div class="header-start">
-            @unless ($isLanding)
-            <button type="button" class="icon-btn menu-btn" id="menuToggle" aria-label="باز کردن فهرست مستندات" aria-controls="sidebar" aria-expanded="false">
+            <button type="button" class="icon-btn menu-btn" id="menuToggle" aria-label="باز کردن فهرست مستندات" aria-controls="sidebar" aria-expanded="false" @if ($isLanding) hidden @endif>
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></svg>
             </button>
-            @endunless
             <a href="{{ route('home') }}" class="brand" data-header-tab="home" @if ($isLanding) aria-current="page" @endif>
                 <span class="brand-mark">
                     <img src="{{ asset('favicon.svg') }}" class="brand-logo-image" alt="" aria-hidden="true">
@@ -206,10 +203,9 @@
 </header>
 
 <div class="shell">
-    @unless ($isLanding)
     <div class="drawer-overlay" id="drawerOverlay" aria-hidden="true"></div>
 
-    <aside class="sidebar" id="sidebar" aria-label="فهرست مستندات">
+    <aside class="sidebar" id="sidebar" aria-label="فهرست مستندات" @if ($isLanding) hidden @endif>
         <div class="sidebar-head">
             <button type="button" class="icon-btn drawer-close" id="drawerClose" aria-label="بستن فهرست مستندات">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -244,7 +240,6 @@
             </button>
         </div>
     </aside>
-    @endunless
 
     <div class="content-scroll">
         <main class="content-main" id="main-content" tabindex="-1">

@@ -1,3 +1,4 @@
+@php($isLanding = request()->routeIs('home'))
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -11,7 +12,7 @@
     <script type="application/ld+json">{!! $appJsonLd !!}</script>
     <meta name="robots" content="@yield('robots', config('docs.robots'))">
 <meta property="og:locale" content="fa_IR">
-<meta property="og:type" content="article">
+<meta property="og:type" content="@yield('ogType', 'article')">
 <meta property="og:title" content="@yield('title', 'مستندات') | {{ config('docs.name') }}">
 <meta property="og:description" content="@yield('description', 'آموزش کامل افزونه تبدیل فروشگاه ووکامرس به اپلیکیشن موبایل')">
 <meta property="og:url" content="{{ url()->current() }}">
@@ -51,6 +52,7 @@
 @vite(['resources/js/highlight.js'])
 </head>
 <body id="top" @class([
+    'landing-route' => $isLanding,
     'changelog-route' => request()->routeIs('changelog.*'),
     'blog-route' => request()->routeIs('blog.*'),
 ])>
@@ -59,23 +61,28 @@
 <header class="site-header">
     <div class="header-inner">
         <div class="header-start">
+            @unless ($isLanding)
             <button type="button" class="icon-btn menu-btn" id="menuToggle" aria-label="باز کردن فهرست مستندات" aria-controls="sidebar" aria-expanded="false">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></svg>
             </button>
-            <div class="brand" aria-label="{{ config('docs.name') }}">
+            @endunless
+            <a href="{{ route('home') }}" class="brand" data-header-tab="home" @if ($isLanding) aria-current="page" @endif>
                 <span class="brand-mark">
                     <img src="{{ asset('favicon.svg') }}" class="brand-logo-image" alt="" aria-hidden="true">
                 </span>
                 <span class="brand-name">{{ config('docs.name') }}</span>
-            </div>
+                @if ($isLanding)
+                <span class="nav-link-indicator" aria-hidden="true"></span>
+                @endif
+            </a>
             <nav class="header-nav" aria-label="ناوبری اصلی">
-                <a href="{{ route('docs.index') }}" @class(['nav-link', 'active' => request()->routeIs('docs.*')]) @if (request()->routeIs('docs.*')) aria-current="page" @endif>
+                <a href="{{ route('docs.index') }}" data-header-tab="nav" @class(['nav-link', 'active' => request()->routeIs('docs.*')]) @if (request()->routeIs('docs.*')) aria-current="page" @endif>
                     مستندات
                     @if (request()->routeIs('docs.*'))
                     <span class="nav-link-indicator" aria-hidden="true"></span>
                     @endif
                 </a>
-                <a href="{{ route('changelog.index') }}" @class(['nav-link', 'active' => request()->routeIs('changelog.*')]) @if (request()->routeIs('changelog.*')) aria-current="page" @endif>
+                <a href="{{ route('changelog.index') }}" data-header-tab="changelog" @class(['nav-link', 'active' => request()->routeIs('changelog.*')]) @if (request()->routeIs('changelog.*')) aria-current="page" @endif>
                     تغییرات نسخه
                     @if (request()->routeIs('changelog.*'))
                     <span class="nav-link-indicator" aria-hidden="true"></span>
@@ -199,6 +206,7 @@
 </header>
 
 <div class="shell">
+    @unless ($isLanding)
     <div class="drawer-overlay" id="drawerOverlay" aria-hidden="true"></div>
 
     <aside class="sidebar" id="sidebar" aria-label="فهرست مستندات">
@@ -236,6 +244,7 @@
             </button>
         </div>
     </aside>
+    @endunless
 
     <div class="content-scroll">
         <main class="content-main" id="main-content" tabindex="-1">

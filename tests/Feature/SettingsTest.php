@@ -135,6 +135,36 @@ class SettingsTest extends TestCase
             ->assertSee('rel="noopener noreferrer"', false);
     }
 
+    public function test_landing_purchase_link_is_optional_and_independent(): void
+    {
+        $url = 'https://www.rtl-theme.com/sample-product/';
+
+        Setting::put('promo_banner_url', 'https://example.com/docs-banner');
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('<div class="landing-banner"', false)
+            ->assertDontSee('https://example.com/docs-banner', false);
+
+        $this->actingAs($this->makeUser())
+            ->put(route('admin.settings.update'), [
+                'promo_banner_url' => 'https://example.com/docs-banner',
+                'landing_banner_url' => $url,
+            ])->assertRedirect(route('admin.settings.edit'));
+
+        $this->assertSame('https://example.com/docs-banner', Setting::get('promo_banner_url'));
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertSee('<a class="landing-banner"', false)
+            ->assertSee('href="'.$url.'" target="_blank" rel="noopener noreferrer"', false);
+
+        $this->put(route('admin.settings.update'), ['landing_banner_url' => 'javascript:alert(1)'])
+            ->assertSessionHasErrors('landing_banner_url');
+
+        $this->put(route('admin.settings.update'), ['landing_banner_url' => ''])
+            ->assertRedirect(route('admin.settings.edit'));
+        $this->assertNull(Setting::get('landing_banner_url'));
+    }
+
     public function test_admin_can_save_cookie_banner_and_ga_settings(): void
     {
         $this->actingAs($this->makeUser());

@@ -23,6 +23,7 @@ class SeoTest extends TestCase
         $response = $this->get('/robots.txt');
 
         $response->assertOk();
+        $response->assertSee('Allow: /', false);
         $this->assertStringContainsString('Disallow: /admin', $response->getContent());
         $this->assertStringContainsString('Disallow: /admin/', $response->getContent());
         $this->assertStringContainsString('Disallow: /login', $response->getContent());
@@ -40,6 +41,8 @@ class SeoTest extends TestCase
         $response->assertOk();
         $response->assertHeader('Content-Type', 'application/xml; charset=UTF-8');
         $this->assertStringContainsString('xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"', $response->getContent());
+        $response->assertSee('<loc>'.route('home').'</loc>', false);
+        $response->assertDontSee('<loc>'.route('docs.index').'</loc>', false);
 
         foreach ($pages as $page) {
             $response->assertSee(route('docs.page', ['group' => $page->group->slug, 'page' => $page->slug]), false);
@@ -62,6 +65,33 @@ class SeoTest extends TestCase
         $this->get('/search?q=test')
             ->assertOk()
             ->assertSee('<meta name="robots" content="noindex, nofollow">', false);
+    }
+
+    public function test_home_is_an_indexable_landing_page_on_the_public_domain(): void
+    {
+        $origin = 'https://wptoflutter.ir';
+
+        $this->get($origin.'/')
+            ->assertOk()
+            ->assertSee('<link rel="canonical" href="'.$origin.'">', false)
+            ->assertSee('<meta property="og:type" content="website">', false)
+            ->assertSee('<meta name="robots" content="index, follow,', false)
+            ->assertSee('data-header-tab="home"', false)
+            ->assertSeeText('از اینجا شروع کنید')
+            ->assertSee('/landing/store-demo.mp4', false)
+            ->assertSee('href="'.$origin.'/docs"', false)
+            ->assertDontSee('id="sidebar"', false)
+            ->assertDontSee('class="toc"', false);
+
+        $this->get($origin.'/robots.txt')
+            ->assertOk()
+            ->assertSee('Sitemap: '.$origin.'/sitemap.xml', false);
+
+        $this->get($origin.'/sitemap.xml')
+            ->assertOk()
+            ->assertSee('<loc>'.$origin.'</loc>', false)
+            ->assertSee('<loc>'.$origin.'/blog</loc>', false)
+            ->assertSee('<loc>'.$origin.'/docs/start/introduction</loc>', false);
     }
 
     public function test_doc_pages_are_index_follow(): void

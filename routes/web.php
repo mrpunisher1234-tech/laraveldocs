@@ -14,7 +14,9 @@ use App\Http\Controllers\DocsController;
 use App\Http\Controllers\IssueReportController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn () => redirect()->route('docs.index'));
+Route::get('/', fn () => view('landing', [
+    'landingBannerUrl' => App\Models\Setting::get('landing_banner_url'),
+]))->name('home');
 
 Route::get('/login', fn () => redirect()->route('admin.login'))->name('login');
 
@@ -41,8 +43,9 @@ Route::get('/robots.txt', function () {
         'Disallow: /login',
         'Disallow: /search',
         'Disallow: /api/',
+        'Allow: /',
         '',
-        'Sitemap: '.url('/sitemap.xml'),
+        'Sitemap: '.route('sitemap'),
     ];
 
     return response(implode("
@@ -67,8 +70,7 @@ Route::get('/sitemap.xml', function () {
     $homeLastMod = $latest ? \Illuminate\Support\Carbon::parse($latest)->toAtomString() : now()->toAtomString();
 
     $urls = [[
-        'loc' => route('docs.index'),
-        'lastmod' => $homeLastMod,
+        'loc' => route('home'),
         'changefreq' => 'weekly',
         'priority' => '1.0',
     ]];
@@ -134,8 +136,10 @@ Route::get('/sitemap.xml', function () {
 ";
         $xml .= '    <loc>'.e($item['loc'])."</loc>
 ";
-        $xml .= '    <lastmod>'.e($item['lastmod'])."</lastmod>
+        if (isset($item['lastmod'])) {
+            $xml .= '    <lastmod>'.e($item['lastmod'])."</lastmod>
 ";
+        }
         $xml .= '    <changefreq>'.e($item['changefreq'])."</changefreq>
 ";
         $xml .= '    <priority>'.e($item['priority'])."</priority>

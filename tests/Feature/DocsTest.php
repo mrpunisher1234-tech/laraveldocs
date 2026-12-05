@@ -18,9 +18,8 @@ class DocsTest extends TestCase
         $this->seed(DocsSeeder::class);
     }
 
-    public function test_home_redirects_to_the_first_published_page(): void
+    public function test_docs_index_redirects_to_the_first_published_page(): void
     {
-        $this->get('/')->assertRedirect(route('docs.index'));
         $this->get('/docs')->assertRedirect(route('docs.page', ['group' => 'start', 'page' => 'introduction']));
 
         $this->get(route('docs.page', ['group' => 'start', 'page' => 'introduction']))

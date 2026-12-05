@@ -122,6 +122,14 @@
             تصویر پس‌زمینهٔ بنر از مسیر <code dir="ltr">public/{{ $promoBannerImage }}</code> خوانده می‌شود.
             برای عوض کردن تصویر، همین فایل را جایگزین کنید (نامش باید <code dir="ltr">bg.png</code> بماند).
         </p>
+
+        <div class="field">
+            <label for="landing_banner_url">نشانی خرید در صفحهٔ اصلی</label>
+            <input type="url" id="landing_banner_url" name="landing_banner_url" dir="ltr"
+                   value="{{ old('landing_banner_url', $landingBannerUrl) }}"
+                   placeholder="https://www.rtl-theme.com/...">
+            <p class="hint">لینک محصول در راست‌چین را وارد کنید. این نشانی فقط روی بنر صفحهٔ اصلی تأثیر می‌گذارد.</p>
+        </div>
     </div>
 
     <div class="form-panel" style="margin-top:20px;">

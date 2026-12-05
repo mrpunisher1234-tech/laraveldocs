@@ -58,6 +58,7 @@ class SettingsController extends Controller
     ];
 
     private const PROMO_URL_KEY = 'promo_banner_url';
+    private const LANDING_BANNER_URL_KEY = 'landing_banner_url';
     private const CLOUD_ENABLED_KEY = 'downloads_cloud_enabled';
     private const COOKIE_BANNER_ENABLED_KEY = 'cookie_banner_enabled';
     private const GA_ENABLED_KEY = 'ga_enabled';
@@ -108,6 +109,7 @@ class SettingsController extends Controller
             'downloads' => $files,
             'downloadTitles' => array_map(fn (array $config): string => $config['title'], self::DOWNLOADS),
             'promoBannerUrl' => Setting::get(self::PROMO_URL_KEY),
+            'landingBannerUrl' => Setting::get(self::LANDING_BANNER_URL_KEY),
             'promoBannerImage' => 'images/bg.png',
             'cookieBannerEnabled' => Setting::get(self::COOKIE_BANNER_ENABLED_KEY) === '1',
             'gaEnabled' => Setting::get(self::GA_ENABLED_KEY) === '1',
@@ -133,6 +135,7 @@ class SettingsController extends Controller
 
         $rules = [
             self::PROMO_URL_KEY => ['nullable', 'string', 'max:2048', $this->urlRule()],
+            self::LANDING_BANNER_URL_KEY => ['nullable', 'url:https,http', 'max:2048'],
             self::CLOUD_ENABLED_KEY => ['nullable', 'in:1'],
             self::COOKIE_BANNER_ENABLED_KEY => ['nullable', 'in:1'],
             self::GA_ENABLED_KEY => ['nullable', 'in:1'],
@@ -188,6 +191,7 @@ class SettingsController extends Controller
             'download_macos_intel_file' => 'فایل نصبی مک (Intel)',
             'download_linux_file' => 'فایل لینوکس',
             self::PROMO_URL_KEY => 'نشانی بنر بالای مستندات',
+            self::LANDING_BANNER_URL_KEY => 'نشانی خرید در صفحهٔ اصلی',
             self::CLOUD_ENABLED_KEY => 'وضعیت فضای ابری',
             self::COOKIE_BANNER_ENABLED_KEY => 'بنر رضایت کوکی',
             self::GA_ENABLED_KEY => 'وضعیت گوگل آنالیتیکس',
@@ -202,6 +206,9 @@ class SettingsController extends Controller
         ]);
 
         Setting::put(self::PROMO_URL_KEY, trim((string) ($data[self::PROMO_URL_KEY] ?? '')));
+        if (array_key_exists(self::LANDING_BANNER_URL_KEY, $data)) {
+            Setting::put(self::LANDING_BANNER_URL_KEY, $data[self::LANDING_BANNER_URL_KEY]);
+        }
         Setting::put(self::CLOUD_ENABLED_KEY, ($data[self::CLOUD_ENABLED_KEY] ?? null) === '1' ? '1' : null);
 
         foreach (self::CLOUD_SETTINGS as $key => $envKey) {

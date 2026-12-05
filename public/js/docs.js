@@ -1476,8 +1476,7 @@
         var sidebarNav = document.getElementById('sidebarNav');
         var contentScroller = document.querySelector('.content-scroll');
         var siteHeader = document.querySelector('.site-header');
-        var headerNavLink = document.querySelector('.header-nav .nav-link:not([href*="/changelog"])');
-        var changelogLink = document.querySelector('.header-nav .nav-link[href*="/changelog"]');
+        var headerLinks = document.querySelectorAll('[data-header-tab]');
 
         if (!mainContent || !window.fetch || !window.history || !window.history.pushState) return;
 
@@ -1491,11 +1490,7 @@
         var activeController = null;
 
         // خط فعال هدر از روی تبِ واقعیِ فعال دنبال می‌شود (مستندات / تغییرات نسخه)
-        var activeHeaderTab = (window.history.state && window.history.state.headerTab) ?
-            window.history.state.headerTab :
-            (/^\/changelog(\/|$)/.test(window.location.pathname) ?
-                'changelog' :
-                (/^\/blog(\/|$)/.test(window.location.pathname) ? 'blog' : 'nav'));
+        var activeHeaderTab = headerTabForPath(window.location.pathname);
 
         var headerIndicator = null;
 
@@ -1517,39 +1512,27 @@
 
         // تب متناظر با نشانی فعلی: /changelog تغییرات نسخه، بقیه مستندات
         function headerTabForPath(pathname) {
+            if (pathname === '/') return 'home';
             if (/^\/changelog(\/|$)/.test(pathname)) return 'changelog';
             if (/^\/blog(\/|$)/.test(pathname)) return 'blog';
             return 'nav';
         }
 
         function syncActiveNavState(tab) {
-            var isChangelog = tab === 'changelog';
-            var isBlog = document.body.classList.contains('blog-route') || tab === 'blog';
-            var docsActive = !isChangelog && !isBlog;
-            var changelogActive = isChangelog && !isBlog;
-
-            if (headerNavLink) {
-                headerNavLink.classList.toggle('active', docsActive);
-                if (docsActive) {
-                    headerNavLink.setAttribute('aria-current', 'page');
+            headerLinks.forEach(function(link) {
+                var active = link.dataset.headerTab === tab;
+                link.classList.toggle('active', active);
+                if (active) {
+                    link.setAttribute('aria-current', 'page');
                 } else {
-                    headerNavLink.removeAttribute('aria-current');
+                    link.removeAttribute('aria-current');
                 }
-            }
-
-            if (changelogLink) {
-                changelogLink.classList.toggle('active', changelogActive);
-                if (changelogActive) {
-                    changelogLink.setAttribute('aria-current', 'page');
-                } else {
-                    changelogLink.removeAttribute('aria-current');
-                }
-            }
+            });
 
             document.querySelectorAll('.sidebar-mobile-link').forEach(function(link) {
                 var linkPath = new URL(link.href, window.location.href).pathname;
                 var linkIsChangelog = /^\/changelog(\/|$)/.test(linkPath);
-                var active = linkIsChangelog ? changelogActive : docsActive;
+                var active = tab === (linkIsChangelog ? 'changelog' : 'nav');
 
                 link.classList.toggle('active', active);
                 if (active) {
@@ -1566,7 +1549,7 @@
             if (!siteHeader) return;
 
             // در صفحهٔ وبلاگ هیچ‌کدام از تب‌های مستندات/تغییرات نباید فعال یا دارای نشانگر باشند
-            if (document.body.classList.contains('blog-route') || activeHeaderTab === 'blog') {
+            if (activeHeaderTab === 'blog') {
                 siteHeader.classList.remove('has-sliding-indicator', 'indicator-animated');
                 return;
             }
@@ -1574,7 +1557,7 @@
             var indicator = ensureHeaderIndicator();
             if (!indicator) return;
 
-            var target = activeHeaderTab === 'changelog' ? changelogLink : headerNavLink;
+            var target = siteHeader.querySelector('[data-header-tab][aria-current="page"]');
 
             // در موبایل ناوبری هدر مخفی است، پس خط کشویی هم پنهان می‌ماند
             if (!target || !isVisible(target)) {
@@ -1625,6 +1608,7 @@
         }
 
         function isInternalDocsLink(anchor, event) {
+            if (!sidebarNav) return false;
             if (!anchor || !anchor.href) return false;
             if (event.defaultPrevented) return false;
             if (event.button !== 0) return false;

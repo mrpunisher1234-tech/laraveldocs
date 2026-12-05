@@ -45,7 +45,7 @@
 
 @font-face {
     font-family: 'Cascadia Code';
-    src: url('../fonts/vazirmatn/Vazirmatn-Regular.woff2') format('woff2');
+    src: url('../fonts/cascadia/CascadiaCode-Regular.woff2') format('woff2');
     unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200D, U+FB50-FDFF, U+FE70-FEFF;
     font-display: swap;
 }
@@ -126,7 +126,77 @@ a:hover {
 }
 
 
-/* ---------- هدر ---------- */
+/* خط‌کش نامرئی هر تب — جای دقیق و عرض دقیق هر تب را به JS می‌دهد */
+
+.nav-link-indicator {
+    display: block;
+    position: absolute;
+    bottom: -1px;
+    height: 2px;
+    background: var(--fg);
+    pointer-events: none;
+    opacity: 0;
+}
+
+
+/* فالبک بدون JS */
+
+.site-header:not(.has-sliding-indicator) [data-header-tab][aria-current="page"] .nav-link-indicator {
+    opacity: 1;
+}
+
+
+/* خط کشوییِ اصلیِ خود docs.js که نرم بین تب‌ها منتقل می‌شود */
+
+.header-nav-indicator {
+    display: none;
+    position: absolute;
+    bottom: -1px;
+    left: 0;
+    height: 2px;
+    background: var(--fg);
+    pointer-events: none;
+    will-change: transform, width;
+}
+
+.site-header.has-sliding-indicator .header-nav-indicator {
+    display: block;
+}
+
+.site-header.indicator-animated .header-nav-indicator {
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.header-nav a[data-header-tab="changelog"] {
+    transform: translateX(3px);
+}
+
+
+/* وردپرس به فلاتر (خانه) */
+
+.site-header [data-header-tab="home"] .nav-link-indicator {
+    inset-inline-start: 0px;
+    inset-inline-end: 0px;
+    width: auto;
+}
+
+
+/* مستندات: ۱۰ پیکسل بیشتر از راست و ۱۰ پیکسل بیشتر از چپ */
+
+.site-header [data-header-tab="nav"] .nav-link-indicator {
+    inset-inline-start: -8px;
+    inset-inline-end: -8px;
+    width: auto;
+}
+
+
+/* تغییرات نسخه */
+
+.site-header [data-header-tab="changelog"] .nav-link-indicator {
+    inset-inline-start: 3px;
+    inset-inline-end: 3px;
+    width: auto;
+}
 
 .site-header {
     position: sticky;
@@ -244,45 +314,7 @@ a:hover {
     color: var(--fg);
 }
 
-.nav-link-indicator {
-    position: absolute;
-    bottom: -1px;
-    inset-inline: 0;
-    height: 2px;
-    background: var(--fg);
-}
-
-
-/* نشانگر کشویی واحد هدر: دقیقاً روی خط مرزی پایین هدر (hr) می‌نشیند و عرض مستندات را دست نمی‌زند */
-
-.header-nav-indicator {
-    position: absolute;
-    bottom: -1px;
-    left: 0;
-    height: 2px;
-    width: 0;
-    background: var(--fg);
-    pointer-events: none;
-    opacity: 0;
-}
-
-.header-nav a[data-header-tab="changelog"] {
-    transform: translateX(3px);
-}
-
-.site-header.has-sliding-indicator .header-nav-indicator {
-    opacity: 1;
-}
-
-.site-header.indicator-animated .header-nav-indicator {
-    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), width 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.site-header.has-sliding-indicator .nav-link-indicator {
-    display: none;
-}
-
-.header-search {
+ی .header-search {
     display: none;
     min-width: 0;
     flex: 1;
@@ -1052,7 +1084,7 @@ a:hover {
 
 @counter-style fa-digits {
     system: numeric;
-    symbols: "۰" "۱" "۲" "۳" "۴" "۵" "۶" "۷" "۸" "۹";
+    symbols: "۰""۱""۲""۳""۴""۵""۶""۷""۸""۹";
 }
 
 .doc-body ol {
@@ -1655,7 +1687,7 @@ a:hover {
     }
     .header-start {
         justify-self: start;
-        gap: 14px;
+        gap: 10px;
     }
     .header-nav {
         display: flex;

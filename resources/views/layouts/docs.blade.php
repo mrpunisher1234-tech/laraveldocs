@@ -68,22 +68,16 @@
                     <img src="{{ asset('favicon.svg') }}" class="brand-logo-image" alt="" aria-hidden="true">
                 </span>
                 <span class="brand-name">{{ config('docs.name') }}</span>
-                @if ($isLanding)
                 <span class="nav-link-indicator" aria-hidden="true"></span>
-                @endif
             </a>
             <nav class="header-nav" aria-label="ناوبری اصلی">
                 <a href="{{ route('docs.index') }}" data-header-tab="nav" @class(['nav-link', 'active' => request()->routeIs('docs.*')]) @if (request()->routeIs('docs.*')) aria-current="page" @endif>
                     مستندات
-                    @if (request()->routeIs('docs.*'))
                     <span class="nav-link-indicator" aria-hidden="true"></span>
-                    @endif
                 </a>
                 <a href="{{ route('changelog.index') }}" data-header-tab="changelog" @class(['nav-link', 'active' => request()->routeIs('changelog.*')]) @if (request()->routeIs('changelog.*')) aria-current="page" @endif>
                     تغییرات نسخه
-                    @if (request()->routeIs('changelog.*'))
                     <span class="nav-link-indicator" aria-hidden="true"></span>
-                    @endif
                 </a>
             </nav>
         </div>

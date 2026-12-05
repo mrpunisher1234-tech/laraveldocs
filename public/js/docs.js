@@ -569,8 +569,8 @@
         var statements = lines.filter(function(line) { return !/^[#;!]/.test(line); });
         var shellCommand = /^(?:(?:adb|flutter|dart|pod|keytool|gradlew|pip3?|docker|cd|grep|curl|echo|mkdir|npm|git)[ \t]+\S|\.\/gradlew(?=[ \t]|$)|export[ \t]+(?:[a-zA-Z_]\w*(?:=|$)|-\w+\b))/;
         if (/^#![^\r\n]*\b(?:bash|sh|zsh)\b/.test(source) || statements.some(function(line) {
-            return shellCommand.test(line.replace(/^\$[ \t]+/, ''));
-        })) return 'bash';
+                return shellCommand.test(line.replace(/^\$[ \t]+/, ''));
+            })) return 'bash';
 
         var configAssignment = /^[\w.-]+[ \t]*=/;
         var configSection = /^\[[\w.-]+(?:[ \t]+[\w.-]+)*\](?:[ \t]*[#;].*)?$/;
@@ -587,11 +587,11 @@
 
         if (statements.some(function(line) { return /^(?:-[ \t]+)?[\w.-]+:(?:[ \t]|$)/.test(line); })) return 'yaml';
         if (!statements.length && lines.some(function(line) {
-            return /^#[ \t]+/.test(line) && shellCommand.test(line.replace(/^#[ \t]+/, ''));
-        })) return 'bash';
+                return /^#[ \t]+/.test(line) && shellCommand.test(line.replace(/^#[ \t]+/, ''));
+            })) return 'bash';
         if (/(?:^|[ \t])#/m.test(source) && referenceLines.every(function(line) {
-            return referenceUrl.test(line) || !/[()[\]{}=;<>$`"']|^\/\//.test(line);
-        })) return 'plaintext';
+                return referenceUrl.test(line) || !/[()[\]{}=;<>$`"']|^\/\//.test(line);
+            })) return 'plaintext';
 
         return null;
     }
@@ -650,6 +650,8 @@
 
     }
 
+    
+
     function highlightCodeBlocks(root) {
         var scope = root || document;
         scope.querySelectorAll('.doc-body pre > code, .code-block pre > code').forEach(function(code) {
@@ -678,12 +680,13 @@
                 code.dataset.highlighted = 'yes';
             }
 
-            var detectedLang = code.result?.language || lang;
-            var label = code.closest('.code-block')?.querySelector('.code-lang');
+            var detectedLang = (code.result && code.result.language) || lang;
+            var codeBlock = code.closest('.code-block');
+            var label = codeBlock ? codeBlock.querySelector('.code-lang') : null;
             if (label) {
-                label.textContent = Object.hasOwn(codeLangLabels, detectedLang)
-                    ? codeLangLabels[detectedLang]
-                    : detectedLang + ' (زبان دیگر)';
+                label.textContent = Object.hasOwn(codeLangLabels, detectedLang) ?
+                    codeLangLabels[detectedLang] :
+                    detectedLang + ' (زبان دیگر)';
             }
         });
     }
@@ -1469,7 +1472,7 @@
             captionLink.hidden = !destination;
             if (destination) captionLink.href = destination;
             else captionLink.removeAttribute('href');
-            if (focusSlide) slides[current].focus({preventScroll: true});
+            if (focusSlide) slides[current].focus({ preventScroll: true });
         }
 
         gallery.addEventListener('click', function(event) {
@@ -1622,8 +1625,9 @@
                 return;
             }
 
+            var measureEl = target.querySelector('.nav-link-indicator') || target;
             var hostRect = siteHeader.getBoundingClientRect();
-            var targetRect = target.getBoundingClientRect();
+            var targetRect = measureEl.getBoundingClientRect();
             if (!hostRect.width || !targetRect.width) return;
 
             // عرض کامل باکس لینک (شامل پدینگ ۸/۱۲ پیکسلی) تا بیرون‌زدگی خط حفظ شود
@@ -1861,7 +1865,7 @@
 
                 var currentTab = nextTab || headerTabForPath(finalUrl.pathname);
                 activeHeaderTab = currentTab;
-                positionHeaderIndicator(false);
+                positionHeaderIndicator(true);
 
                 if (addToHistory) {
                     // موقعیت صفحهٔ فعلی روی همان ورودی تاریخچه ذخیره میشود تا Back دقیق برگردد
@@ -2007,4 +2011,92 @@
         });
     })();
 
+})();
+
+
+(() => {
+    const initSlidingHeaderBar = () => {
+        const header = document.querySelector('.site-header');
+        if (!header || header.querySelector('.header-sliding-bar')) return;
+
+        const bar = document.createElement('span');
+        bar.className = 'header-sliding-bar';
+        bar.setAttribute('aria-hidden', 'true');
+        header.appendChild(bar);
+        header.classList.add('has-sliding-bar');
+
+        const getTargetRect = () => {
+            const activeInd = header.querySelector('[data-header-tab][aria-current="page"] .nav-link-indicator');
+            if (!activeInd) return null;
+            const hr = header.getBoundingClientRect();
+            const tr = activeInd.getBoundingClientRect();
+            if (tr.width <= 0) return null;
+            return {
+                x: tr.left - hr.left - header.clientLeft,
+                width: tr.width,
+                vw: window.innerWidth
+            };
+        };
+
+        const applyRect = (rect, animate) => {
+            if (!rect) {
+                bar.style.opacity = '0';
+                return;
+            }
+            if (!animate) bar.classList.remove('is-ready');
+            bar.style.width = `${rect.width}px`;
+            bar.style.transform = `translateX(${rect.x}px)`;
+            bar.style.opacity = '1';
+            if (!animate) {
+                void bar.offsetWidth;
+                bar.classList.add('is-ready');
+            }
+        };
+
+        const saveRect = (rect) => {
+            if (!rect) return;
+            try { sessionStorage.setItem('headerBarRect', JSON.stringify(rect)); } catch {}
+        };
+
+        const updateBar = (animate = true) => {
+            const rect = getTargetRect();
+            applyRect(rect, animate);
+            saveRect(rect);
+        };
+
+        let prev = null;
+        try { prev = JSON.parse(sessionStorage.getItem('headerBarRect') || 'null'); } catch {}
+        const current = getTargetRect();
+
+        if (
+            prev &&
+            current &&
+            Math.abs(prev.vw - current.vw) < 20 &&
+            (Math.abs(prev.x - current.x) > 1 || Math.abs(prev.width - current.width) > 1)
+        ) {
+            applyRect(prev, false);
+            requestAnimationFrame(() => requestAnimationFrame(() => updateBar(true)));
+        } else {
+            updateBar(false);
+        }
+
+        if (document.fonts && document.fonts.ready && document.fonts.status !== 'loaded') {
+            document.fonts.ready.then(() => updateBar(true));
+        }
+
+        const observer = new MutationObserver(() => updateBar(true));
+        observer.observe(header, {
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['aria-current']
+        });
+
+        window.addEventListener('resize', () => updateBar(false));
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initSlidingHeaderBar);
+    } else {
+        initSlidingHeaderBar();
+    }
 })();

@@ -6,15 +6,54 @@
 
     var mediaSelector = 'img, video';
     var frames = new WeakMap();
+    var posterCache = new Map();
+
+    function isPosterPending(posterUrl) {
+        if (!posterUrl) return false;
+        var state = posterCache.get(posterUrl);
+        if (state === 'done') return false;
+        if (state === 'loading') return true;
+
+        var probe = new Image();
+        probe.onload = probe.onerror = function() {
+            posterCache.set(posterUrl, 'done');
+            root.querySelectorAll('video[poster]').forEach(sync);
+        };
+        probe.src = posterUrl;
+        if (probe.complete) {
+            posterCache.set(posterUrl, 'done');
+            return false;
+        }
+        posterCache.set(posterUrl, 'loading');
+        return true;
+    }
 
     function sync(media) {
         var frame = frames.get(media);
         if (!frame) return;
 
         var pending = !media.complete;
-        if (media instanceof HTMLVideoElement) {
+        if (media instanceof HTMLImageElement) {
+            var hasDeferredSrc = media.hasAttribute('data-image-src') && !media.getAttribute('src');
+            var failed = media.dataset.shimmerError === '1';
+            pending = !failed && (hasDeferredSrc || !media.complete || media.naturalWidth === 0);
+        } else if (media instanceof HTMLVideoElement) {
             var source = media.currentSrc || media.getAttribute('src') || media.querySelector('source[src]');
-            pending = Boolean(source) && media.readyState < HTMLMediaElement.HAVE_METADATA && !media.error && media.preload !== 'none';
+            var landing = frame.classList.contains('landing-frame');
+            var posterUrl = landing && media.getAttribute('poster');
+            var ready = landing && !posterUrl ? HTMLMediaElement.HAVE_CURRENT_DATA : HTMLMediaElement.HAVE_METADATA;
+            var videoLoading = Boolean(source) && media.readyState < ready && !media.error && (landing || media.preload !== 'none');
+
+            pending = isPosterPending(posterUrl) || videoLoading;
+
+            if (!landing) {
+                if (media.hasAttribute('controls')) {
+                    media.dataset.shimmerControls = '1';
+                }
+                if (media.dataset.shimmerControls === '1') {
+                    media.controls = !pending || !media.paused;
+                }
+            }
         }
         frame.classList.toggle('is-loading', pending);
     }
@@ -45,19 +84,23 @@
     }
 
     function mediaFor(target) {
+        if (!target || !target.matches) return null;
         if (!target.matches('source')) return target;
         var parent = target.parentElement;
         if (parent?.matches('video')) return parent;
         return parent?.querySelector('img');
     }
 
-    ['load', 'loadedmetadata', 'loadstart', 'emptied', 'error'].forEach(function(name) {
+['load', 'loadedmetadata', 'loadeddata', 'canplay', 'loadstart', 'emptied', 'play', 'error'].forEach(function(name) {
         root.addEventListener(name, function(event) {
             var media = mediaFor(event.target);
+            if (!media) return;
             if (name === 'error') {
                 if (event.target.matches('source') && (!(media instanceof HTMLVideoElement) || event.target.nextElementSibling?.matches('source'))) return;
+                media.dataset.shimmerError = '1';
                 frames.get(media)?.classList.remove('is-loading');
             } else {
+                if (name === 'load') delete media.dataset.shimmerError;
                 sync(media);
             }
         }, true);

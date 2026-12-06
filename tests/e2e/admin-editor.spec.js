@@ -44,25 +44,19 @@ test('landing media tab saves captions and links without choosing files', async 
         await row.locator('input[name$="[link_url]"]').fill(`https://example.com/${kind}`);
         await row.locator('[data-gallery-source]').fill(source);
         await gallery.locator('[data-gallery-save]').click();
-        await expect(gallery.locator('.admin-gallery-item')).toContainText(`رسانه ${kind}`);
-        await expect(gallery.locator('.admin-gallery-item a')).toHaveAttribute('href', new RegExp(`${source}$`));
+        const savedItem = gallery.locator('.admin-gallery-item', { hasText: `رسانه ${kind}` });
+        await expect(savedItem.locator('a').first()).toHaveAttribute('href', new RegExp(`${source}$`));
     }
 
     await page.goto('/');
-    const slideLink = page.locator('[data-gallery-link]');
-    await expect(slideLink).toHaveAttribute('href', 'https://example.com/featured');
-    const gallery = page.locator('[data-landing-gallery]');
-    await gallery.locator('[data-gallery-step="1"]').click();
-    await gallery.locator('[data-gallery-step="1"]').click();
-    await expect(slideLink).toHaveAttribute('href', 'https://example.com/video');
-    await expect(gallery.locator('[data-gallery-caption]')).toHaveText('رسانه video');
-
-    await page.setViewportSize({ width: 390, height: 844 });
+    const gallery = page.locator('[data-portrait-gallery]');
+    const featured = gallery.locator('.landing-slide[data-link="https://example.com/featured"]');
+    await expect(featured.locator('figcaption a')).toHaveAttribute('href', 'https://example.com/featured');
     const linkedSlide = gallery.locator('.landing-slide[data-link="https://example.com/video"]');
     await expect(linkedSlide.locator('figcaption')).toContainText('رسانه video');
-    await expect(linkedSlide.locator('figcaption a')).toBeVisible();
     await expect(linkedSlide.locator('figcaption a')).toHaveAttribute('href', 'https://example.com/video');
 
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/admin/settings/landing-media');
     const savedVideo = page.locator('[data-media-order-item^="gallery-"]').filter({ hasText: 'رسانه video' });
     await expect(savedVideo.getByRole('link')).toHaveAttribute('href', /\/landing\/store-demo\.mp4$/);
@@ -95,16 +89,13 @@ test('landing media order saves the first and second slide', async ({ page }) =>
         await expect(rows.nth(1)).toHaveAttribute('data-media-order-item', 'slot-product');
 
         await page.goto('/');
-        const slides = page.locator('.landing-slide');
+        const gallery = page.locator('[data-portrait-gallery]');
+        const slides = gallery.locator('.landing-slide');
         await expect(slides.nth(0).locator('img')).toHaveAttribute('src', /\/landing\/catalog\.webp$/);
-        await expect(slides.nth(1).locator('img')).toHaveAttribute('src', /\/landing\/product\.webp$/);
-        await expect(slides.nth(1)).toBeVisible();
-
-        await page.setViewportSize({ width: 1440, height: 1000 });
-        const active = page.locator('[data-gallery-position="current"]');
-        await expect(active.locator('img')).toHaveAttribute('src', /\/landing\/catalog\.webp$/);
-        await page.locator('[data-gallery-step="1"]').click();
-        await expect(active.locator('img')).toHaveAttribute('src', /\/landing\/product\.webp$/);
+        await expect(slides.nth(1).locator('img')).toHaveAttribute('data-image-src', /\/landing\/product\.webp$/);
+        await expect(slides.nth(0)).not.toHaveAttribute('inert');
+        await gallery.locator('[data-portrait-step="1"]').click();
+        await expect(slides.nth(1)).not.toHaveAttribute('inert');
     } finally {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto(adminPath);

@@ -153,10 +153,12 @@ a:hover {
     position: absolute;
     bottom: -1px;
     left: 0;
+    width: 1px;
     height: 2px;
     background: var(--fg);
     pointer-events: none;
-    will-change: transform, width;
+    transform-origin: left center;
+    will-change: transform;
 }
 
 .site-header.has-sliding-indicator .header-nav-indicator {
@@ -164,7 +166,7 @@ a:hover {
 }
 
 .site-header.indicator-animated .header-nav-indicator {
-    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .header-nav a[data-header-tab="changelog"] {
@@ -954,15 +956,17 @@ a:hover {
     min-height: 0;
     height: 100%;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     overscroll-behavior: contain;
     scrollbar-width: auto;
-    scrollbar-color: #a1a1aa #f4f4f5;   /* قبلاً transparent بود؛ الان همیشه دیده می‌شه */
+    scrollbar-color: #a1a1aa #f4f4f5;
 }
 
+
+/* کم رنگ کردن اسکرول موقع هاور */
 .content-scroll:hover {
-    scrollbar-color: #d4d4d8 transparent;
+    scrollbar-color: #71717a #f4f4f5;
 }
-
 .content-main {
     max-width: 1152px;
     margin: 0 auto;

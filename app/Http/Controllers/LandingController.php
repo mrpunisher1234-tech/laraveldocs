@@ -14,8 +14,10 @@ class LandingController extends Controller
     {
         $title = 'تبدیل فروشگاه وردپرس به اپلیکیشن موبایل';
         $description = 'با افزونه وردپرس به فلاتر، سایت وردپرسی یا فروشگاه ووکامرس خود را به اپلیکیشن موبایل تبدیل کنید. نمونهٔ نسخه نیتیو را ببینید و از راهنمای ساخت شروع کنید.';
+        $slides = LandingMedia::slides(LandingMedia::slots());
         $data = [
-            'landingSlides' => LandingMedia::slides(LandingMedia::slots()),
+            'landingSlides' => $slides,
+            'landingRatios' => array_map(fn (array $slide) => $this->localPreviewRatio($request, $slide), $slides),
             'landingPurchaseUrl' => Setting::get('promo_banner_url'),
         ];
 
@@ -38,5 +40,34 @@ class LandingController extends Controller
             'landingDescription' => $description,
             'nav' => DocGroup::sidebarNavigation(),
         ])->header('Vary', 'X-Docs-Partial');
+    }
+
+    private function localPreviewRatio(Request $request, array $slide): ?float
+    {
+        $url = $slide['kind'] === 'image' ? $slide['url'] : $slide['poster'];
+        if ($url === null) {
+            return null;
+        }
+
+        $root = $request->root();
+        if (str_starts_with($url, $root.'/')) {
+            $url = substr($url, strlen($root));
+        }
+        $path = rawurldecode((string) parse_url($url, PHP_URL_PATH));
+        if (! str_starts_with($url, '/') || str_starts_with($url, '//')
+            || (! str_starts_with($path, '/images/') && ! str_starts_with($path, '/landing/'))
+            || str_contains($path, "\0")) {
+            return null;
+        }
+
+        $public = realpath(public_path());
+        $file = realpath(public_path(ltrim($path, '/')));
+        if ($public === false || $file === false || ! str_starts_with($file, $public.DIRECTORY_SEPARATOR) || ! is_file($file)) {
+            return null;
+        }
+
+        $dimensions = @getimagesize($file);
+
+        return ! empty($dimensions[0]) && ! empty($dimensions[1]) ? $dimensions[0] / $dimensions[1] : null;
     }
 }

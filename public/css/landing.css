@@ -2,6 +2,10 @@
     .landing-route .sidebar {
         display: none;
     }
+
+    .landing-portraits {
+        --portrait-track-min-width: var(--landing-stage-width);
+    }
 }
 
 .landing-route .content-main {
@@ -10,18 +14,18 @@
     align-items: stretch;
     gap: 0;
     width: 100%;
-    height: 100%;
     max-width: none;
-    padding: 0 16px 8px;
+    padding: 0 16px 20px;
 }
 
 .landing-hero {
     flex: none;
-    padding: 12px 12px 8px;
+    padding: 10px 12px 6px;
     text-align: center;
 }
 
 .landing-hero h1 {
+    max-width: 820px;
     margin: 0 auto 5px;
     font-size: clamp(21px, 2.5vw, 32px);
     font-weight: 800;
@@ -31,7 +35,7 @@
 }
 
 .landing-lead {
-    max-width: 980px;
+    max-width: 660px;
     margin: 0 auto;
     color: var(--body-fg);
     font-size: 14px;
@@ -79,56 +83,39 @@
 }
 
 .landing-preview {
+    --landing-portrait-ratio: calc(406 / 704);
+    --landing-stage-width: clamp(760px, 66vw, 940px);
+    --landing-stage-ratio: 1.91;
+    --landing-stage-max-height: 480px;
+    --landing-arrow-size: 52px;
+    --landing-media-gap: 20px;
     position: relative;
-    display: flex;
-    flex: 1 0 205px;
-    flex-direction: column;
-    min-height: 0;
-}
-
-.landing-preview-title {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-}
-
-.landing-media {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    width: 100%;
-    min-height: 0;
+    min-width: 0;
 }
 
 .landing-media-grid {
-    --landing-arrow-size: 80px;
     display: grid;
-    flex: 1;
     grid-template-columns: var(--landing-arrow-size) minmax(0, 1fr) var(--landing-arrow-size);
-    grid-template-rows: minmax(0, 1fr);
     align-items: center;
-    gap: 20px;
-    width: min(100%, 1320px);
-    min-height: 0;
+    gap: var(--landing-media-gap);
+    width: min(100%, var(--landing-stage-width) + 2 * (var(--landing-arrow-size) + var(--landing-media-gap)));
     margin-inline: auto;
-    padding-block: 5px;
+    padding-block: 4px;
 }
 
 .landing-media-stage {
     container-type: size;
     position: relative;
-    align-self: stretch;
+    grid-column: 2;
+    width: 100%;
+    aspect-ratio: var(--landing-stage-ratio);
+    max-height: var(--landing-stage-max-height);
     min-width: 0;
-    min-height: 0;
     overflow: hidden;
     touch-action: pan-y pinch-zoom;
 }
 
-.landing-media [hidden] {
+.landing-preview [hidden] {
     display: none;
 }
 
@@ -157,12 +144,26 @@
     position: relative;
     display: grid;
     grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-    width: min(100%, calc(100cqh * var(--landing-media-ratio)));
+    width: min(100%, min(480px, 100cqh) * var(--landing-media-ratio));
     aspect-ratio: var(--landing-media-ratio);
-    max-height: 100%;
     overflow: hidden;
     isolation: isolate;
     background: var(--bg);
+}
+
+.landing-frame.site-media-frame {
+    border: 0;
+}
+
+.landing-frame.site-media-frame.is-loading {
+    outline: 1px solid var(--border);
+    outline-offset: -1px;
+}
+
+.landing-frame.is-loading .landing-video-play {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
 }
 
 .landing-frame:has(video) {
@@ -170,7 +171,7 @@
 }
 
 .landing-frame:has(video[poster]) {
-    --landing-media-ratio: calc(406 / 704);
+    --landing-media-ratio: var(--landing-portrait-ratio);
 }
 
 .landing-frame img,
@@ -198,18 +199,18 @@
     border: 1px solid var(--border-important);
     border-radius: 50%;
     background: var(--bg);
-    transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+    transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
 }
 
 @media (hover: hover) {
-    .landing-media-arrow:hover {
+    .landing-media-arrow:hover:not(:disabled) {
         border-color: var(--fg);
         background: var(--fg);
         color: var(--bg);
     }
 }
 
-.landing-media-arrow:active {
+.landing-media-arrow:active:not(:disabled) {
     border-color: var(--fg);
     background: var(--fg);
     color: var(--bg);
@@ -285,9 +286,9 @@
     align-items: center;
     justify-content: center;
     column-gap: 12px;
-    min-height: 27px;
-    color: var(--muted-fg);
-    font-size: 12px;
+    min-height: 28px;
+    color: var(--body-fg);
+    font-size: 14px;
     line-height: 1.6;
     text-align: center;
     overflow-wrap: anywhere;
@@ -311,6 +312,92 @@
     display: none;
 }
 
+.landing-media-divider {
+    width: min(100%, 940px);
+    margin: 28px auto 24px;
+    border: 0;
+    border-top: 1px solid var(--border);
+}
+
+.landing-portraits {
+    --portrait-columns: 3;
+    --portrait-card-width: 265px;
+    --portrait-height: clamp(430px, var(--landing-stage-width) / var(--landing-stage-ratio), var(--landing-stage-max-height));
+    --portrait-gap: 22px;
+    --portrait-cards-width: calc(var(--portrait-columns) * var(--portrait-card-width) + (var(--portrait-columns) - 1) * var(--portrait-gap));
+    display: grid;
+    grid-template-columns: var(--landing-arrow-size) minmax(0, 1fr) var(--landing-arrow-size);
+    gap: var(--landing-media-gap);
+    width: min(100%, max(var(--portrait-track-min-width, 0px), var(--portrait-cards-width)) + 2 * (var(--landing-arrow-size) + var(--landing-media-gap)));
+    margin: 0 auto;
+    padding-bottom: 16px;
+}
+
+.landing-portraits > .landing-media-arrow {
+    align-self: start;
+    margin-block-start: calc((var(--portrait-height) - var(--landing-arrow-size)) / 2);
+}
+
+.landing-portraits > .landing-media-arrow:disabled {
+    opacity: 0.35;
+    cursor: default;
+    border-color: var(--border);
+    background: var(--bg);
+    color: var(--muted-fg);
+}
+
+.landing-portrait-track {
+    grid-column: 2;
+    display: flex;
+    justify-content: safe center;
+    gap: var(--portrait-gap);
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    scroll-snap-type: inline mandatory;
+}
+
+.landing-portrait-track::-webkit-scrollbar {
+    display: none;
+}
+
+.landing-portrait-track > .landing-slide {
+    position: static;
+    flex: 0 0 calc((100% - (var(--portrait-columns) - 1) * var(--portrait-gap)) / var(--portrait-columns));
+    grid-template-rows: var(--portrait-height) auto;
+    place-items: start center;
+    gap: 10px;
+    min-width: 0;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: none;
+    scroll-snap-align: start;
+}
+
+.landing-portrait-track .landing-frame {
+    --portrait-frame-ratio: var(--landing-media-ratio);
+    align-self: center;
+    width: min(100%, var(--portrait-height) * var(--portrait-frame-ratio));
+    aspect-ratio: var(--portrait-frame-ratio);
+}
+
+.landing-portrait-track .landing-frame:has(img) {
+    --portrait-frame-ratio: var(--landing-portrait-ratio);
+}
+
+.landing-portrait-track .landing-frame img {
+    object-fit: cover;
+    object-position: center bottom;
+}
+
+.landing-portrait-track .landing-slide-caption {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+}
+
 /* ---------- تبلت و لپ‌تاپ ---------- */
 
 @media (640px <= width <= 1180px) {
@@ -330,20 +417,19 @@
 }
 
 @media (768px <= width < 1024px) {
-    .landing-media-grid {
+    .landing-preview {
         --landing-arrow-size: 48px;
-        gap: 12px;
+        --landing-media-gap: 16px;
     }
 
     .landing-hero {
         padding: 10px 0 6px;
     }
-}
 
-@media (1024px <= width < 1280px) {
-    .landing-media-grid {
-        --landing-arrow-size: 60px;
-        gap: 16px;
+    .landing-portraits {
+        --portrait-columns: 2;
+        --portrait-card-width: 260px;
+        --portrait-height: 420px;
     }
 }
 
@@ -356,7 +442,6 @@
 
     .landing-route .content-main {
         width: min(100%, 600px);
-        height: auto;
         padding: 0 16px 24px;
     }
 
@@ -392,54 +477,35 @@
     }
 
     .landing-preview {
-        flex: none;
-        margin-top: 24px;
-        padding-top: 20px;
-        border-top: 1px solid var(--border);
+        --landing-arrow-size: 36px;
     }
 
     .landing-media-grid {
+        position: relative;
         display: block;
         width: 100%;
-        padding-block: 0;
     }
 
-    .landing-media-arrow,
-    .landing-media > .landing-media-caption {
-        display: none;
+    .landing-media-grid > .landing-media-arrow {
+        position: absolute;
+        z-index: 2;
+        top: 50%;
+        transform: translateY(-50%);
     }
 
-    .landing-media-stage {
-        container-type: normal;
-        display: grid;
-        gap: 24px;
-        overflow: visible;
-        touch-action: auto;
+    .landing-media-grid > [data-gallery-step='-1'] {
+        inset-inline-start: 4px;
     }
 
-    .landing-slide {
-        position: static;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 12px;
-        padding-bottom: 24px;
-        border-bottom: 1px solid var(--border);
-        opacity: 1;
-        visibility: visible;
-        pointer-events: auto;
-        transition: none;
+    .landing-media-grid > [data-gallery-step='1'] {
+        inset-inline-end: 4px;
     }
 
-    .landing-slide:last-child {
-        padding-bottom: 0;
-        border-bottom: 0;
-    }
-
-    .landing-frame {
-        width: min(100%, calc(clamp(220px, 52svh, 420px) * var(--landing-media-ratio)));
-        max-height: none;
-        margin-inline: auto;
+    .landing-portraits {
+        --portrait-columns: 1;
+        --portrait-card-width: 252px;
+        --portrait-height: 390px;
+        --landing-media-gap: 10px;
     }
 
     .landing-video-play {
@@ -450,34 +516,6 @@
 
     .landing-video-play svg {
         width: 22px;
-    }
-
-    .landing-slide-caption {
-        order: -1;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 4px;
-        width: 100%;
-        min-height: 0;
-        padding-top: 0;
-        text-align: center;
-    }
-
-    .landing-slide-caption p {
-        max-width: none;
-        margin: 0;
-        color: var(--fg);
-        font-size: 17px;
-        font-weight: 700;
-        line-height: 1.6;
-    }
-
-    .landing-slide-caption a {
-        display: inline-block;
-        font-size: 12.5px;
-        font-weight: 500;
     }
 
     .landing-route .site-footer {
@@ -507,4 +545,14 @@
     .landing-route .image-lightbox-hint {
         display: none;
     }
+}
+
+.landing-frame video::-webkit-media-controls-overlay-play-button {
+    display: none;
+}
+
+
+.landing-media-stage .landing-frame video[src$="/landing-gallery-2ea3ef3c-0c00-4b91-a995-b0f30eb915b6.mp4"] {
+    object-fit: cover;
+    transform: scale(1.006);
 }

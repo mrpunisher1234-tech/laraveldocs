@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 function buttonColors(locator) {
     return locator.evaluate((element) => {
@@ -211,94 +212,103 @@ test('going back to home closes an open mobile drawer', async ({ page }) => {
     await expect(overlay).not.toHaveClass(/open/);
 });
 
-test('landing album fits desktop and keeps carousel controls working', async ({ page }, testInfo) => {
+test('landing keeps the landscape video and caption above the divider', async ({ page }, testInfo) => {
+    const landscape = Buffer.from(readFileSync(new URL('./fixtures/landscape.webm.base64', import.meta.url), 'utf8'), 'base64');
+    await page.route('**/landing/store-demo.mp4', (route) => route.fulfill({ contentType: 'video/webm', body: landscape }));
+    await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto('/');
+    await page.evaluate(() => document.fonts.ready);
 
-    const gallery = page.locator('[data-landing-gallery]');
-    const active = gallery.locator('[data-gallery-position="current"]');
-    const next = gallery.locator('[data-gallery-step="1"]');
-    const video = gallery.locator('video').first();
-    const play = active.locator('[data-gallery-play]');
-    const frame = active.locator('.landing-frame');
-
-    await expect.poll(() => video.evaluate((element) => element.videoWidth)).toBe(406);
-    await expect(gallery.locator('.landing-slide:not([inert])')).toHaveCount(1);
-
-    await expect(next).toHaveCSS('width', '80px');
+    const hero = page.locator('.landing-hero');
+    const showcase = page.locator('[data-landing-gallery]');
+    const frame = showcase.locator('.landing-frame');
+    const video = frame.locator('video');
+    const caption = showcase.locator('[data-gallery-caption]');
+    const divider = page.locator('.landing-media-divider');
+    const row = page.locator('[data-portrait-gallery]');
+    const scroller = page.locator('.content-scroll');
+    await expect(showcase).toBeVisible();
+    await expect(showcase.locator('.landing-slide')).toHaveCount(1);
+    await expect(showcase.locator('[data-gallery-step="1"]')).toBeHidden();
+    await expect(page.locator('#app-preview h2')).toHaveCount(0);
+    await expect(hero).toBeInViewport({ ratio: 1 });
     await expect(frame).toBeInViewport({ ratio: 1 });
-    const { width, height } = await frame.boundingBox();
-    expect(width / height).toBeCloseTo(406 / 704, 2);
-    await page.screenshot({ path: testInfo.outputPath('landing-desktop.png') });
+    await expect(caption).toBeInViewport({ ratio: 1 });
+    await expect(divider).toHaveCSS('border-top-style', 'solid');
+    const dividerBox = await divider.boundingBox();
+    expect(dividerBox.width).toBeLessThanOrEqual(960);
+    expect(dividerBox.x + dividerBox.width / 2).toBeCloseTo(960, 0);
+    const captionBox = await caption.boundingBox();
+    expect(dividerBox.y).toBeGreaterThan(captionBox.y + captionBox.height);
+    expect((await row.boundingBox()).y).toBeGreaterThan(dividerBox.y);
 
-    await play.click();
-    await expect.poll(() => video.evaluate((element) => element.paused)).toBe(false);
-    await expect(play).toHaveClass(/is-hidden/);
+    for (const [width, height, cardCount] of [[1920, 1080, 3], [1366, 768, 3], [900, 900, 2], [390, 740, 1]]) {
+        await page.setViewportSize({ width, height });
+        await expect(row.locator('.landing-slide:not([inert])')).toHaveCount(cardCount);
+        const frameBox = await frame.boundingBox();
+        expect(frameBox.width / frameBox.height).toBeCloseTo(1.91, 2);
+        expect(await video.boundingBox()).toEqual(frameBox);
+        expect(frameBox.height).toBeLessThanOrEqual(470);
+        if (width === 1920) expect(frameBox.height).toBeGreaterThanOrEqual(465);
+        expect(await scroller.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+        await page.screenshot({ path: testInfo.outputPath(`landing-${width}x${height}.png`), animations: 'disabled' });
+    }
 
-    await next.press('ArrowLeft');
-    await expect.poll(() => video.evaluate((element) => element.paused)).toBe(true);
-    await active.locator('[data-image-lightbox]').click();
-    await expect(page.locator('.image-lightbox')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.locator('.image-lightbox')).toBeHidden();
-
-    const stage = gallery.locator('.landing-media-stage');
-    await stage.dispatchEvent('pointerdown', { isPrimary: true, pointerId: 1, button: 0, clientX: 180, clientY: 100 });
-    await stage.dispatchEvent('pointerup', { pointerId: 1, clientX: 100, clientY: 100 });
-    await expect(active.locator('video')).toBeVisible();
-    await expect(play).not.toHaveClass(/is-hidden/);
+    await row.locator('[data-portrait-step="1"]').scrollIntoViewIfNeeded();
+    await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 });
 
-test('landing album stacks inset previews and scrolls on mobile', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 740 });
+test('landing portrait carousel keeps controls close and supports video and lightbox', async ({ page }, testInfo) => {
     await page.goto('/');
-
-    const gallery = page.locator('[data-landing-gallery]');
-    const slides = gallery.locator('.landing-slide');
-    const scroller = page.locator('.content-scroll');
-    const next = gallery.locator('[data-gallery-step="1"]');
+    const row = page.locator('[data-portrait-gallery]');
+    const track = row.locator('[data-portrait-track]');
+    const slides = track.locator('.landing-slide');
+    const previous = row.locator('[data-portrait-step="-1"]');
+    const next = row.locator('[data-portrait-step="1"]');
     const video = slides.first().locator('video');
-    await expect(next).toBeHidden();
-    const grid = await gallery.locator('.landing-media-grid').boundingBox();
-    expect(grid.x).toBe(16);
-    expect(grid.width).toBe(358);
-    await expect(gallery.locator('.landing-slide[inert]')).toHaveCount(0);
+    const videoFrame = slides.first().locator('.landing-frame');
+    await expect(page.locator('[data-landing-gallery]')).toBeHidden();
+    await expect(page.locator('.landing-media-divider')).toHaveCount(0);
+    await expect.poll(() => slides.count()).toBeGreaterThan(3);
+    await expect(track.locator('.landing-slide:not([inert])')).toHaveCount(3);
+    await expect(previous).toBeDisabled();
+    await expect(next).toBeEnabled();
+    const trackBox = await track.boundingBox();
+    const nextBox = await next.boundingBox();
+    expect(trackBox.x - nextBox.x - nextBox.width).toBeCloseTo(16, 1);
+    await expect(slides.nth(3).locator('img')).toHaveAttribute('loading', 'lazy');
+    await expect(slides.nth(3).locator('img')).not.toHaveAttribute('src', /.+/);
+
     await expect.poll(() => video.evaluate((element) => element.videoWidth)).toBe(406);
+    const videoBox = await videoFrame.boundingBox();
+    expect(videoBox.width / videoBox.height).toBeCloseTo(406 / 704, 2);
+    await slides.first().locator('[data-gallery-play]').click();
+    await expect.poll(() => video.evaluate((element) => element.paused)).toBe(false);
+    await next.click();
+    await expect(slides.first()).toHaveAttribute('inert', '');
+    await expect.poll(() => video.evaluate((element) => element.paused)).toBe(true);
+    await expect(slides.nth(3)).not.toHaveAttribute('inert', '');
+    await expect(slides.nth(3).locator('img')).toHaveAttribute('src', /.+/);
+    await expect(previous).toBeEnabled();
 
-    const first = await slides.first().locator('.landing-frame').boundingBox();
-    const second = await slides.nth(1).locator('.landing-frame').boundingBox();
-    expect(first.width).toBeLessThan(grid.width);
-    expect(first.height).toBeLessThan(400);
-    expect(first.width / first.height).toBeCloseTo(406 / 704, 2);
-    expect(second.width).toBeLessThanOrEqual(grid.width);
-    expect(second.y - (first.y + first.height)).toBeGreaterThanOrEqual(24);
-
-    const caption = slides.nth(1).locator('figcaption p');
-    await expect(caption).toBeVisible();
-    expect(await caption.evaluate((element) => element.getBoundingClientRect().height - parseFloat(getComputedStyle(element).lineHeight))).toBeLessThan(1);
-
-    await page.mouse.move(195, 450);
-    await page.mouse.wheel(0, 900);
-    await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
     const image = slides.nth(1).locator('[data-image-lightbox]');
-    await expect(image).toBeInViewport();
     await image.click();
     const lightbox = page.locator('.image-lightbox');
-    const close = lightbox.locator('.image-lightbox-close');
     await expect(lightbox).toBeVisible();
-    const closeBounds = await close.boundingBox();
-    const imageBounds = await lightbox.locator('img').boundingBox();
-    expect(closeBounds.x + closeBounds.width).toBe(378);
-    expect(closeBounds.y + closeBounds.height).toBeLessThan(imageBounds.y);
-    await close.click();
+    await page.keyboard.press('Escape');
     await expect(lightbox).toBeHidden();
+    const mediaBox = await slides.nth(1).locator('.landing-frame').boundingBox();
+    const captionBox = await slides.nth(1).locator('figcaption').boundingBox();
+    expect(captionBox.y).toBeGreaterThan(mediaBox.y + mediaBox.height);
 
-    await page.setViewportSize({ width: 767, height: 740 });
-    await expect(next).toBeHidden();
-    await expect(gallery.locator('.landing-slide[inert]')).toHaveCount(0);
-
-    await page.setViewportSize({ width: 768, height: 740 });
-    await expect(next).toBeVisible();
-    await expect(gallery.locator('.landing-slide:not([inert])')).toHaveCount(1);
+    await page.setViewportSize({ width: 390, height: 740 });
+    await track.evaluate((element) => element.scrollTo({ left: 0, behavior: 'instant' }));
+    await expect(track.locator('.landing-slide:not([inert])')).toHaveCount(1);
+    await next.click();
+    await expect(slides.nth(1)).not.toHaveAttribute('inert', '');
+    await page.screenshot({ path: testInfo.outputPath('landing-portrait-mobile.png'), animations: 'disabled' });
+    await previous.click();
+    await expect(slides.first()).not.toHaveAttribute('inert', '');
 });
 
 test('landing video and image show the Docs shimmer only while loading', async ({ page }) => {
@@ -315,32 +325,26 @@ test('landing video and image show the Docs shimmer only while loading', async (
         await route.continue();
     });
 
-    const gallery = page.locator('[data-landing-gallery]');
-    const frame = gallery.locator('[data-gallery-position="current"] .landing-frame');
-    const animation = () => frame.evaluate((element) => getComputedStyle(element, '::before').animationName);
+    const row = page.locator('[data-portrait-gallery]');
+    const video = row.locator('video').first();
+    const image = row.locator('img[src$="/landing/product.webp"]');
+    const animation = (media) => media.evaluate((element) => getComputedStyle(element.closest('.landing-frame'), '::before').animationName);
 
     try {
         await page.goto('/docs/start/introduction', { waitUntil: 'domcontentloaded' });
         await page.locator('[data-header-tab="home"]').click();
-        await expect(frame.locator('video')).toHaveCSS('opacity', '0');
-        await expect(frame.locator('[data-gallery-play]')).toBeVisible();
-        await expect.poll(animation).toBe('docMediaShimmerRTL');
+        await expect(video).toHaveCSS('opacity', '0');
+        await expect.poll(() => animation(video)).toBe('docMediaShimmerRTL');
+        await expect(image).toHaveCSS('opacity', '0');
+        await expect.poll(() => animation(image)).toBe('docMediaShimmerRTL');
 
         releaseVideo();
-        await expect(frame.locator('video')).toHaveCSS('opacity', '1');
-        await expect.poll(animation).toBe('none');
-
-        await gallery.locator('[data-gallery-step="1"]').click();
-        await expect(frame.locator('img')).toHaveCSS('opacity', '0');
-        await expect.poll(animation).toBe('docMediaShimmerRTL');
-
+        await expect(video).toHaveCSS('opacity', '1');
+        await expect.poll(() => animation(video)).toBe('none');
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        await expect.poll(animation).toBe('none');
-        await expect(frame).toHaveClass(/is-loading/);
-
+        await expect.poll(() => animation(image)).toBe('none');
         releaseImage();
-        await expect(frame.locator('img')).toHaveCSS('opacity', '1');
-        await expect(frame).not.toHaveClass(/is-loading/);
+        await expect(image).toHaveCSS('opacity', '1');
     } finally {
         releaseVideo();
         releaseImage();
@@ -351,7 +355,7 @@ test('landing shimmer clears when a video fails to load', async ({ page }) => {
     await page.route('**/landing/store-demo.mp4', (route) => route.abort());
     await page.goto('/');
 
-    const frame = page.locator('[data-gallery-position="current"] .landing-frame');
+    const frame = page.locator('[data-portrait-track] .landing-frame').filter({ has: page.locator('video') }).first();
     await expect.poll(() => frame.locator('video').evaluate((element) => Boolean(element.error))).toBe(true);
     await expect(frame).not.toHaveClass(/is-loading/);
 });

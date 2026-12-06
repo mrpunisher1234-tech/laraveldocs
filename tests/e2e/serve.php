@@ -51,6 +51,16 @@ $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 App\Models\Setting::put('download_windows_url', 'https://example.com/windows-test.exe');
 App\Models\Setting::put('download_portable_url', 'https://example.com/portable-test.exe');
 App\Models\Setting::put('promo_banner_url', 'https://example.com/promo');
+App\Support\LandingMedia::saveItem('00000000-0000-4000-8000-000000000001', [
+    'kind' => 'image',
+    'source_url' => '/landing/catalog.webp?portrait=1',
+    'caption' => 'تصویر عمودی گالری اول',
+]);
+App\Support\LandingMedia::saveItem('00000000-0000-4000-8000-000000000002', [
+    'kind' => 'image',
+    'source_url' => '/landing/product.webp?portrait=2',
+    'caption' => 'تصویر عمودی گالری دوم',
+]);
 
 $group = App\Models\DocGroup::query()->where('slug', 'start')->firstOrFail();
 App\Models\DocPage::create([

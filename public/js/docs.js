@@ -647,10 +647,7 @@
             block.appendChild(pre);
         });
         highlightCodeBlocks(scope);
-
     }
-
-    
 
     function highlightCodeBlocks(root) {
         var scope = root || document;
@@ -691,6 +688,7 @@
         });
     }
     window.highlightCodeBlocks = highlightCodeBlocks;
+
     var tocLinks = [];
     var tocRafPending = false;
     var tocClickedLink = null;
@@ -813,9 +811,6 @@
     }
 
     // ---------- پرش و چشمک به محل نتیجهٔ جستجو ----------
-    // نتیجههای جستجو با پارامتر hl میآیند تا اینجا نخستین بلوکی که عبارت را در
-    // خود دارد پیدا شود، صفحه تا آن اسکرول شود و همان بلوک یک چشمک بزند.
-    // روی فهرست تیترها تکیه نمیکند، پس برای هر نتیجهای کار میکند.
     var searchHighlightTimer = null;
 
     function initSearchHighlight() {
@@ -864,8 +859,6 @@
 
             if (normalizeSearchText(block.textContent).indexOf(needle) === -1) continue;
 
-            // نخستین بلوکِ منطبق در ترتیب سند میماند؛ اگر بلوک بعدی داخلِ همان بلوک
-            // باشد (مثل p درون blockquote) به عمیقترین بلوک میرویم تا فقط همان چشمک بزند
             if (target && !target.contains(block)) break;
 
             target = block;
@@ -931,7 +924,6 @@
         var container = document.getElementById('main-content');
         if (!container) return;
 
-        // لایهٔ نمایش فقط یک بار ساخته می‌شود؛ تعویض محتوا با ناوبری بدون رفرش آن را از بین نمی‌برد
         if (document.querySelector('.image-lightbox')) return;
 
         var lightbox = document.createElement('div');
@@ -983,7 +975,6 @@
             if (isVisible(lastFocused)) lastFocused.focus();
         }
 
-        // لینک‌های تصویر در مستندات و تغییرات نسخه به جای باز شدن تب تازه در لایت‌باکس باز می‌شوند
         container.addEventListener('click', function(event) {
             if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
             var link = event.target.closest('.doc-body a.doc-image, .changelog-body a.doc-image, a[data-image-lightbox]');
@@ -1010,7 +1001,6 @@
 
     // ---------- هایلایت دکمهٔ دانلود متناسب با سیستم کاربر ----------
     (function initPlatformHighlight() {
-        // آیپد از UA مک استفاده میکند ولی دانلود دسکتاپ ندارد؛ از هایلایت معاف است
         var isIpad = /Mac/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
         if (isIpad) return;
 
@@ -1032,7 +1022,6 @@
 
     // ---------- گزارش مشکل در افزونه ----------
     (function initIssueReport() {
-        // دو دکمه: یکی شناور روی دسکتاپ، یکی انتهای منوی همبرگری در موبایل
         var openers = [
             document.getElementById('reportOpen'),
             document.getElementById('reportOpenSidebar')
@@ -1057,7 +1046,6 @@
         var emailField = form.querySelector('input[name="email"]');
 
         function openModal() {
-            // در موبایل منوی همبرگری باز است؛ بسته شود تا مودال تمیز دیده شود
             if (sidebar && sidebar.classList.contains('open')) {
                 closeDrawer(false);
             }
@@ -1166,6 +1154,7 @@
             });
         });
     })();
+
     // ---------- منوهای گروهی دکمه‌های دانلود دسکتاپ ----------
     (function initDownloadGroups() {
         var groups = Array.prototype.slice.call(document.querySelectorAll('.download-group'));
@@ -1293,7 +1282,6 @@
 
         if (!hasMore || !nextPage) return;
 
-        // اسکرول این صفحه داخل .content-scroll انجام می‌شود (shell overflow:hidden دارد)، نه روی پنجره
         var scrollRoot = document.querySelector('.content-scroll');
         var root = scrollRoot || null;
 
@@ -1332,7 +1320,6 @@
                 return response.json();
             });
 
-            // حداقل ~۰.۸۵ ثانیه پیام «در حال بارگذاری...» نمایش داده شود تا کاربر متوجه لود شدن شود
             Promise.all([fetchPromise, waitMs(850)]).then(function(results) {
                 var data = results[0];
 
@@ -1363,7 +1350,6 @@
             });
         }
 
-        // تا پایان ریست اسکرول در ناوبری نرم صبر می‌کند؛ با rootMargin=80px فقط نزدیک انتهای لیست تریگر می‌شود
         window.requestAnimationFrame(function() {
             if (!document.body.contains(sentinel) || !hasMore) return;
 
@@ -1415,100 +1401,99 @@
         });
     }
 
-    // ---------- راه‌اندازی رفتارهای وابسته به محتوای صفحه ----------
-    // پس از هر تعویض محتوا (ناوبری بدون رفرش) دوباره اجرا می‌شود.
+    // ---------- گالری لندینگ (افقی بالا + کاروسل عمودی پایین) ----------
     var stopLandingLayout = null;
 
     function initLandingGallery(container) {
-        var gallery = container.querySelector('[data-landing-gallery]');
-        if (gallery?.dataset.ready) return;
+        var showcases = container.querySelector('[data-landing-showcases]');
+        if (showcases?.dataset.ready) return;
 
         stopLandingLayout?.();
         stopLandingLayout = null;
-        if (!gallery) return;
+        if (!showcases) return;
+        showcases.dataset.ready = 'true';
 
-        var slides = Array.from(gallery.querySelectorAll('[data-gallery-position]'));
-        if (!slides.length) return;
-        gallery.dataset.ready = 'true';
-
+        var gallery = showcases.querySelector('[data-landing-gallery]');
         var stage = gallery.querySelector('.landing-media-stage');
+        var portraits = showcases.querySelector('[data-portrait-gallery]');
+        var track = portraits.querySelector('[data-portrait-track]');
+        var pending = showcases.querySelector('[data-landing-pending]');
+        var divider = showcases.querySelector('[data-landing-divider]').content.firstElementChild.cloneNode();
+        var slides = Array.from(stage.children);
+        var slideOrder = new Map(slides.map(function(slide, index) { return [slide, index]; }));
+        var landscapeArrows = gallery.querySelectorAll('[data-gallery-step]');
         var caption = gallery.querySelector('[data-gallery-caption]');
         var captionLink = gallery.querySelector('[data-gallery-link]');
-        var current = Math.max(0, slides.findIndex(function(slide) { return slide.dataset.galleryPosition === 'current'; }));
+        var current = null;
+        var userSelected = false;
         var direction = getComputedStyle(gallery).direction === 'rtl' ? -1 : 1;
-        var stacked = window.matchMedia('(width < 768px)');
         var swipeStart = null;
         var suppressClick = false;
-        var videoPreviews = new IntersectionObserver(function(entries) {
+        var controller = new AbortController();
+        var listenerOptions = { signal: controller.signal };
+        var probes = [];
+        var probeTimers = new Set();
+        var portraitControls = initPortraitCarousel(portraits, track, direction, listenerOptions);
+        var mediaPreviews = new IntersectionObserver(function(entries) {
             entries.forEach(function(entry) {
-                if (!stacked.matches || !entry.isIntersecting) return;
-                entry.target.preload = 'metadata';
-                videoPreviews.unobserve(entry.target);
+                if (!entry.isIntersecting) return;
+                var media = entry.target;
+                if (media.tagName === 'IMG') loadImage(media);
+                else if (media.preload === 'none') media.preload = 'metadata';
+                mediaPreviews.unobserve(media);
             });
-        }, { root: gallery.closest('.content-scroll'), rootMargin: '160px 0px' });
+        }, { root: showcases.closest('.content-scroll'), rootMargin: '140px 0px' });
 
-        slides.forEach(function(slide) {
-            var frame = slide.querySelector('.landing-frame');
-            var media = frame.querySelector('img, video');
-            var isVideo = media.tagName === 'VIDEO';
-
-            function fitFrame() {
-                var width = isVideo ? media.videoWidth : media.naturalWidth;
-                var height = isVideo ? media.videoHeight : media.naturalHeight;
-                if (width && height) frame.style.setProperty('--landing-media-ratio', width / height);
-            }
-
-            media.addEventListener(isVideo ? 'loadedmetadata' : 'load', fitFrame);
-            fitFrame();
-
-            if (!isVideo) return;
-            var play = frame.querySelector('[data-gallery-play]');
-
-            function syncPlay() {
-                var playing = !media.paused && !media.ended;
-                if (playing && document.activeElement === play) media.focus({ preventScroll: true });
-                play.classList.toggle('is-hidden', playing);
-                play.inert = playing;
-                play.setAttribute('aria-label', media.ended ? 'پخش دوبارهٔ ویدیو' : 'پخش ویدیو');
-            }
-
-            play.addEventListener('click', function() { media.play().catch(function() {}); });
-            ['play', 'pause', 'ended', 'emptied'].forEach(function(event) { media.addEventListener(event, syncPlay); });
-            syncPlay();
-            play.hidden = false;
-        });
-
-        function syncLayout() {
-            swipeStart = null;
-            suppressClick = false;
-            videoPreviews.disconnect();
-            slides.forEach(function(slide, index) {
-                slide.inert = !stacked.matches && index !== current;
-                var video = slide.querySelector('video');
-                if (!video) return;
-                if (slide.inert && !video.paused) video.pause();
-                if (stacked.matches && video.preload === 'none') videoPreviews.observe(video);
-            });
+        function loadImage(image) {
+            if (!image.hasAttribute('src')) image.src = image.dataset.imageSrc;
         }
 
-        function show(index, focusSlide) {
-            if (index !== current) {
-                var previous = slides[current];
-                previous.dataset.galleryPosition = 'offstage';
-                previous.inert = true;
-                var previousVideo = previous.querySelector('video');
-                if (previousVideo) previousVideo.pause();
-            }
-            current = index;
+        function intrinsicRatio(media) {
+            var width = media.videoWidth || media.naturalWidth;
+            var height = media.videoHeight || media.naturalHeight;
+            return width && height ? width / height : 0;
+        }
 
-            var active = slides[current];
+        function place(slide, frame, media, ratio) {
+            frame.style.setProperty('--landing-media-ratio', ratio);
+            var target = ratio >= 1 ? stage : track;
+            if (slide.parentElement === target) return false;
+            var following = Array.from(target.children).find(function(other) { return slideOrder.get(other) > slideOrder.get(slide); });
+            target.insertBefore(slide, following || null);
+            if (target === track) {
+                delete slide.dataset.galleryPosition;
+                slide.inert = false;
+                if (media.tagName === 'IMG') media.loading = 'lazy';
+                mediaPreviews.observe(media);
+            } else {
+                slide.dataset.galleryPosition = 'offstage';
+                slide.inert = true;
+                mediaPreviews.unobserve(media);
+            }
+            return true;
+        }
+
+        function show(active, focusSlide) {
+            if (current && current !== active) {
+                if (stage.contains(current)) {
+                    current.dataset.galleryPosition = 'offstage';
+                    current.inert = true;
+                }
+                current.querySelector('video')?.pause();
+            }
+            current = active;
+            if (!active) return;
+
             active.dataset.galleryPosition = 'current';
             active.inert = false;
-            var activeVideo = active.querySelector('video');
-            if (activeVideo) activeVideo.preload = 'metadata';
-
-            var text = active.dataset.caption;
-            if (caption.textContent !== text) caption.textContent = text;
+            var video = active.querySelector('video');
+            if (video?.preload === 'none') video.preload = 'metadata';
+            var image = active.querySelector('img');
+            if (image) {
+                image.loading = 'eager';
+                loadImage(image);
+            }
+            if (caption.textContent !== active.dataset.caption) caption.textContent = active.dataset.caption;
             var destination = active.dataset.link;
             captionLink.hidden = !destination;
             if (destination) captionLink.href = destination;
@@ -1516,24 +1501,124 @@
             if (focusSlide) active.focus({ preventScroll: true });
         }
 
+        function refreshSections() {
+            var firstLandscape = stage.firstElementChild;
+            var firstPending = pending.firstElementChild;
+            var waitingForFirst = firstPending && (!firstLandscape || slideOrder.get(firstPending) < slideOrder.get(firstLandscape));
+            var active = userSelected && stage.contains(current) ? current : (waitingForFirst ? null : firstLandscape);
+            gallery.hidden = !firstLandscape && !firstPending;
+            portraits.hidden = !track.children.length;
+            if (active && !portraits.hidden) {
+                if (!divider.isConnected) portraits.before(divider);
+            } else divider.remove();
+
+            landscapeArrows.forEach(function(control) { control.hidden = !active || stage.children.length < 2; });
+            show(active);
+            portraitControls();
+        }
+
+        slides.forEach(function(slide) {
+            var frame = slide.querySelector('.landing-frame');
+            var media = frame.querySelector('img, video');
+            var isVideo = media.tagName === 'VIDEO';
+            var event = isVideo ? 'loadedmetadata' : 'load';
+            slide.dataset.galleryPosition = 'offstage';
+            slide.inert = true;
+       var ratio = intrinsicRatio(media) || Number(slide.dataset.galleryRatio);
+            if (!ratio && isVideo && !media.getAttribute('poster')) {
+                ratio =  1.912;
+            }
+            if (ratio > 0) {
+                place(slide, frame, media, ratio);
+            } else {
+                pending.append(slide);
+                probes.push({ slide: slide, media: media, event: event });
+            }
+
+            media.addEventListener(event, function() {
+                var actualRatio = intrinsicRatio(media);
+                if (actualRatio && place(slide, frame, media, actualRatio)) refreshSections();
+            }, listenerOptions);
+
+            if (!isVideo) return;
+            var play = frame.querySelector('[data-gallery-play]');
+
+            function syncPlay(event) {
+                var playing = !media.paused && !media.ended;
+                if (event?.type === 'playing') media.controls = true;
+                else if (event?.type === 'emptied') media.controls = false;
+                if (playing && document.activeElement === play) media.focus({ preventScroll: true });
+                play.classList.toggle('is-hidden', playing);
+                play.inert = playing;
+                play.setAttribute('aria-label', media.ended ? 'پخش دوبارهٔ ویدیو' : 'پخش ویدیو');
+            }
+
+            play.addEventListener('click', function() { media.play().catch(function() {}); });
+            ['playing', 'pause', 'ended', 'emptied'].forEach(function(event) { media.addEventListener(event, syncPlay); });
+            syncPlay();
+            play.hidden = false;
+        });
+
+        function stopProbe(media) {
+            media.removeAttribute('src');
+            if (media.tagName === 'VIDEO') media.load();
+        }
+
+        function probeNext() {
+            var probe;
+            do { probe = probes.shift(); } while (probe && probe.slide.parentElement !== pending);
+            if (!probe || controller.signal.aborted) return;
+            var media = probe.media;
+
+            function finish() {
+                window.clearTimeout(timer);
+                probeTimers.delete(timer);
+                media.removeEventListener(probe.event, finish);
+                media.removeEventListener('error', finish);
+                if (probe.slide.parentElement === pending) {
+                    probe.slide.remove();
+                    stopProbe(media);
+                    refreshSections();
+                }
+                probeNext();
+            }
+
+            var timer = window.setTimeout(finish, 12000);
+            probeTimers.add(timer);
+            media.addEventListener(probe.event, finish, listenerOptions);
+            media.addEventListener('error', finish, listenerOptions);
+            if (media.tagName === 'VIDEO') {
+                if (media.error) finish();
+                else media.preload = 'metadata';
+            } else if (media.hasAttribute('src') && media.complete && !media.naturalWidth) finish();
+            else {
+                media.loading = 'eager';
+                loadImage(media);
+            }
+        }
+
         function stepBy(step, focusSlide) {
-            show((current + step + slides.length) % slides.length, focusSlide);
+            var landscape = Array.from(stage.children);
+            if (landscape.length < 2) return;
+            userSelected = true;
+            var index = landscape.indexOf(current);
+            show(landscape[(index + step + landscape.length) % landscape.length], focusSlide);
         }
 
         gallery.addEventListener('click', function(event) {
             var arrow = event.target.closest('[data-gallery-step]');
-            if (!stacked.matches && arrow) stepBy(Number(arrow.dataset.galleryStep));
+            if (arrow) stepBy(Number(arrow.dataset.galleryStep));
         });
 
         gallery.addEventListener('keydown', function(event) {
-            if (stacked.matches || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('video, [data-gallery-play]')) return;
+            if (stage.children.length < 2 || event.altKey || event.ctrlKey || event.metaKey || event.target.closest('video, [data-gallery-play]')) return;
             if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
             event.preventDefault();
             stepBy(event.key === 'ArrowRight' ? direction : -direction, Boolean(event.target.closest('.landing-slide, [data-gallery-link]')));
         });
 
         stage.addEventListener('pointerdown', function(event) {
-            if (stacked.matches || !event.isPrimary || event.button !== 0) return;
+            if (stage.children.length < 2 || !event.isPrimary || event.button !== 0) return;
             suppressClick = false;
             swipeStart = event.target.closest('video, [data-gallery-play]') ? null : event;
         });
@@ -1545,7 +1630,7 @@
             swipeStart = null;
             if (Math.abs(horizontal) <= 55 || Math.abs(horizontal) <= Math.abs(vertical) * 1.3) return;
             suppressClick = true;
-            stepBy(horizontal < 0 ? direction : -direction, slides[current].contains(document.activeElement));
+            stepBy(horizontal < 0 ? direction : -direction, current?.contains(document.activeElement));
         });
 
         stage.addEventListener('pointercancel', function() { swipeStart = null; });
@@ -1556,21 +1641,66 @@
             event.stopPropagation();
         }, true);
 
-        gallery.querySelectorAll('[data-gallery-step]').forEach(function(control) { control.hidden = slides.length < 2; });
-        show(current);
-        syncLayout();
-        stacked.addEventListener('change', syncLayout);
+        refreshSections();
+        for (var worker = 0; worker < 4; worker++) probeNext();
         stopLandingLayout = function() {
-            stacked.removeEventListener('change', syncLayout);
-            videoPreviews.disconnect();
+            controller.abort();
+            probeTimers.forEach(function(timer) { window.clearTimeout(timer); });
+            pending.querySelectorAll('img').forEach(stopProbe);
+            mediaPreviews.disconnect();
+            showcases.querySelectorAll('video').forEach(function(video) {
+                if (video.preload === 'none' && video.paused) return;
+                video.pause();
+                stopProbe(video);
+            });
         };
+    }
+
+    function initPortraitCarousel(gallery, track, direction, listenerOptions) {
+        var previous = gallery.querySelector('[data-portrait-step="-1"]');
+        var next = gallery.querySelector('[data-portrait-step="1"]');
+
+        function refresh() {
+            if (!track.clientWidth) return;
+            var available = track.scrollWidth - track.clientWidth;
+            var position = Math.abs(track.scrollLeft);
+            var hasItems = track.children.length > 0;
+            previous.hidden = !hasItems;
+            next.hidden = !hasItems;
+            previous.disabled = available <= 1 || position <= 1;
+            next.disabled = available <= 1 || position >= available - 1;
+            var viewport = track.getBoundingClientRect();
+            Array.from(track.children).forEach(function(slide) {
+                var bounds = slide.getBoundingClientRect();
+                slide.inert = bounds.left < viewport.left - 1 || bounds.right > viewport.right + 1;
+                if (slide.inert) slide.querySelector('video')?.pause();
+            });
+        }
+
+        function step(delta) {
+            if (!track.firstElementChild) return;
+            var gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+            var interval = track.firstElementChild.getBoundingClientRect().width + gap;
+            if (!interval) return;
+            var position = Math.round(Math.abs(track.scrollLeft) / interval);
+            var target = Math.max(0, Math.min(track.scrollWidth - track.clientWidth, (position + delta) * interval));
+            track.scrollTo({ left: direction * target, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+        }
+
+        previous.addEventListener('click', function() { step(-1); }, listenerOptions);
+        next.addEventListener('click', function() { step(1); }, listenerOptions);
+        track.addEventListener('scroll', refresh, Object.assign({ passive: true }, listenerOptions));
+        var resizeObserver = new ResizeObserver(refresh);
+        resizeObserver.observe(track);
+        listenerOptions.signal.addEventListener('abort', function() { resizeObserver.disconnect(); }, { once: true });
+
+        return refresh;
     }
 
     function initPageWidgets() {
         var mainContent = document.getElementById('main-content');
         if (!mainContent) return;
 
-        // اسکریپت‌هایی که همراه محتوای صفحه می‌آیند (راه‌انداز ویدیو) با innerHTML اجرا نمی‌شوند
         activateInjectedScripts(mainContent);
 
         initCodeBlocks(mainContent);
@@ -1583,7 +1713,6 @@
         initLandingGallery(mainContent);
     }
 
-    // ساختن نسخهٔ تازه از scriptهای درون‌ریزی‌شده تا مرورگر اجرایشان کند
     function activateInjectedScripts(container) {
         if (!container) return;
 
@@ -1599,7 +1728,6 @@
         });
     }
 
-    // راه‌اندازی اولیهٔ صفحه (ناوبری بدون رفرش هم همین‌ها را دوباره صدا می‌زند)
     initPageWidgets();
 
     // ---------- ناوبری بدون رفرش بین صفحه‌های مستندات ----------
@@ -1620,11 +1748,10 @@
         var scrollPositions = {};
         var navigationToken = 0;
         var activeController = null;
-
-        // خط فعال هدر از روی تبِ واقعیِ فعال دنبال می‌شود (مستندات / تغییرات نسخه)
         var activeHeaderTab = headerTabForPath(window.location.pathname);
-
         var headerIndicator = null;
+        var indicatorTransform = '';
+        var resizeRaf = 0;
 
         function ensureHeaderIndicator() {
             if (!siteHeader) return null;
@@ -1642,7 +1769,6 @@
             return headerIndicator;
         }
 
-        // تب متناظر با نشانی فعلی: /changelog تغییرات نسخه، بقیه مستندات
         function headerTabForPath(pathname) {
             if (pathname === '/') return 'home';
             if (/^\/changelog(\/|$)/.test(pathname)) return 'changelog';
@@ -1680,7 +1806,6 @@
 
             if (!siteHeader) return;
 
-            // در صفحهٔ وبلاگ هیچ‌کدام از تب‌های مستندات/تغییرات نباید فعال یا دارای نشانگر باشند
             if (activeHeaderTab === 'blog') {
                 siteHeader.classList.remove('has-sliding-indicator', 'indicator-animated');
                 return;
@@ -1691,7 +1816,6 @@
 
             var target = siteHeader.querySelector('[data-header-tab][aria-current="page"]');
 
-            // در موبایل ناوبری هدر مخفی است، پس خط کشویی هم پنهان می‌ماند
             if (!target || !isVisible(target)) {
                 siteHeader.classList.remove('has-sliding-indicator', 'indicator-animated');
                 return;
@@ -1702,24 +1826,15 @@
             var targetRect = measureEl.getBoundingClientRect();
             if (!hostRect.width || !targetRect.width) return;
 
-            // عرض کامل باکس لینک (شامل پدینگ ۸/۱۲ پیکسلی) تا بیرون‌زدگی خط حفظ شود
-            var left = targetRect.left - hostRect.left;
-            var width = targetRect.width;
+            var left = targetRect.left - hostRect.left - siteHeader.clientLeft;
+            var transform = 'translateX(' + left + 'px) scaleX(' + targetRect.width + ')';
+            var wasVisible = siteHeader.classList.contains('has-sliding-indicator');
+            if (wasVisible && transform === indicatorTransform) return;
 
-            if (animate) {
-                siteHeader.classList.add('indicator-animated');
-            } else {
-                siteHeader.classList.remove('indicator-animated');
-            }
-
-            indicator.style.width = width + 'px';
-            indicator.style.transform = 'translateX(' + left + 'px)';
+            siteHeader.classList.toggle('indicator-animated', animate && wasVisible);
+            indicator.style.transform = transform;
+            indicatorTransform = transform;
             siteHeader.classList.add('has-sliding-indicator');
-
-            if (!animate) {
-                // بدون ترنزیشن جا می‌ماند تا در بارگذاری اولیه پرش نداشته باشد
-                void indicator.offsetWidth;
-            }
         }
 
         function setHeaderTab(tab, animate) {
@@ -1766,7 +1881,6 @@
 
             if (!supportsPartialNavigation(url.pathname)) return false;
 
-            // در همان صفحه، تنها لنگر (#sec-2) → پرش طبیعی مرورگر
             if (url.pathname + url.search === renderedKey && url.hash) return false;
 
             return true;
@@ -1805,7 +1919,6 @@
             if (urlInput && pageUrl) urlInput.value = pageUrl;
         }
 
-        // عنوان و متاتگ‌های صفحه با مقصد تازه هم‌سان می‌شوند (canonical و og:url هم به‌روز)
         function syncDocumentMeta(data) {
             var description = document.querySelector('meta[name="description"]');
             if (description && data.description) description.setAttribute('content', data.description);
@@ -1825,14 +1938,12 @@
             var ogType = document.querySelector('meta[property="og:type"]');
             if (ogType) ogType.setAttribute('content', data.og_type || 'article');
 
-            // صفحهٔ جستجو noindex است؛ با آمدن به مستندات باید دوباره indexable شود
             var robots = document.querySelector('meta[name="robots"]');
             if (robots && data.robots) robots.setAttribute('content', data.robots);
 
             syncPageJsonLd(data.jsonld);
         }
 
-        // دادهٔ ساختاریافتهٔ مخصوص صفحهٔ قبلی حذف و نسخهٔ صفحهٔ تازه جایگذاری می‌شود
         function syncPageJsonLd(snippets) {
             document.querySelectorAll('script[data-docs-page-jsonld]').forEach(function(node) {
                 node.parentNode.removeChild(node);
@@ -1862,7 +1973,7 @@
             if (target) target.scrollIntoView({ block: 'start' });
         }
 
-        function goTo(href, addToHistory, entryState, nextTab) {
+        function goTo(href, addToHistory, entryState) {
             var url;
 
             try {
@@ -1873,8 +1984,6 @@
             }
 
             var leavingHeaderTab = activeHeaderTab;
-            if (nextTab) setHeaderTab(nextTab, true);
-
             var token = ++navigationToken;
             var hasHighlight = !!url.searchParams.get('hl');
             var leavingPosition = saveScrollPosition();
@@ -1896,8 +2005,6 @@
             }).then(function(response) {
                 if (!response.ok) throw new Error('HTTP ' + response.status);
 
-                // /docs از سمت سرور به اولین صفحهٔ مستند ریدایرکت می‌شود؛
-                // پس URL نهایی (بعد از ریدایرکت) ملاک نمایش، تاریخچه و حالت فعال است
                 return response.json().then(function(data) {
                     return {
                         data: data,
@@ -1914,23 +2021,19 @@
                     throw new Error('Invalid partial payload');
                 }
 
-                // هماهنگ‌سازی کلاس مسیر changelog با مقصد تازه تا .toc درست نمایش/مخفی شود
                 var isLanding = finalUrl.pathname === '/';
-                var changesLandingLayout = document.body.classList.contains('landing-route') !== isLanding;
                 var isChangelog = !!(data.is_changelog || /^\/changelog(\/|$)/.test(finalUrl.pathname));
                 var isBlog = !!(data.is_blog || /^\/blog(\/|$)/.test(finalUrl.pathname));
+
+                stopLandingLayout?.();
+                stopLandingLayout = null;
+
                 document.body.classList.toggle('changelog-route', isChangelog);
                 document.body.classList.toggle('blog-route', isBlog);
                 document.body.classList.toggle('landing-route', isLanding);
 
-                if (changesLandingLayout && !isLanding) {
-                    mainContent.querySelectorAll('[data-landing-gallery] video').forEach(function(video) { video.pause(); });
-                }
                 mainContent.innerHTML = data.html;
-                if (changesLandingLayout) void mainContent.offsetWidth;
                 mainContent.classList.remove('is-navigating');
-
-                // برای صفحه‌خوان‌ها و کاربران کیبورد، محتوای تازه اعلام شود
                 mainContent.focus({ preventScroll: true });
 
                 if (data.title) document.title = data.title;
@@ -1938,12 +2041,9 @@
 
                 renderedKey = finalUrl.pathname + finalUrl.search;
 
-                var currentTab = nextTab || headerTabForPath(finalUrl.pathname);
-                activeHeaderTab = currentTab;
-                positionHeaderIndicator(true);
+                var currentTab = headerTabForPath(finalUrl.pathname);
 
                 if (addToHistory) {
-                    // موقعیت صفحهٔ فعلی روی همان ورودی تاریخچه ذخیره میشود تا Back دقیق برگردد
                     if (window.history.replaceState) {
                         window.history.replaceState({
                             docsNav: true,
@@ -1953,7 +2053,6 @@
                         }, '', window.location.href);
                     }
 
-                    // اگر مقصد نهایی همان صفحهٔ جاری است، ورودی تکراری ساخته نمیشود
                     if (finalUrl.pathname + finalUrl.search === leavingPosition.key) {
                         window.history.replaceState({ docsNav: true, scrollTop: 0, windowScrollY: 0, headerTab: currentTab }, '', finalUrl.href);
                     } else {
@@ -1968,9 +2067,10 @@
                 if (isSearchModalOpen()) closeSearchModal(false);
 
                 initPageWidgets();
+                setHeaderTab(currentTab, currentTab !== activeHeaderTab);
 
                 if (hasHighlight) {
-                    return; // initSearchHighlight خودش تا محل عبارت اسکرول کرده است
+                    return;
                 }
 
                 if (addToHistory) {
@@ -1984,8 +2084,6 @@
 
                 var saved = scrollPositions[renderedKey];
 
-                // پس از رفرش یا ورود مستقیم، نقشهٔ حافظه خالی است؛
-                // موقعیت ذخیره‌شده روی خودِ ورودی تاریخچه جایگزین می‌شود
                 if (!saved && entryState && typeof entryState.scrollTop === 'number') {
                     saved = {
                         scrollTop: entryState.scrollTop,
@@ -2002,8 +2100,6 @@
                 if (token !== navigationToken) return;
 
                 mainContent.classList.remove('is-navigating');
-
-                // هر خطای شبکه یا پاسخ نامعتبر → ناوبری کامل مرورگر
                 window.location.href = url.href;
             }).finally(function() {
                 if (token === navigationToken) activeController = null;
@@ -2021,8 +2117,7 @@
 
             event.preventDefault();
 
-            var clickedTab = headerTabForPath(new URL(anchor.href, window.location.href).pathname);
-            goTo(anchor.href, true, null, clickedTab);
+            goTo(anchor.href, true, null);
         });
 
         window.addEventListener('popstate', function(event) {
@@ -2031,15 +2126,15 @@
 
             if (url.pathname + url.search === renderedKey) {
                 setHeaderTab(targetTab, true);
-                return; // فقط لنگر همان صفحه
-            }
-
-            if (!supportsPartialNavigation(url.pathname)) {
-                window.location.href = url.href; // برگشت به صفحهٔ غیرجزئی → بارگذاری کامل
                 return;
             }
 
-            goTo(url.href, false, event.state, targetTab);
+            if (!supportsPartialNavigation(url.pathname)) {
+                window.location.href = url.href;
+                return;
+            }
+
+            goTo(url.href, false, event.state);
         });
 
         var initialState = window.history.state;
@@ -2051,14 +2146,11 @@
             initialState.windowScrollY :
             (window.scrollY || 0);
 
-        // پرش هش و هایلایت جستجو خودشان موقعیت را تعیین می‌کنند، نه موقعیت قبلی
         if (window.location.hash || new URLSearchParams(window.location.search).get('hl')) {
             initialScrollTop = 0;
             initialWindowScroll = 0;
         }
 
-        // بازگشت بین‌اسنادی (مثلاً پس از رفرش): چون scrollRestoration=manual است
-        // مرورگر خودش اسکرول را برنمی‌گرداند و از state همان ورودی استفاده می‌کنیم
         if (initialScrollTop > 0) {
             window.requestAnimationFrame(function() {
                 if (contentScroller) contentScroller.scrollTop = initialScrollTop;
@@ -2082,96 +2174,12 @@
         }
 
         window.addEventListener('resize', function() {
-            positionHeaderIndicator(false);
+            if (resizeRaf) return;
+            resizeRaf = window.requestAnimationFrame(function() {
+                resizeRaf = 0;
+                positionHeaderIndicator(false);
+            });
         });
     })();
 
-})();
-
-
-(() => {
-    const initSlidingHeaderBar = () => {
-        const header = document.querySelector('.site-header');
-        if (!header || header.querySelector('.header-sliding-bar')) return;
-
-        const bar = document.createElement('span');
-        bar.className = 'header-sliding-bar';
-        bar.setAttribute('aria-hidden', 'true');
-        header.appendChild(bar);
-        header.classList.add('has-sliding-bar');
-
-        const getTargetRect = () => {
-            const activeInd = header.querySelector('[data-header-tab][aria-current="page"] .nav-link-indicator');
-            if (!activeInd) return null;
-            const hr = header.getBoundingClientRect();
-            const tr = activeInd.getBoundingClientRect();
-            if (tr.width <= 0) return null;
-            return {
-                x: tr.left - hr.left - header.clientLeft,
-                width: tr.width,
-                vw: window.innerWidth
-            };
-        };
-
-        const applyRect = (rect, animate) => {
-            if (!rect) {
-                bar.style.opacity = '0';
-                return;
-            }
-            if (!animate) bar.classList.remove('is-ready');
-            bar.style.width = `${rect.width}px`;
-            bar.style.transform = `translateX(${rect.x}px)`;
-            bar.style.opacity = '1';
-            if (!animate) {
-                void bar.offsetWidth;
-                bar.classList.add('is-ready');
-            }
-        };
-
-        const saveRect = (rect) => {
-            if (!rect) return;
-            try { sessionStorage.setItem('headerBarRect', JSON.stringify(rect)); } catch {}
-        };
-
-        const updateBar = (animate = true) => {
-            const rect = getTargetRect();
-            applyRect(rect, animate);
-            saveRect(rect);
-        };
-
-        let prev = null;
-        try { prev = JSON.parse(sessionStorage.getItem('headerBarRect') || 'null'); } catch {}
-        const current = getTargetRect();
-
-        if (
-            prev &&
-            current &&
-            Math.abs(prev.vw - current.vw) < 20 &&
-            (Math.abs(prev.x - current.x) > 1 || Math.abs(prev.width - current.width) > 1)
-        ) {
-            applyRect(prev, false);
-            requestAnimationFrame(() => requestAnimationFrame(() => updateBar(true)));
-        } else {
-            updateBar(false);
-        }
-
-        if (document.fonts && document.fonts.ready && document.fonts.status !== 'loaded') {
-            document.fonts.ready.then(() => updateBar(true));
-        }
-
-        const observer = new MutationObserver(() => updateBar(true));
-        observer.observe(header, {
-            subtree: true,
-            attributes: true,
-            attributeFilter: ['aria-current']
-        });
-
-        window.addEventListener('resize', () => updateBar(false));
-    };
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initSlidingHeaderBar);
-    } else {
-        initSlidingHeaderBar();
-    }
 })();

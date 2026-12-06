@@ -1,6 +1,7 @@
 <section class="landing-hero" aria-labelledby="landing-title">
     <h1 id="landing-title">سایت یا فروشگاه وردپرسی‌ تان را به اپلیکیشن موبایل تبدیل کنید</h1>
-<p class="landing-lead">با افزونه «وردپرس به فلاتر»، وب‌سایت وردپرسی خود را تنها در ۳ مرحله ساده و بدون نیاز به دانش برنامه‌نویسی، به اپلیکیشن موبایل اندروید یا iOS تبدیل کنید. می‌توانید متناسب با نیاز خود، اپلیکیشن را به روش وب‌ویو (WebView) یا نیتیو (Native) بسازید و از امکانات هر دو روش بهره‌مند شوید. اگر فروشگاه ووکامرسی دارید، می‌توانید از امکانات اختصاصی فروشگاهی مانند صفحات محصولات، سبد خرید، حساب کاربری، ۵ نوع درگاه بانکی آماده، سیستم پیامک (SMS) و سایر قابلیت‌های موردنیاز فروشگاه خود استفاده کنید.</p>    <div class="landing-actions">
+<p class="landing-lead">با افزونه «وردپرس به فلاتر»، سایت وردپرسی یا فروشگاه ووکامرسی خود را در ۳ مرحله و بدون کدنویسی، به اپلیکیشن اندروید و iOS تبدیل کنید؛ با خروجی وب‌ویو (WebView) یا نیتیو (Native)، همراه با ۵ درگاه بانکی و سیستم پیامک آماده.</p>
+  <div class="landing-actions">
         @if (filled($landingPurchaseUrl))
         <a class="landing-primary" href="{{ $landingPurchaseUrl }}" target="_blank" rel="noopener noreferrer">خرید از مارکت راست‌چین</a>
         <a class="landing-secondary" href="{{ route('docs.index') }}">مشاهده مستندات و آموزش</a>
@@ -14,21 +15,22 @@
 </section>
 
 @if ($landingSlides !== [])
-<section class="landing-preview" id="app-preview" aria-labelledby="preview-title">
+<section class="landing-preview" id="app-preview" aria-label="فروشگاه نیتیو در عمل" data-landing-showcases>
     @php($firstSlide = $landingSlides[array_key_first($landingSlides)])
-    <h2 class="landing-preview-title" id="preview-title">فروشگاه نیتیو در عمل</h2>
-    <div class="landing-media" data-landing-gallery role="group" aria-roledescription="آلبوم" aria-labelledby="preview-title">
+    <div class="landing-media" data-landing-gallery role="group" aria-roledescription="آلبوم" aria-label="رسانه‌های افقی">
         <div class="landing-media-grid">
             <button type="button" class="landing-media-arrow" data-gallery-step="-1" aria-label="رسانهٔ قبلی" hidden>
                 <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 24h32M24 9l15 15-15 15"/></svg>
             </button>
             <div class="landing-media-stage">
-                @foreach ($landingSlides as $slide)
+                @foreach ($landingSlides as $id => $slide)
                 @php($active = $loop->first)
-                <figure class="landing-slide" data-gallery-position="{{ $active ? 'current' : 'offstage' }}" data-caption="{{ $slide['caption'] }}" data-link="{{ $slide['link'] ?? '' }}" tabindex="-1">
-                    <div class="landing-frame" data-media-frame>
+                @php($ratio = $landingRatios[$id])
+                @php($isCurrent = $active && $ratio >= 1)
+                <figure class="landing-slide" data-gallery-position="{{ $isCurrent ? 'current' : 'offstage' }}" data-caption="{{ $slide['caption'] }}" data-link="{{ $slide['link'] ?? '' }}" data-gallery-ratio="{{ $ratio }}" tabindex="-1" @if (!$isCurrent) inert @endif>
+                    <div class="landing-frame" data-media-frame @if ($ratio) style="--landing-media-ratio: {{ $ratio }}" @endif>
                         @if ($slide['kind'] === 'video')
-                        <video src="{{ asset($slide['url']) }}" controls playsinline preload="{{ $active ? 'metadata' : 'none' }}" aria-label="{{ $slide['alt'] }}"
+                        <video src="{{ asset($slide['url']) }}" playsinline preload="none" aria-label="{{ $slide['alt'] }}"
                                @if ($slide['poster']) poster="{{ asset($slide['poster']) }}" @endif>
                             <a href="{{ asset($slide['url']) }}">دریافت ویدیوی نمونه</a>
                         </video>
@@ -37,7 +39,7 @@
                         </button>
                         @else
                         <a href="{{ asset($slide['url']) }}" data-image-lightbox aria-haspopup="dialog" aria-label="بزرگ‌نمایی: {{ $slide['alt'] }}" draggable="false">
-                            <img src="{{ asset($slide['url']) }}" alt="{{ $slide['alt'] }}" loading="{{ $active ? 'eager' : 'lazy' }}" decoding="async" draggable="false">
+                            <img data-image-src="{{ asset($slide['url']) }}" @if ($active) src="{{ asset($slide['url']) }}" @endif alt="{{ $slide['alt'] }}" loading="lazy" decoding="async" draggable="false">
                         </a>
                         @endif
                     </div>
@@ -61,5 +63,16 @@
             <a data-gallery-link target="_blank" rel="noopener noreferrer" @if ($firstSlide['link'] ?? null) href="{{ $firstSlide['link'] }}" @else hidden @endif>باز کردن پیوند اسلاید</a>
         </div>
     </div>
+    <template data-landing-divider><hr class="landing-media-divider"></template>
+    <div class="landing-media landing-portraits" data-portrait-gallery role="group" aria-roledescription="آلبوم" aria-label="رسانه‌های عمودی" hidden>
+        <button type="button" class="landing-media-arrow" data-portrait-step="-1" aria-label="رسانهٔ عمودی قبلی" hidden>
+            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 24h32M24 9l15 15-15 15"/></svg>
+        </button>
+        <div class="landing-portrait-track" data-portrait-track></div>
+        <button type="button" class="landing-media-arrow" data-portrait-step="1" aria-label="رسانهٔ عمودی بعدی" hidden>
+            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M41 24H9M24 9 9 24l15 15"/></svg>
+        </button>
+    </div>
+    <div data-landing-pending hidden></div>
 </section>
 @endif

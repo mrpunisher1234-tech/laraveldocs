@@ -13,6 +13,7 @@ use App\Http\Controllers\BlogController;
 use App\Http\Controllers\DocsController;
 use App\Http\Controllers\IssueReportController;
 use App\Http\Controllers\LandingController;
+use App\Support\LandingMedia;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', LandingController::class)->name('home');
@@ -201,6 +202,8 @@ Route::prefix('admin')->group(function () {
         Route::put('settings/landing-media/order', [SettingsController::class, 'updateLandingOrder'])->name('admin.settings.landing-media.order');
         Route::delete('settings/landing-media/gallery/{item}', [SettingsController::class, 'deleteLandingGalleryItem'])
             ->where('item', 'wide|[a-f0-9-]{36}')->name('admin.settings.landing-media.destroy');
+        Route::delete('settings/landing-media/slots/{slot}', [SettingsController::class, 'deleteLandingSlot'])
+            ->whereIn('slot', array_keys(LandingMedia::SLOTS))->name('admin.settings.landing-media.slot.destroy');
         Route::post('settings/downloads/{download}/unlink', [SettingsController::class, 'unlinkDownload'])
             ->name('admin.downloads.unlink');
         Route::post('settings/downloads/{download}/file-delete', [SettingsController::class, 'deleteDownloadFile'])

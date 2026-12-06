@@ -37,9 +37,14 @@
                 <label for="landing-media-{{ $slot }}">بارگذاری فایل جدید</label>
                 <input type="file" id="landing-media-{{ $slot }}" name="landing_media[{{ $slot }}]"
                        accept="{{ \App\Support\LandingMedia::MIME_TYPES[$media['kind']] }}">
-                <p class="hint"><a href="{{ asset($media['url']) }}" target="_blank" rel="noopener noreferrer">{{ $media['custom'] ? 'مشاهده فایل فعلی' : 'مشاهده نمونهٔ پیش‌فرض' }}</a></p>
-                @if ($media['custom'])
-                <label class="hint"><input type="checkbox" name="landing_reset[{{ $slot }}]" value="1" @checked(old('landing_reset.'.$slot))> بازگشت به فایل پیش‌فرض</label>
+                <div class="admin-gallery-actions">
+                    <a class="hint" href="{{ asset($media['url']) }}" target="_blank" rel="noopener noreferrer">{{ $media['custom'] ? 'مشاهده فایل فعلی' : 'مشاهده نمونهٔ پیش‌فرض' }}</a>
+                    @unless ($media['hidden'])
+                    <button class="btn btn-sm btn-danger" type="submit" form="landing-media-delete-slot-{{ $slot }}" aria-label="حذف {{ $media['label'] }}">حذف</button>
+                    @endunless
+                </div>
+                @if ($media['custom'] || $media['hidden'])
+                <label class="hint"><input type="checkbox" name="landing_reset[{{ $slot }}]" value="1" @checked(old('landing_reset.'.$slot))> {{ $media['hidden'] ? 'نمایش دوبارهٔ فایل پیش‌فرض' : 'بازگشت به فایل پیش‌فرض' }}</label>
                 @endif
             </div>
         </div>
@@ -61,6 +66,15 @@
         <button type="submit" class="btn btn-primary">ذخیره اسلایدهای پیش‌فرض</button>
     </div>
 </form>
+
+@foreach ($landingMedia as $slot => $media)
+    @unless ($media['hidden'])
+    <form id="landing-media-delete-slot-{{ $slot }}" action="{{ route('admin.settings.landing-media.slot.destroy', ['slot' => $slot]) }}" method="post" data-landing-media-delete hidden>
+        @csrf
+        @method('DELETE')
+    </form>
+    @endunless
+@endforeach
 
 @include('admin.settings-gallery-section', ['kind' => 'image', 'heading' => 'تصاویر گالری', 'mediaLabel' => 'تصویر'])
 @include('admin.settings-gallery-section', ['kind' => 'video', 'heading' => 'ویدیوهای گالری', 'mediaLabel' => 'ویدیو'])

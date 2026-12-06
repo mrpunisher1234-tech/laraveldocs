@@ -387,7 +387,10 @@ class SettingsController extends Controller
                 $updates[LandingMedia::key($slot)] = $slotSources[$slot];
             } elseif (isset($data['landing_reset'][$slot])) {
                 $updates[LandingMedia::key($slot)] = null;
+            } else {
+                continue;
             }
+            $updates[LandingMedia::hiddenKey($slot)] = null;
         }
 
         foreach ($data['landing_caption'] ?? [] as $slot => $caption) {
@@ -439,7 +442,20 @@ class SettingsController extends Controller
             ->with('success', 'رسانه‌های صفحهٔ اصلی ذخیره شدند.');
     }
 
-    public function deleteLandingGalleryItem(string $item): RedirectResponse
+    public function deleteLandingSlot(Request $request, string $slot): RedirectResponse
+    {
+        $source = DB::transaction(function () use ($slot): ?string {
+            $source = Setting::query()->where('key', LandingMedia::key($slot))->lockForUpdate()->first()?->value;
+            Setting::put(LandingMedia::key($slot), null);
+            Setting::put(LandingMedia::hiddenKey($slot), '1');
+
+            return $source;
+        });
+
+        return $this->finishLandingMediaDeletion($request, $source, 'landing-media-order');
+    }
+
+    public function deleteLandingGalleryItem(Request $request, string $item): RedirectResponse
     {
         $media = DB::transaction(function () use ($item): array {
             LandingMedia::importLegacyGallery();
@@ -450,19 +466,41 @@ class SettingsController extends Controller
             return $media;
         });
 
-        $redirect = redirect()->to(route('admin.settings.landing-media.edit').'#landing-gallery-'.$media['kind']);
-        $path = $media['path'] ?? null;
-        if ($path !== null && preg_match('~\A(?:/images/docs/landing-(?:gallery|wide)-[a-f0-9-]{36}\.(?:jpe?g|png|webp|gif)|/videos/landing-gallery-[a-f0-9-]{36}\.(?:mp4|webm))\z~', $path)) {
-            $urls = [$path, asset($path)];
-            $stillUsed = collect(LandingMedia::gallery())->contains(fn (array $entry) => in_array(LandingMedia::gallerySource($entry), $urls, true))
-                || collect(LandingMedia::slots())->contains(fn (array $slot) => in_array($slot['url'], $urls, true));
-            $file = public_path(ltrim($path, '/'));
-            if (! $stillUsed && File::isFile($file) && ! File::delete($file)) {
-                return $redirect->with('error', 'رسانه از گالری حذف شد، اما پاک کردن فایل از سرور ممکن نبود.');
+        return $this->finishLandingMediaDeletion($request, LandingMedia::gallerySource($media), 'landing-gallery-'.$media['kind']);
+    }
+
+    private function finishLandingMediaDeletion(Request $request, ?string $source, string $anchor): RedirectResponse
+    {
+        $redirect = redirect()->to(route('admin.settings.landing-media.edit').'#'.$anchor);
+        $path = $this->landingUploadPath($request, $source ?? '');
+        if ($path !== null) {
+            $file = realpath(public_path(ltrim($path, '/')));
+            $public = realpath(public_path());
+            $stillUsed = collect(LandingMedia::slides(LandingMedia::slots()))->contains(
+                fn (array $slide) => $this->landingUploadPath($request, $slide['url']) === $path,
+            );
+            if (! $stillUsed && $file !== false && $public !== false
+                && str_starts_with($file, $public.DIRECTORY_SEPARATOR) && File::isFile($file)
+                && ! File::delete(public_path(ltrim($path, '/')))) {
+                return $redirect->with('error', 'رسانه از صفحهٔ اصلی حذف شد، اما پاک کردن فایل از سرور ممکن نبود.');
             }
         }
 
-        return $redirect->with('success', 'رسانه از گالری حذف شد.');
+        return $redirect->with('success', 'رسانه از صفحهٔ اصلی حذف شد.');
+    }
+
+    private function landingUploadPath(Request $request, string $source): ?string
+    {
+        foreach ([$request->root(), rtrim(asset(''), '/')] as $root) {
+            if (str_starts_with($source, $root.'/')) {
+                $source = substr($source, strlen($root));
+                break;
+            }
+        }
+
+        $path = rawurldecode(explode('?', explode('#', $source, 2)[0], 2)[0]);
+
+        return preg_match('~\A(?:/images/docs/landing-(?:catalog|product|gallery|wide)-[a-f0-9-]{36}\.(?:jpe?g|png|webp|gif)|/videos/landing-(?:video|gallery)-[a-f0-9-]{36}\.(?:mp4|webm))\z~', $path) ? $path : null;
     }
 
     private function landingSource(Request $request, string $source, string $kind, string $field): string

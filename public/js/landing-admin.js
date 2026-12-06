@@ -6,6 +6,7 @@
     document.querySelectorAll('[data-media-order-form]').forEach(function(form) {
         var list = form.querySelector('[data-media-order-list]');
         var status = form.querySelector('[data-media-order-status]');
+        if (!list) return;
 
         function refreshOrder() {
             Array.from(list.children).forEach(function(row, index) {
@@ -76,9 +77,9 @@
         });
     });
 
-    document.querySelectorAll('[data-gallery-delete]').forEach(function(form) {
+    document.querySelectorAll('[data-landing-media-delete]').forEach(function(form) {
         form.addEventListener('submit', function(event) {
-            if (!window.confirm('این رسانه از گالری حذف شود؟ فایل آپلودشده در صورت عدم استفاده پاک می‌شود؛ فایل پیوندشده باقی می‌ماند.')) {
+            if (!window.confirm('این رسانه از صفحهٔ اصلی حذف شود؟ اگر فایل برای صفحهٔ اصلی آپلود شده باشد و اسلاید دیگری از آن استفاده نکند، فایل از سرور هم پاک می‌شود.')) {
                 event.preventDefault();
             }
         });

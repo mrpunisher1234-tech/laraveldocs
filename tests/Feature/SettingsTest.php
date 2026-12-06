@@ -332,6 +332,61 @@ class SettingsTest extends TestCase
         $this->assertSame('/images/docs/existing.webp', Setting::get(LandingMedia::key('catalog')));
     }
 
+    public function test_admin_can_delete_custom_landing_slots_and_unshared_uploads(): void
+    {
+        $this->actingAs($this->makeUser());
+        $image = '/images/docs/landing-catalog-66b5d6ee-a9b8-423b-9841-4e146134b7f2.webp';
+        $video = '/videos/landing-video-66b5d6ee-a9b8-423b-9841-4e146134b7f2.mp4';
+        $galleryId = 'ea303cc5-f566-4ad4-a90c-50fcbd854e34';
+        $edit = route('admin.settings.landing-media.edit');
+        $publicPath = public_path();
+        $disk = Storage::fake('public');
+        $disk->put(ltrim($image, '/'), 'custom image');
+        $disk->put(ltrim($video, '/'), 'custom video');
+        Setting::put(LandingMedia::key('catalog'), $image);
+        Setting::put(LandingMedia::key('video'), $video);
+        LandingMedia::saveItem($galleryId, ['kind' => 'image', 'source_url' => url($image).'?v=1']);
+
+        $this->app->usePublicPath($disk->path(''));
+        try {
+            foreach (['catalog', 'video'] as $slot) {
+                $this->delete(route('admin.settings.landing-media.slot.destroy', ['slot' => $slot]))
+                    ->assertRedirect($edit.'#landing-media-order')->assertSessionHas('success');
+                $this->assertNull(Setting::get(LandingMedia::key($slot)));
+                $this->assertArrayNotHasKey('slot-'.$slot, LandingMedia::slides(LandingMedia::slots()));
+            }
+            $disk->assertMissing(ltrim($video, '/'));
+            $disk->assertExists(ltrim($image, '/'));
+
+            $this->delete(route('admin.settings.landing-media.destroy', ['item' => $galleryId]))
+                ->assertRedirect($edit.'#landing-gallery-image')->assertSessionHas('success');
+            $disk->assertMissing(ltrim($image, '/'));
+        } finally {
+            $this->app->usePublicPath($publicPath);
+        }
+    }
+
+    public function test_bundled_landing_slides_can_be_removed_and_restored_without_deleting_samples(): void
+    {
+        $delete = fn (string $slot) => route('admin.settings.landing-media.slot.destroy', ['slot' => $slot]);
+        $this->delete($delete('catalog'))->assertRedirect(route('login'));
+        $this->actingAs($this->makeUser());
+        $this->delete($delete('missing'))->assertNotFound();
+
+        foreach (LandingMedia::SLOTS as $slot => $media) {
+            $this->delete($delete($slot))->assertSessionHas('success');
+            $this->assertFileExists(public_path(ltrim($media['default'], '/')));
+        }
+
+        $this->get(route('home'))->assertOk()->assertDontSee('id="app-preview"', false);
+        $this->get(route('admin.settings.landing-media.edit'))->assertOk()->assertSee('name="landing_reset[catalog]"', false);
+
+        $this->put(route('admin.settings.landing-media.update'), ['landing_reset' => ['catalog' => '1']])
+            ->assertSessionHasNoErrors();
+        $this->get(route('home'))->assertOk()->assertSee('/landing/catalog.webp', false);
+        $this->assertSame(['slot-catalog'], array_keys(LandingMedia::slides(LandingMedia::slots())));
+    }
+
     public function test_legacy_media_is_not_lost_and_unowned_files_are_not_deleted(): void
     {
         $legacyId = 'ea303cc5-f566-4ad4-a90c-50fcbd854e34';

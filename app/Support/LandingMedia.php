@@ -42,18 +42,25 @@ final class LandingMedia
         return self::key($slot).'_link';
     }
 
+    public static function hiddenKey(string $slot): string
+    {
+        return self::key($slot).'_hidden';
+    }
+
     public static function slots(): array
     {
         $saved = Setting::query()->whereIn('key', [
             ...array_map(self::key(...), array_keys(self::SLOTS)),
             ...array_map(self::captionKey(...), array_keys(self::DEFAULT_CAPTIONS)),
             ...array_map(self::linkKey(...), array_keys(self::SLOTS)),
+            ...array_map(self::hiddenKey(...), array_keys(self::SLOTS)),
         ])->pluck('value', 'key');
         $slots = self::SLOTS;
 
         foreach ($slots as $slot => $media) {
             $url = $saved->get(self::key($slot));
             $slots[$slot]['custom'] = filled($url);
+            $slots[$slot]['hidden'] = $saved->get(self::hiddenKey($slot)) === '1';
             $slots[$slot]['url'] = $slots[$slot]['custom'] ? $url : $media['default'];
             $slots[$slot]['link'] = $saved->get(self::linkKey($slot));
             if (isset(self::DEFAULT_CAPTIONS[$slot])) {
@@ -146,6 +153,7 @@ final class LandingMedia
             ];
         }
         $slides['slot-catalog'] = $slots['catalog'] + ['alt' => $slots['catalog']['custom'] ? 'تصویر اول از اپلیکیشن' : 'فهرست محصولات و فیلتر دسته‌بندی در اپ'];
+        $slides = array_filter($slides, fn (array $slide) => ! ($slide['hidden'] ?? false));
 
         $saved = json_decode(Setting::get(self::ORDER_KEY, '[]'), true);
         $ordered = [];

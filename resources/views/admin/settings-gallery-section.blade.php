@@ -45,10 +45,10 @@
                 <p dir="auto"><strong>{{ $label }}</strong></p>
                 <div class="admin-gallery-actions">
                     <a href="{{ $source }}" class="btn btn-sm" target="_blank" rel="noopener noreferrer">مشاهده فایل</a>
-                    <form action="{{ route('admin.settings.landing-media.destroy', ['item' => $rowId]) }}" method="post" data-gallery-delete>
+                    <form id="landing-media-delete-gallery-{{ $rowId }}" action="{{ route('admin.settings.landing-media.destroy', ['item' => $rowId]) }}" method="post" data-landing-media-delete>
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="btn btn-sm btn-danger">حذف از گالری</button>
+                        <button type="submit" class="btn btn-sm btn-danger">حذف</button>
                     </form>
                 </div>
                 <details @if (is_array(old('landing_gallery.'.$rowId))) open @endif>

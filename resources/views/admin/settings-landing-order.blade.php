@@ -2,6 +2,7 @@
     @csrf
     @method('PUT')
     <h2 class="admin-section-title" id="landing-order-heading">ترتیب نمایش گالری</h2>
+    @if ($landingSlides !== [])
     <p class="hint">اولین رسانه هنگام ورود به سایت نمایش داده می‌شود. ترتیب تصاویر و ویدیوها را در همین فهرست تغییر دهید و ذخیره کنید.</p>
     <ol class="admin-media-order" role="list" data-media-order-list>
         @foreach ($landingSlides as $id => $slide)
@@ -21,7 +22,11 @@
                 <strong dir="auto" data-media-order-label>{{ $slide['caption'] ?? $slide['label'] ?? $slide['alt'] }}</strong>
                 <span class="hint">{{ $slide['kind'] === 'video' ? 'ویدیو' : 'تصویر' }}</span>
                 <span class="admin-media-order-first">نمایش هنگام ورود</span>
-                <a class="admin-media-order-source" href="{{ asset($slide['url']) }}" target="_blank" rel="noopener noreferrer" dir="auto">{{ $filename ?: 'مشاهده فایل' }}</a>
+                <div class="admin-gallery-actions">
+                    <a class="admin-media-order-source" href="{{ asset($slide['url']) }}" target="_blank" rel="noopener noreferrer" dir="auto">{{ $filename ?: 'مشاهده فایل' }}</a>
+                    <button class="btn btn-sm btn-danger" type="submit" form="landing-media-delete-{{ $id }}"
+                            aria-label="حذف {{ $slide['caption'] ?? $slide['label'] ?? $slide['alt'] }}">حذف</button>
+                </div>
             </div>
             <div class="admin-media-order-controls" data-media-order-controls hidden>
                 <button class="btn btn-sm" type="button" data-media-move="first" aria-label="جابه‌جایی به ابتدای فهرست">اول</button>
@@ -35,4 +40,7 @@
     <div class="form-actions">
         <button class="btn btn-primary" type="submit">ذخیره ترتیب نمایش</button>
     </div>
+    @else
+    <p class="hint">هیچ رسانه‌ای برای نمایش وجود ندارد. می‌توانید رسانه‌ای اضافه کنید یا یک اسلاید پیش‌فرض را برگردانید.</p>
+    @endif
 </form>

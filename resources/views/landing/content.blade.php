@@ -6,11 +6,14 @@
         <a class="landing-secondary" href="{{ route('docs.index') }}">مشاهده مستندات و آموزش</a>
         @else
         <a class="landing-primary" href="{{ route('docs.index') }}">از اینجا شروع کنید</a>
+        @if ($landingSlides !== [])
         <a class="landing-secondary" href="#app-preview">دیدن نمونهٔ اپ</a>
+        @endif
         @endif
     </div>
 </section>
 
+@if ($landingSlides !== [])
 <section class="landing-preview" id="app-preview" aria-labelledby="preview-title">
     @php($firstSlide = $landingSlides[array_key_first($landingSlides)])
     <h2 class="landing-preview-title" id="preview-title">فروشگاه نیتیو در عمل</h2>
@@ -59,3 +62,4 @@
         </div>
     </div>
 </section>
+@endif

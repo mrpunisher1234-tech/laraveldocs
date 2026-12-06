@@ -19,6 +19,95 @@ test.beforeEach(async ({ page }) => {
     page.on('requestfailed', (request) => console.log(`[requestfailed] ${request.url()} ${request.failure()?.errorText}`));
 });
 
+test('landing media tab saves captions and links without choosing files', async ({ page }) => {
+    await login(page);
+    const adminNav = page.locator('.admin-nav');
+    const downloadTab = adminNav.getByRole('link', { name: 'تنظیمات دانلود' });
+    const mediaTab = adminNav.getByRole('link', { name: 'رسانه‌های صفحهٔ اصلی' });
+    await downloadTab.click();
+    await expect(downloadTab).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#landing-media-settings')).toHaveCount(0);
+
+    await mediaTab.click();
+    await expect(mediaTab).toHaveAttribute('aria-current', 'page');
+    await page.locator('#landing-caption-video').fill('متن اسلاید پیش‌فرض');
+    await page.locator('#landing-link-video').fill('https://example.com/featured');
+    await page.locator('#landing-media-settings button[type=submit]').click();
+    await expect(page.locator('#landing-link-video')).toHaveValue('https://example.com/featured');
+
+    for (const [kind, source] of [['video', '/landing/store-demo.mp4'], ['image', '/landing/catalog.webp']]) {
+        const gallery = page.locator(`#landing-gallery-${kind}`);
+        await gallery.locator('[data-gallery-add]').click();
+        const row = gallery.locator('[data-gallery-rows] [data-gallery-row]');
+        await expect(row.locator('[data-gallery-source]')).toBeFocused();
+        await row.locator('input[name$="[caption]"]').fill(`رسانه ${kind}`);
+        await row.locator('input[name$="[link_url]"]').fill(`https://example.com/${kind}`);
+        await row.locator('[data-gallery-source]').fill(source);
+        await gallery.locator('[data-gallery-save]').click();
+        await expect(gallery.locator('.admin-gallery-item')).toContainText(`رسانه ${kind}`);
+        await expect(gallery.locator('.admin-gallery-item a')).toHaveAttribute('href', new RegExp(`${source}$`));
+    }
+
+    await page.goto('/');
+    const slideLink = page.locator('[data-gallery-link]');
+    await expect(slideLink).toHaveAttribute('href', 'https://example.com/featured');
+    const gallery = page.locator('[data-landing-gallery]');
+    await gallery.locator('[data-gallery-step="1"]').click();
+    await gallery.locator('[data-gallery-step="1"]').click();
+    await expect(slideLink).toHaveAttribute('href', 'https://example.com/video');
+    await expect(gallery.locator('[data-gallery-caption]')).toHaveText('رسانه video');
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const linkedSlide = gallery.locator('.landing-slide[data-link="https://example.com/video"]');
+    await expect(linkedSlide.locator('figcaption')).toContainText('رسانه video');
+    await expect(linkedSlide.locator('figcaption a')).toBeVisible();
+    await expect(linkedSlide.locator('figcaption a')).toHaveAttribute('href', 'https://example.com/video');
+});
+
+test('landing media order saves the first and second slide', async ({ page }) => {
+    await login(page);
+    const adminPath = '/admin/settings/landing-media';
+    await page.goto(adminPath);
+
+    const form = page.locator('#landing-media-order');
+    const rows = form.locator('[data-media-order-item]');
+    const moveButton = (id, direction) => form.locator(`[data-media-order-item="${id}"] [data-media-move="${direction}"]`);
+    const save = form.getByRole('button', { name: 'ذخیره ترتیب نمایش' });
+    const original = await rows.evaluateAll((items) => items.map((item) => item.dataset.mediaOrderItem));
+
+    try {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await moveButton('slot-catalog', 'first').press('Enter');
+        await expect(moveButton('slot-catalog', 'down')).toBeFocused();
+        await moveButton('slot-video', 'down').click();
+
+        await save.click();
+        await expect(page).toHaveURL(/#landing-media-order$/);
+        await expect(rows.nth(0)).toHaveAttribute('data-media-order-item', 'slot-catalog');
+        await expect(rows.nth(1)).toHaveAttribute('data-media-order-item', 'slot-product');
+
+        await page.goto('/');
+        const slides = page.locator('.landing-slide');
+        await expect(slides.nth(0).locator('img')).toHaveAttribute('src', /\/landing\/catalog\.webp$/);
+        await expect(slides.nth(1).locator('img')).toHaveAttribute('src', /\/landing\/product\.webp$/);
+        await expect(slides.nth(1)).toBeVisible();
+
+        await page.setViewportSize({ width: 1440, height: 1000 });
+        const active = page.locator('[data-gallery-position="current"]');
+        await expect(active.locator('img')).toHaveAttribute('src', /\/landing\/catalog\.webp$/);
+        await page.locator('[data-gallery-step="1"]').click();
+        await expect(active.locator('img')).toHaveAttribute('src', /\/landing\/product\.webp$/);
+    } finally {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(adminPath);
+        for (const id of original.reverse()) {
+            const button = moveButton(id, 'first');
+            if (await button.isEnabled()) await button.click();
+        }
+        await save.click();
+    }
+});
+
 test('CKEditor saves Markdown, renders safely, and prevents duplicate submit', async ({ page }) => {
     await login(page);
     await page.goto('/admin/pages/create');

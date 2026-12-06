@@ -58,16 +58,8 @@ class DocsMarkdown
             function ($m) use (&$hasVideo) {
                 $hasVideo = true;
                 $url = $m[1];
-                $ext = strtolower($m[2]);
-                $mime = match ($ext) {
-                    'webm' => 'video/webm',
-                    'ogg' => 'video/ogg',
-                    default => 'video/mp4',
-                };
-
-                return '<div class="doc-video">'
-                    .'<video controls preload="metadata" playsinline>'
-                    .'<source src="'.$url.'" type="'.$mime.'">'
+                return '<div class="doc-video" data-media-frame>'
+                    .'<video src="'.$url.'" controls preload="metadata" playsinline>'
                     .'<a href="'.$url.'" target="_blank" rel="noopener">دانلود ویدیو</a>'
                     .'</video>'
                     .'<button type="button" class="doc-video-play" aria-label="پخش ویدیو">'
@@ -137,14 +129,18 @@ class DocsMarkdown
             // همه تصاویر محتوا داخل قاب ۱۶:۹ نمایش داده می‌شوند (حتی وقتی ابعاد فایل معلوم است).
             $ratioAttr = ' data-no-size="1"';
 
-            return '<a href="'.$srcUrl.'" class="doc-image"'.$ratioAttr.' target="_blank" rel="noopener">'.$imgTag.'</a>';
+            return '<a href="'.$srcUrl.'" class="doc-image"'.$ratioAttr.' data-media-frame target="_blank" rel="noopener">'.$imgTag.'</a>';
         }, $html) ?? $html;
 
         // ارقام لاتین متن فارسی با ارقام فارسی نمایش داده می‌شوند
         $html = self::persianDigitsInProse($html);
 
         if ($hasVideo || $hasImage) {
-            $html = self::mediaStyles($hasVideo, $hasImage).$html.self::mediaScript($hasVideo, $hasImage);
+            $html = self::mediaStyles($hasVideo, $hasImage).$html;
+        }
+
+        if ($hasVideo) {
+            $html .= self::videoScript();
         }
 
         return $html;
@@ -187,34 +183,10 @@ class DocsMarkdown
     width: 100%;
     aspect-ratio: 16 / 9;
     margin: 22px 0;
-    border-radius: 14px;
     overflow: hidden;
     background: #0d0d11;
     box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.06);
     isolation: isolate;
-}
-.doc-video::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-        90deg,
-        transparent 0%,
-        rgba(255, 255, 255, 0.025) 30%,
-        rgba(255, 255, 255, 0.07) 50%,
-        rgba(255, 255, 255, 0.025) 70%,
-        transparent 100%
-    );
-    transform: translateX(100%);
-    animation: docMediaShimmerRTL 1.7s ease-in-out infinite;
-    z-index: 1;
-    pointer-events: none;
-    transition: opacity 0.35s ease;
-}
-.doc-video.is-loaded::before,
-.doc-video.is-playing::before {
-    opacity: 0;
-    animation: none;
 }
 .doc-video video {
     width: 100%;
@@ -223,12 +195,6 @@ class DocsMarkdown
     display: block;
     object-fit: contain;
     background: transparent;
-    opacity: 0;
-    transition: opacity 0.35s ease;
-}
-.doc-video.is-loaded video,
-.doc-video.is-playing video {
-    opacity: 1;
 }
 .doc-video-play {
     position: absolute;
@@ -287,9 +253,6 @@ class DocsMarkdown
     transform: translate(-50%, -50%) scale(0.85);
 }
 @media (max-width: 640px) {
-    .doc-video {
-        border-radius: 12px;
-    }
     .doc-video-play {
         width: 66px;
         height: 44px;
@@ -310,56 +273,19 @@ CSS;
     position: relative;
     display: inline-block;
     max-width: 100%;
-    border: 1px solid var(--border-important, #27272a);
-    border-radius: var(--radius, 8px);
-    overflow: hidden;
     vertical-align: middle;
-    background: rgba(148, 163, 184, 0.14);
 }
 .doc-image[data-no-size="1"] {
     display: block;
     width: 100%;
     aspect-ratio: 16 / 9;
 }
-.doc-image::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-        90deg,
-        transparent 0%,
-        rgba(255, 255, 255, 0.12) 30%,
-        rgba(255, 255, 255, 0.32) 50%,
-        rgba(255, 255, 255, 0.12) 70%,
-        transparent 100%
-    );
-    transform: translateX(100%);
-    animation: docMediaShimmerRTL 1.7s ease-in-out infinite;
-    pointer-events: none;
-    z-index: 1;
-}
-.doc-image.is-loaded {
-    background: transparent;
-}
-.doc-image.is-loaded::before {
-    opacity: 0;
-    animation: none;
-}
 .doc-image img {
     display: block;
     max-width: 100%;
     height: auto;
-    position: relative;
-    z-index: 2;
     border: 0;
     border-radius: 0;
-    opacity: 0;
-    transition: opacity 0.35s ease;
-    animation: docImageReveal 0.01s linear 5s forwards;
-}
-.doc-image.is-loaded img {
-    opacity: 1;
-    animation: none;
 }
 .doc-image[data-no-size="1"] img {
     width: 100%;
@@ -370,32 +296,14 @@ CSS;
 CSS;
         }
 
-        $css .= <<<'CSS'
-@keyframes docMediaShimmerRTL {
-    0% {
-        transform: translateX(100%);
-    }
-    100% {
-        transform: translateX(-100%);
-    }
-}
-@keyframes docImageReveal {
-    to {
-        opacity: 1;
-    }
-}
-</style>
-CSS;
-
-        return $css;
+        return $css.'</style>';
     }
 
-    private static function mediaScript(bool $hasVideo, bool $hasImage): string
+    private static function videoScript(): string
     {
-        $js = "<script>\n(function () {\n";
-
-        if ($hasVideo) {
-            $js .= <<<'JS'
+        return <<<'JS'
+<script>
+(function () {
     document.querySelectorAll('.doc-video').forEach(function (wrap) {
         if (wrap.dataset.videoReady) return;
         wrap.dataset.videoReady = '1';
@@ -403,24 +311,12 @@ CSS;
         var btn = wrap.querySelector('.doc-video-play');
         if (!video || !btn) return;
 
-        function markLoaded() {
-            wrap.classList.add('is-loaded');
-        }
-
-        if (video.readyState >= 1) {
-            markLoaded();
-        } else {
-            video.addEventListener('loadedmetadata', markLoaded, { once: true });
-            video.addEventListener('loadeddata', markLoaded, { once: true });
-            video.addEventListener('error', markLoaded, { once: true });
-        }
-
         btn.addEventListener('click', function () {
             video.play();
         });
 
         video.addEventListener('play', function () {
-            wrap.classList.add('is-playing', 'is-loaded');
+            wrap.classList.add('is-playing');
         });
 
         video.addEventListener('pause', function () {
@@ -433,36 +329,9 @@ CSS;
             wrap.classList.remove('is-playing');
         });
     });
-
+})();
+</script>
 JS;
-        }
-
-        if ($hasImage) {
-            $js .= <<<'JS'
-    document.querySelectorAll('.doc-image').forEach(function (wrap) {
-        if (wrap.dataset.imageReady) return;
-        wrap.dataset.imageReady = '1';
-        var img = wrap.querySelector('img');
-        if (!img) return;
-
-        function markImageLoaded() {
-            wrap.classList.add('is-loaded');
-        }
-
-        if (img.complete && img.naturalWidth > 0) {
-            markImageLoaded();
-        } else {
-            img.addEventListener('load', markImageLoaded, { once: true });
-            img.addEventListener('error', markImageLoaded, { once: true });
-        }
-    });
-
-JS;
-        }
-
-        $js .= "})();\n</script>";
-
-        return $js;
     }
 
     /**

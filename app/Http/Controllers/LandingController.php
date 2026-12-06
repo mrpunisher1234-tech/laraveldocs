@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\DocGroup;
+use App\Models\Setting;
 use App\Support\LandingMedia;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -13,7 +14,10 @@ class LandingController extends Controller
     {
         $title = 'تبدیل فروشگاه وردپرس به اپلیکیشن موبایل';
         $description = 'با افزونه وردپرس به فلاتر، سایت وردپرسی یا فروشگاه ووکامرس خود را به اپلیکیشن موبایل تبدیل کنید. نمونهٔ نسخه نیتیو را ببینید و از راهنمای ساخت شروع کنید.';
-        $data = ['landingSlides' => LandingMedia::slides(LandingMedia::slots())];
+        $data = [
+            'landingSlides' => LandingMedia::slides(LandingMedia::slots()),
+            'landingPurchaseUrl' => Setting::get('promo_banner_url'),
+        ];
 
         if ($request->header('X-Docs-Partial') === '1') {
             return response()->json([

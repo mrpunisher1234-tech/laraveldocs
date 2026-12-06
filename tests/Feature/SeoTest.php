@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\DocGroup;
 use App\Models\DocPage;
+use App\Models\Setting;
 use Database\Seeders\DocsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -71,12 +72,13 @@ class SeoTest extends TestCase
     {
         $origin = 'https://wptoflutter.ir';
 
-        $home = $this->get($origin.'/')
+        $this->get($origin.'/')
             ->assertOk()
             ->assertSee('<link rel="canonical" href="'.$origin.'">', false)
             ->assertSee('<meta property="og:type" content="website">', false)
             ->assertSee('<meta name="robots" content="index, follow,', false)
             ->assertSee('data-header-tab="home"', false)
+            ->assertSee('aria-controls="sidebar"', false)
             ->assertSeeText('از اینجا شروع کنید')
             ->assertSeeText('فروشگاه وردپرسی‌تان را به اپلیکیشن تبدیل کنید')
             ->assertSee('/landing/store-demo.mp4', false)
@@ -85,8 +87,6 @@ class SeoTest extends TestCase
             ->assertDontSee('class="landing-eyebrow"', false)
             ->assertDontSee('class="landing-explore"', false)
             ->assertDontSee('class="toc"', false);
-
-        $this->assertMatchesRegularExpression('/<aside[^>]+id="sidebar"[^>]+\shidden\s*>/', $home->getContent());
 
         $this->get($origin.'/robots.txt')
             ->assertOk()
@@ -111,6 +111,19 @@ class SeoTest extends TestCase
         $this->assertStringContainsString('class="landing-hero"', $html);
         $this->assertStringNotContainsString('id="sidebar"', $html);
         $this->assertStringNotContainsString('class="landing-banner"', $html);
+    }
+
+    public function test_home_purchase_button_uses_the_configured_promo_url(): void
+    {
+        $purchaseUrl = 'https://example.com/product';
+        Setting::put('promo_banner_url', $purchaseUrl);
+
+        $this->get(route('home'))->assertOk()
+            ->assertSee('class="landing-primary" href="'.$purchaseUrl.'"', false)
+            ->assertSeeText('مشاهده مستندات و آموزش');
+
+        $html = $this->get(route('home'), ['X-Docs-Partial' => '1'])->assertOk()->json('html');
+        $this->assertStringContainsString('href="'.$purchaseUrl.'"', $html);
     }
 
     public function test_doc_pages_are_index_follow(): void

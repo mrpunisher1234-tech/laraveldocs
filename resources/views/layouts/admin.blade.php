@@ -26,7 +26,8 @@
             <a href="{{ route('admin.blog.index') }}" @class(['active' => request()->routeIs('admin.blog.*')])>وبلاگ</a>
             <a href="{{ route('admin.groups.index') }}" @class(['active' => request()->routeIs('admin.groups.*')])>بخش‌ها</a>
             <a href="{{ route('admin.reports.index') }}" @class(['active' => request()->routeIs('admin.reports.*')])>گزارش‌ها</a>
-            <a href="{{ route('admin.settings.edit') }}" @class(['active' => request()->routeIs('admin.settings.*')])>تنظیمات دانلود</a>
+            <a href="{{ route('admin.settings.edit') }}" @class(['active' => request()->routeIs('admin.settings.edit')]) @if (request()->routeIs('admin.settings.edit')) aria-current="page" @endif>تنظیمات دانلود</a>
+            <a href="{{ route('admin.settings.landing-media.edit') }}" @class(['active' => request()->routeIs('admin.settings.landing-media.*')]) @if (request()->routeIs('admin.settings.landing-media.*')) aria-current="page" @endif>رسانه‌های صفحهٔ اصلی</a>
         </nav>
     </div>
     <div class="admin-topbar-left">

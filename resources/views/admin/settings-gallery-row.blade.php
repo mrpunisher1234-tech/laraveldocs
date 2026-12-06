@@ -4,18 +4,16 @@
     <div class="field-row">
         <div class="field">
             <label>
-                {{ $isNew ? 'فایل' : 'جایگزینی فایل' }} {{ $mediaLabel }}
-                <input type="file" name="landing_gallery[{{ $rowId }}][file]" accept="{{ \App\Support\LandingMedia::MIME_TYPES[$kind] }}" @required($kind === 'video' && $isNew)>
+                نشانی مستقیم فایل (به‌جای آپلود)
+                <input type="text" inputmode="url" name="landing_gallery[{{ $rowId }}][source_url]" value="{{ is_string($row['source_url'] ?? null) ? $row['source_url'] : '' }}" placeholder="{{ $kind === 'video' ? '/videos/example.mp4' : '/images/docs/example.webp' }}" dir="ltr" maxlength="2048" data-gallery-source>
             </label>
         </div>
-        @if ($kind === 'image')
         <div class="field">
             <label>
-                نشانی مستقیم تصویر (HTTPS)
-                <input type="url" name="landing_gallery[{{ $rowId }}][image_url]" value="{{ is_string($row['image_url'] ?? null) ? $row['image_url'] : '' }}" placeholder="https://example.com/image.webp" dir="ltr" maxlength="2048">
+                {{ $isNew ? 'فایل' : 'جایگزینی فایل' }} {{ $mediaLabel }}
+                <input type="file" name="landing_gallery[{{ $rowId }}][file]" accept="{{ \App\Support\LandingMedia::MIME_TYPES[$kind] }}">
             </label>
         </div>
-        @endif
     </div>
     <div class="field-row">
         <div class="field">

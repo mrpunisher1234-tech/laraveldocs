@@ -39,6 +39,7 @@ class DocsMarkdownTest extends TestCase
 
         $this->assertStringContainsString('<div class="table-wrap"><table>', $html);
         $this->assertStringContainsString('class="doc-image"', $html);
+        $this->assertStringContainsString('data-media-frame', $html);
         $this->assertStringContainsString('target="_blank"', $html);
         $this->assertStringContainsString('rel="noopener"', $html);
         $this->assertSame(1, substr_count($html, '<a href="/images/chart.png"'));

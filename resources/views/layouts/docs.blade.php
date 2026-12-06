@@ -23,6 +23,8 @@
 <link rel="preload" href="{{ asset('fonts/vazirmatn/Vazirmatn-Regular.woff2') }}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ asset('css/docs.css') }}?v={{ filemtime(public_path('css/docs.css')) }}">
 <link rel="stylesheet" href="{{ asset('css/landing.css') }}?v={{ filemtime(public_path('css/landing.css')) }}">
+<link rel="stylesheet" href="{{ asset('css/shimmerforsite.css') }}?v={{ filemtime(public_path('css/shimmerforsite.css')) }}">
+<script src="{{ asset('js/shimmerforsite.js') }}?v={{ filemtime(public_path('js/shimmerforsite.js')) }}" defer></script>
 @stack('styles')
 @if (! empty($gaActive))
 <script>
@@ -60,7 +62,7 @@
 <header class="site-header">
     <div class="header-inner">
         <div class="header-start">
-            <button type="button" class="icon-btn menu-btn" id="menuToggle" aria-label="باز کردن فهرست مستندات" aria-controls="sidebar" aria-expanded="false" @if ($isLanding) hidden @endif>
+            <button type="button" class="icon-btn menu-btn" id="menuToggle" aria-label="باز کردن فهرست مستندات" aria-controls="sidebar" aria-expanded="false">
                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></svg>
             </button>
             <a href="{{ route('home') }}" class="brand" data-header-tab="home" @if ($isLanding) aria-current="page" @endif>
@@ -199,7 +201,7 @@
 <div class="shell">
     <div class="drawer-overlay" id="drawerOverlay" aria-hidden="true"></div>
 
-    <aside class="sidebar" id="sidebar" aria-label="فهرست مستندات" @if ($isLanding) hidden @endif>
+    <aside class="sidebar" id="sidebar" aria-label="فهرست مستندات">
         <div class="sidebar-head">
             <button type="button" class="icon-btn drawer-close" id="drawerClose" aria-label="بستن فهرست مستندات">
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
@@ -227,7 +229,13 @@
         </nav>
 
         {{-- همان دکمه، برای موبایل: انتهای منوی همبرگری --}}
+{{-- همان دکمه‌ها، برای موبایل: انتهای منوی همبرگری --}}
         <div class="sidebar-report">
+            <a href="{{ url('/blog') }}" class="download-btn">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="download-icon" aria-hidden="true"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
+                <span class="download-btn-label">وبلاگ</span>
+            </a>
+
             <button type="button" class="download-btn report-open" id="reportOpenSidebar" aria-haspopup="dialog" aria-controls="reportModal" aria-expanded="false">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="download-icon" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M17.47 9c1.93-.2 3.53-1.9 3.53-4"/><path d="M18 13h4"/><path d="M21 21c0-2.1-1.7-3.9-3.8-4"/></svg>
                 <span class="download-btn-label">گزارش مشکل</span>
@@ -236,7 +244,7 @@
     </aside>
 
     <div class="content-scroll">
-        <main class="content-main" id="main-content" tabindex="-1">
+        <main class="content-main" id="main-content" data-media-shimmer-root tabindex="-1">
             @yield('content')
             @yield('toc')
         </main>

@@ -63,4 +63,14 @@ App\Models\DocPage::create([
     'is_published' => true,
 ]);
 
+App\Models\DocPage::create([
+    'group_id' => $group->id,
+    'title' => 'رسانهٔ مستندات',
+    'slug' => 'shared-media',
+    'summary' => '',
+    'content' => "[ویدیو](/landing/store-demo.mp4?docs-media)\n\n![تصویر](/landing/catalog.webp?docs-media)",
+    'sort_order' => 1000,
+    'is_published' => true,
+]);
+
 $run('serve --host=127.0.0.1 --port=8175');

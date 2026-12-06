@@ -1,0 +1,71 @@
+@extends('layouts.admin')
+
+@section('title', 'رسانه‌های صفحهٔ اصلی')
+
+@section('content')
+<div class="admin-head">
+    <h1 class="admin-title">رسانه‌های صفحهٔ اصلی</h1>
+    <a href="{{ route('home') }}" target="_blank" rel="noopener" class="btn">مشاهده صفحهٔ اصلی</a>
+</div>
+
+@if (session('error'))
+<div class="errors-box" role="alert">{{ session('error') }}</div>
+@endif
+
+@include('admin.settings-landing-order')
+
+<form id="landing-media-settings" class="form-panel" action="{{ route('admin.settings.landing-media.update') }}" method="post" enctype="multipart/form-data">
+    @csrf
+    @method('PUT')
+    <h2 class="admin-section-title">اسلایدهای پیش‌فرض</h2>
+    <p class="hint">برای استفاده از فایل موجود، نشانی مستقیم آن را وارد کنید و فایلی برای آپلود انتخاب نکنید. سقف آپلود: {{ $maxUploadLabel }}.</p>
+    <p class="hint">متن و نشانی مقصد زیر هر اسلاید دیده می‌شوند و بدون تغییر فایل هم قابل ذخیره‌اند.</p>
+    @foreach ($landingMedia as $slot => $media)
+    @php($source = old('landing_source.'.$slot))
+    @php($caption = old('landing_caption.'.$slot, $media['caption_override']))
+    @php($link = old('landing_link.'.$slot, $media['link']))
+    <fieldset class="admin-gallery-row">
+        <legend>{{ $media['label'] }}</legend>
+        <div class="field-row">
+            <div class="field">
+                <label for="landing-source-{{ $slot }}">نشانی مستقیم فایل (به‌جای آپلود)</label>
+                <input type="text" inputmode="url" id="landing-source-{{ $slot }}" name="landing_source[{{ $slot }}]"
+                       value="{{ is_string($source) ? $source : '' }}" dir="ltr" maxlength="2048"
+                       placeholder="{{ $media['kind'] === 'video' ? '/videos/example.mp4' : '/images/docs/example.webp' }}">
+            </div>
+            <div class="field">
+                <label for="landing-media-{{ $slot }}">بارگذاری فایل جدید</label>
+                <input type="file" id="landing-media-{{ $slot }}" name="landing_media[{{ $slot }}]"
+                       accept="{{ \App\Support\LandingMedia::MIME_TYPES[$media['kind']] }}">
+                <p class="hint"><a href="{{ asset($media['url']) }}" target="_blank" rel="noopener noreferrer">{{ $media['custom'] ? 'مشاهده فایل فعلی' : 'مشاهده نمونهٔ پیش‌فرض' }}</a></p>
+                @if ($media['custom'])
+                <label class="hint"><input type="checkbox" name="landing_reset[{{ $slot }}]" value="1" @checked(old('landing_reset.'.$slot))> بازگشت به فایل پیش‌فرض</label>
+                @endif
+            </div>
+        </div>
+        <div class="field-row">
+            <div class="field">
+                <label for="landing-caption-{{ $slot }}">متن زیر اسلاید</label>
+                <input type="text" id="landing-caption-{{ $slot }}" name="landing_caption[{{ $slot }}]"
+                       value="{{ is_string($caption) ? $caption : '' }}" placeholder="{{ $media['caption_default'] }}" maxlength="160" dir="auto">
+            </div>
+            <div class="field">
+                <label for="landing-link-{{ $slot }}">نشانی مقصد زیر اسلاید (اختیاری)</label>
+                <input type="url" id="landing-link-{{ $slot }}" name="landing_link[{{ $slot }}]"
+                       value="{{ is_string($link) ? $link : '' }}" placeholder="https://example.com/page" dir="ltr" maxlength="2048">
+            </div>
+        </div>
+    </fieldset>
+    @endforeach
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary">ذخیره اسلایدهای پیش‌فرض</button>
+    </div>
+</form>
+
+@include('admin.settings-gallery-section', ['kind' => 'image', 'heading' => 'تصاویر گالری', 'mediaLabel' => 'تصویر'])
+@include('admin.settings-gallery-section', ['kind' => 'video', 'heading' => 'ویدیوهای گالری', 'mediaLabel' => 'ویدیو'])
+@endsection
+
+@push('scripts')
+<script src="{{ asset('js/landing-admin.js') }}?v={{ filemtime(public_path('js/landing-admin.js')) }}" defer></script>
+@endpush

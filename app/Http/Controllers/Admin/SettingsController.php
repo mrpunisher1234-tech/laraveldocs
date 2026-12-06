@@ -111,8 +111,6 @@ class SettingsController extends Controller
             'downloads' => $files,
             'downloadTitles' => array_map(fn (array $config): string => $config['title'], self::DOWNLOADS),
             'promoBannerUrl' => Setting::get(self::PROMO_URL_KEY),
-            'landingMedia' => LandingMedia::slots(),
-            'landingGallery' => LandingMedia::gallery(),
             'promoBannerImage' => 'images/bg.png',
             'cookieBannerEnabled' => Setting::get(self::COOKIE_BANNER_ENABLED_KEY) === '1',
             'gaEnabled' => Setting::get(self::GA_ENABLED_KEY) === '1',
@@ -260,29 +258,69 @@ class SettingsController extends Controller
             ->with('success', 'تنظیمات دانلود ذخیره شد.');
     }
 
+    public function editLandingMedia(): View
+    {
+        $slots = LandingMedia::slots();
+        $gallery = LandingMedia::gallery();
+
+        return view('admin.settings-landing-media', [
+            'landingMedia' => $slots,
+            'landingGallery' => $gallery,
+            'landingSlides' => LandingMedia::slides($slots, $gallery),
+            'maxUploadLabel' => UploadLimit::label(UploadLimit::maxBytes()),
+        ]);
+    }
+
+    public function updateLandingOrder(Request $request): RedirectResponse
+    {
+        $order = $request->validate([
+            'landing_order' => ['required', 'array', 'list'],
+            'landing_order.*' => ['required', 'string', 'distinct:strict'],
+        ])['landing_order'];
+
+        $slideIds = array_keys(LandingMedia::slides(LandingMedia::slots()));
+        if (count($order) !== count($slideIds) || array_diff($order, $slideIds)) {
+            throw ValidationException::withMessages(['landing_order' => 'فهرست رسانه‌ها تغییر کرده است. لطفاً ترتیب را دوباره تنظیم کنید.']);
+        }
+
+        LandingMedia::saveOrder($order);
+
+        return redirect()->to(route('admin.settings.landing-media.edit').'#landing-media-order')
+            ->with('success', 'ترتیب نمایش گالری ذخیره شد.');
+    }
+
     public function updateLandingMedia(Request $request): RedirectResponse
     {
         $allowedSlots = implode(',', array_keys(LandingMedia::SLOTS));
         $captionSlots = implode(',', array_keys(LandingMedia::DEFAULT_CAPTIONS));
         $captionRule = ['nullable', 'string', 'max:160'];
+        $sourceRule = ['nullable', 'string', 'max:2048'];
+        $linkRule = [...$sourceRule, 'url:http,https'];
         $rules = [
             'landing_media' => ['array:'.$allowedSlots],
             'landing_reset' => ['array:'.$allowedSlots],
+            'landing_source' => ['array:'.$allowedSlots],
+            'landing_source.*' => $sourceRule,
+            'landing_link' => ['array:'.$allowedSlots],
+            'landing_link.*' => $linkRule,
             'landing_caption' => ['array:'.$captionSlots],
             'landing_caption.*' => $captionRule,
             'landing_kind' => ['in:image,video'],
             'landing_gallery_complete' => ['required_with:landing_gallery', 'in:1'],
             'landing_gallery' => ['array'],
-            'landing_gallery.*' => ['array:kind,file,image_url,link_url,alt,caption'],
+            'landing_gallery.*' => ['array:kind,file,source_url,image_url,link_url,alt,caption'],
             'landing_gallery.*.kind' => ['in:image,video'],
             'landing_gallery.*.file' => ['nullable', 'file', 'mimetypes:'.implode(',', LandingMedia::MIME_TYPES)],
+            'landing_gallery.*.source_url' => $sourceRule,
             'landing_gallery.*.image_url' => ['nullable', 'string', 'max:2048', 'url:https'],
-            'landing_gallery.*.link_url' => ['nullable', 'string', 'max:2048', 'url:http,https'],
+            'landing_gallery.*.link_url' => $linkRule,
             'landing_gallery.*.alt' => ['nullable', 'string', 'max:160'],
             'landing_gallery.*.caption' => $captionRule,
         ];
         $attributes = [
             'landing_caption.*' => 'متن زیر اسلاید',
+            'landing_link.*' => 'نشانی مقصد زیر اسلاید',
+            'landing_gallery.*.link_url' => 'نشانی مقصد زیر اسلاید',
             'landing_gallery.*.caption' => 'متن زیر اسلاید',
         ];
         $maxKb = UploadLimit::maxKb();
@@ -305,8 +343,16 @@ class SettingsController extends Controller
         }
 
         $data = $request->validate($rules, [], $attributes);
+        $slotSources = [];
+        foreach ($data['landing_source'] ?? [] as $slot => $source) {
+            if ($source !== null && ! isset($data['landing_media'][$slot])) {
+                $slotSources[$slot] = $this->landingSource($request, $source, LandingMedia::SLOTS[$slot]['kind'], 'landing_source.'.$slot);
+            }
+        }
+
         $galleryRows = $data['landing_gallery'] ?? [];
         $savedGallery = $galleryRows !== [] ? LandingMedia::gallery() : [];
+        $gallerySources = [];
         foreach ($galleryRows as $id => $row) {
             $saved = $savedGallery[$id] ?? null;
             $kind = $row['kind'] ?? $saved['kind'] ?? 'image';
@@ -324,9 +370,11 @@ class SettingsController extends Controller
             if (isset($row['file']) && ! in_array($row['file']->getMimeType(), explode(',', LandingMedia::MIME_TYPES[$kind]), true)) {
                 throw ValidationException::withMessages([$errorKey.'.file' => 'فرمت فایل با نوع رسانه هم‌خوانی ندارد.']);
             }
-            if (! isset($row['file']) && $external === null && ! isset($saved['path'])) {
-                throw ValidationException::withMessages([$errorKey.'.file' => $kind === 'video'
-                    ? 'فایل ویدیو را انتخاب کنید.' : 'یک فایل تصویر یا نشانی مستقیم تصویر وارد کنید.']);
+            if (isset($row['source_url']) && ! isset($row['file'])) {
+                $gallerySources[$id] = $this->landingSource($request, $row['source_url'], $kind, $errorKey.'.source_url');
+            }
+            if (! isset($row['file']) && $external === null && ! isset($saved['path']) && ! isset($saved['source_url']) && ! isset($gallerySources[$id])) {
+                throw ValidationException::withMessages([$errorKey.'.file' => 'یک فایل انتخاب کنید یا نشانی مستقیم آن را وارد کنید.']);
             }
         }
 
@@ -335,6 +383,8 @@ class SettingsController extends Controller
             $file = $data['landing_media'][$slot] ?? null;
             if ($file instanceof UploadedFile) {
                 $updates[LandingMedia::key($slot)] = $this->storeLandingUpload($file, $slot, $media['kind']);
+            } elseif (isset($slotSources[$slot])) {
+                $updates[LandingMedia::key($slot)] = $slotSources[$slot];
             } elseif (isset($data['landing_reset'][$slot])) {
                 $updates[LandingMedia::key($slot)] = null;
             }
@@ -343,21 +393,30 @@ class SettingsController extends Controller
         foreach ($data['landing_caption'] ?? [] as $slot => $caption) {
             $updates[LandingMedia::captionKey($slot)] = $caption;
         }
+        foreach ($data['landing_link'] ?? [] as $slot => $link) {
+            $updates[LandingMedia::linkKey($slot)] = $link;
+        }
 
         $gallery = [];
         foreach ($galleryRows as $id => $row) {
             $saved = $savedGallery[$id] ?? [];
             $kind = $row['kind'] ?? $saved['kind'] ?? 'image';
             $imageUrl = array_key_exists('image_url', $row) ? $row['image_url'] : ($saved['image_url'] ?? null);
-            $path = $imageUrl === null ? ($saved['path'] ?? null) : null;
+            $sourceUrl = $gallerySources[$id] ?? $saved['source_url'] ?? null;
+            $path = $saved['path'] ?? null;
             if (isset($row['file'])) {
                 $path = $this->storeLandingUpload($row['file'], 'gallery', $kind);
-                $imageUrl = null;
+                $sourceUrl = $imageUrl = null;
+            } elseif (isset($gallerySources[$id])) {
+                $path = $imageUrl = null;
+            } elseif ($imageUrl !== null) {
+                $path = $sourceUrl = null;
             }
 
             $gallery[isset($savedGallery[$id]) ? $id : (string) Str::uuid()] = array_replace($saved, array_intersect_key($row, array_flip(['link_url', 'alt', 'caption'])), [
                 'kind' => $kind,
                 'path' => $path,
+                'source_url' => $sourceUrl,
                 'image_url' => $imageUrl,
             ]);
         }
@@ -376,7 +435,7 @@ class SettingsController extends Controller
 
         $anchor = isset($data['landing_kind']) ? 'landing-gallery-'.$data['landing_kind'] : 'landing-media-settings';
 
-        return redirect()->to(route('admin.settings.edit').'#'.$anchor)
+        return redirect()->to(route('admin.settings.landing-media.edit').'#'.$anchor)
             ->with('success', 'رسانه‌های صفحهٔ اصلی ذخیره شدند.');
     }
 
@@ -391,10 +450,12 @@ class SettingsController extends Controller
             return $media;
         });
 
-        $redirect = redirect()->to(route('admin.settings.edit').'#landing-gallery-'.$media['kind']);
+        $redirect = redirect()->to(route('admin.settings.landing-media.edit').'#landing-gallery-'.$media['kind']);
         $path = $media['path'] ?? null;
         if ($path !== null && preg_match('~\A(?:/images/docs/landing-(?:gallery|wide)-[a-f0-9-]{36}\.(?:jpe?g|png|webp|gif)|/videos/landing-gallery-[a-f0-9-]{36}\.(?:mp4|webm))\z~', $path)) {
-            $stillUsed = collect(LandingMedia::gallery())->contains(fn (array $entry) => ($entry['path'] ?? null) === $path || ($entry['image_url'] ?? null) === asset($path));
+            $urls = [$path, asset($path)];
+            $stillUsed = collect(LandingMedia::gallery())->contains(fn (array $entry) => in_array(LandingMedia::gallerySource($entry), $urls, true))
+                || collect(LandingMedia::slots())->contains(fn (array $slot) => in_array($slot['url'], $urls, true));
             $file = public_path(ltrim($path, '/'));
             if (! $stillUsed && File::isFile($file) && ! File::delete($file)) {
                 return $redirect->with('error', 'رسانه از گالری حذف شد، اما پاک کردن فایل از سرور ممکن نبود.');
@@ -402,6 +463,34 @@ class SettingsController extends Controller
         }
 
         return $redirect->with('success', 'رسانه از گالری حذف شد.');
+    }
+
+    private function landingSource(Request $request, string $source, string $kind, string $field): string
+    {
+        $site = $request->root();
+        if (str_starts_with($source, $site.'/')) {
+            $source = substr($source, strlen($site));
+        }
+
+        if (str_starts_with($source, '/')) {
+            $path = rawurldecode($source);
+            $folders = $kind === 'video' ? ['/videos/', '/landing/'] : ['/images/', '/landing/'];
+            $extensions = $kind === 'video' ? ['mp4', 'webm'] : ['jpg', 'jpeg', 'png', 'webp', 'gif'];
+            if (Str::startsWith($path, $folders)
+                && ! str_contains($path, '\\')
+                && ! preg_match('~(?:^|/)\.{1,2}(?:/|$)|//|[\x00-\x1f:?#]~', $path)
+                && in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), $extensions, true)) {
+                $public = realpath(public_path());
+                $file = realpath(public_path(ltrim($path, '/')));
+                if ($public !== false && $file !== false && str_starts_with($file, $public.DIRECTORY_SEPARATOR) && File::isFile($file)) {
+                    return implode('/', array_map(rawurlencode(...), explode('/', $path)));
+                }
+            }
+        } elseif (validator(['source' => $source], ['source' => 'url:https'])->passes()) {
+            return $source;
+        }
+
+        throw ValidationException::withMessages([$field => 'نشانی مستقیم HTTPS یا مسیر یک فایل موجود با نوع رسانهٔ درست را وارد کنید.']);
     }
 
     private function storeLandingUpload(UploadedFile $file, string $slot, string $kind = 'image'): string

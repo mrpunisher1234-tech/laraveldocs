@@ -20,6 +20,11 @@
                 @endif
             </nav>
 
+            <a href="{{ route('blog.index') }}" class="download-btn blog-post-back">
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                <span>بازگشت به وبلاگ</span>
+            </a>
+
             @if (! empty($post->category))
                 <span class="blog-card-badge">{{ $post->category }}</span>
             @endif
@@ -36,7 +41,7 @@
         @endif
 
         @if (! empty($post->cover_image))
-            <div class="blog-post-cover">
+            <div class="blog-post-cover" data-media-frame>
                 <img src="{{ $post->cover_image }}" alt="{{ $post->title }}" decoding="async">
             </div>
         @endif

@@ -196,7 +196,9 @@ Route::prefix('admin')->group(function () {
 
         Route::get('settings', [SettingsController::class, 'edit'])->name('admin.settings.edit');
         Route::put('settings', [SettingsController::class, 'update'])->name('admin.settings.update');
+        Route::get('settings/landing-media', [SettingsController::class, 'editLandingMedia'])->name('admin.settings.landing-media.edit');
         Route::put('settings/landing-media', [SettingsController::class, 'updateLandingMedia'])->name('admin.settings.landing-media.update');
+        Route::put('settings/landing-media/order', [SettingsController::class, 'updateLandingOrder'])->name('admin.settings.landing-media.order');
         Route::delete('settings/landing-media/gallery/{item}', [SettingsController::class, 'deleteLandingGalleryItem'])
             ->where('item', 'wide|[a-f0-9-]{36}')->name('admin.settings.landing-media.destroy');
         Route::post('settings/downloads/{download}/unlink', [SettingsController::class, 'unlinkDownload'])

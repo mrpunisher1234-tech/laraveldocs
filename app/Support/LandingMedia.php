@@ -8,6 +8,7 @@ final class LandingMedia
 {
     public const GALLERY_KEY = 'landing_media_gallery';
     private const ITEM_PREFIX = 'landing-gallery-item-';
+    private const ORDER_KEY = 'landing_media_order';
 
     public const MIME_TYPES = [
         'image' => 'image/jpeg,image/png,image/webp,image/gif',
@@ -21,9 +22,9 @@ final class LandingMedia
     ];
 
     public const SLOTS = [
-        'catalog' => ['label' => 'تصویر اول کنار ویدیو', 'kind' => 'image', 'default' => '/landing/catalog.webp'],
-        'video' => ['label' => 'ویدیوی وسط', 'kind' => 'video', 'default' => '/landing/store-demo.mp4'],
-        'product' => ['label' => 'تصویر دوم کنار ویدیو', 'kind' => 'image', 'default' => '/landing/product.webp'],
+        'catalog' => ['label' => 'تصویر فهرست محصولات', 'kind' => 'image', 'default' => '/landing/catalog.webp'],
+        'video' => ['label' => 'ویدیوی نمونه', 'kind' => 'video', 'default' => '/landing/store-demo.mp4'],
+        'product' => ['label' => 'تصویر جزئیات محصول', 'kind' => 'image', 'default' => '/landing/product.webp'],
     ];
 
     public static function key(string $slot): string
@@ -36,11 +37,17 @@ final class LandingMedia
         return self::key($slot).'_caption';
     }
 
+    public static function linkKey(string $slot): string
+    {
+        return self::key($slot).'_link';
+    }
+
     public static function slots(): array
     {
         $saved = Setting::query()->whereIn('key', [
             ...array_map(self::key(...), array_keys(self::SLOTS)),
             ...array_map(self::captionKey(...), array_keys(self::DEFAULT_CAPTIONS)),
+            ...array_map(self::linkKey(...), array_keys(self::SLOTS)),
         ])->pluck('value', 'key');
         $slots = self::SLOTS;
 
@@ -48,6 +55,7 @@ final class LandingMedia
             $url = $saved->get(self::key($slot));
             $slots[$slot]['custom'] = filled($url);
             $slots[$slot]['url'] = $slots[$slot]['custom'] ? $url : $media['default'];
+            $slots[$slot]['link'] = $saved->get(self::linkKey($slot));
             if (isset(self::DEFAULT_CAPTIONS[$slot])) {
                 $slots[$slot]['caption_default'] = self::DEFAULT_CAPTIONS[$slot];
                 $slots[$slot]['caption_override'] = $saved->get(self::captionKey($slot));
@@ -76,6 +84,11 @@ final class LandingMedia
     public static function itemKey(string $id): string
     {
         return self::ITEM_PREFIX.$id;
+    }
+
+    public static function gallerySource(array $item): string
+    {
+        return $item['source_url'] ?? $item['image_url'] ?? $item['path'];
     }
 
     public static function saveItem(string $id, array $item): void
@@ -110,25 +123,38 @@ final class LandingMedia
         return $items;
     }
 
-    public static function slides(array $slots): array
+    public static function saveOrder(array $order): void
+    {
+        Setting::put(self::ORDER_KEY, json_encode($order, JSON_THROW_ON_ERROR));
+    }
+
+    public static function slides(array $slots, ?array $gallery = null): array
     {
         $slides = [
-            $slots['catalog'] + ['alt' => $slots['catalog']['custom'] ? 'تصویر اول از اپلیکیشن' : 'فهرست محصولات و فیلتر دسته‌بندی در اپ'],
-            $slots['video'] + ['alt' => 'ویدیوی نمونهٔ اپلیکیشن', 'poster' => $slots['video']['custom'] ? null : '/landing/store-demo.webp'],
-            $slots['product'] + ['alt' => $slots['product']['custom'] ? 'تصویر دوم از اپلیکیشن' : 'جزئیات کالا و محصولات مرتبط در اپ'],
+            'slot-video' => $slots['video'] + ['alt' => 'ویدیوی نمونهٔ اپلیکیشن', 'poster' => $slots['video']['custom'] ? null : '/landing/store-demo.webp'],
+            'slot-product' => $slots['product'] + ['alt' => $slots['product']['custom'] ? 'تصویر دوم از اپلیکیشن' : 'جزئیات کالا و محصولات مرتبط در اپ'],
         ];
 
-        foreach (self::gallery() as $item) {
-            $slides[] = [
+        foreach ($gallery ?? self::gallery() as $id => $item) {
+            $slides['gallery-'.$id] = [
                 'kind' => $item['kind'],
-                'url' => $item['image_url'] ?? $item['path'],
+                'url' => self::gallerySource($item),
                 'link' => $item['link_url'] ?? null,
                 'alt' => $item['alt'] ?? $item['caption'] ?? ($item['kind'] === 'video' ? 'ویدیوی اپلیکیشن' : 'تصویر تکمیلی اپلیکیشن'),
                 'caption' => $item['caption'] ?? null,
                 'poster' => null,
             ];
         }
+        $slides['slot-catalog'] = $slots['catalog'] + ['alt' => $slots['catalog']['custom'] ? 'تصویر اول از اپلیکیشن' : 'فهرست محصولات و فیلتر دسته‌بندی در اپ'];
 
-        return $slides;
+        $saved = json_decode(Setting::get(self::ORDER_KEY, '[]'), true);
+        $ordered = [];
+        foreach (is_array($saved) ? $saved : [] as $id) {
+            if (is_string($id) && isset($slides[$id])) {
+                $ordered[$id] = $slides[$id];
+            }
+        }
+
+        return $ordered + $slides;
     }
 }

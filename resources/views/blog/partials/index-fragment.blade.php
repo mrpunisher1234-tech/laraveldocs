@@ -58,7 +58,7 @@
 <article class="blog-card">
                 <a href="{{ route('blog.show', ['post' => $post->slug]) }}" class="blog-card-link">
                     @if (! empty($post->cover_image))
-                        <div class="blog-card-cover">
+                        <div class="blog-card-cover" data-media-frame>
                             <img src="{{ $post->cover_image }}" alt="{{ $post->title }}" loading="lazy" decoding="async">
                         </div>
                     @endif

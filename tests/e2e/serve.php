@@ -53,12 +53,12 @@ App\Models\Setting::put('download_portable_url', 'https://example.com/portable-t
 App\Models\Setting::put('promo_banner_url', 'https://example.com/promo');
 App\Support\LandingMedia::saveItem('00000000-0000-4000-8000-000000000001', [
     'kind' => 'image',
-    'source_url' => '/landing/catalog.webp?portrait=1',
+    'source_url' => '/images/docs/catalog.webp?portrait=1',
     'caption' => 'تصویر عمودی گالری اول',
 ]);
 App\Support\LandingMedia::saveItem('00000000-0000-4000-8000-000000000002', [
     'kind' => 'image',
-    'source_url' => '/landing/product.webp?portrait=2',
+    'source_url' => '/images/docs/product.webp?portrait=2',
     'caption' => 'تصویر عمودی گالری دوم',
 ]);
 
@@ -78,7 +78,7 @@ App\Models\DocPage::create([
     'title' => 'رسانهٔ مستندات',
     'slug' => 'shared-media',
     'summary' => '',
-    'content' => "[ویدیو](/landing/store-demo.mp4?docs-media)\n\n![تصویر](/landing/catalog.webp?docs-media)",
+    'content' => "[ویدیو](/videos/store-demo.mp4?docs-media)\n\n![تصویر](/images/docs/catalog.webp?docs-media)",
     'sort_order' => 1000,
     'is_published' => true,
 ]);

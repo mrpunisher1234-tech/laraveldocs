@@ -12,6 +12,7 @@ use Symfony\Component\HttpFoundation\Response;
 class LandingController extends Controller
 {
     private const STAGE_VIDEO_RATIO = 1.912;
+    private const SAMPLE_VIDEO_RATIO = 406 / 704;
 
     public function __invoke(Request $request): Response
     {
@@ -25,14 +26,19 @@ class LandingController extends Controller
         $ratios = [];
         $stageSlides = [];
         $portraitSlides = [];
+        $portraitImages = [];
         $stagePosters = [];
         foreach ($slides as $id => $slide) {
-            $preview = $slide['kind'] === 'image' ? $slide['url'] : ($id === 'slot-video' ? $slide['poster'] : null);
-            $ratios[$id] = $this->localPreviewRatio($request, $preview);
-            if ($ratios[$id] === null && $slide['kind'] === 'video' && empty($slide['poster'])) {
-                $ratios[$id] = self::STAGE_VIDEO_RATIO;
+            $path = LandingMedia::localLandingMediaPath($slide['url']);
+            $isImage = $slide['kind'] === 'image';
+            $ratios[$id] = $isImage
+                ? $this->localPreviewRatio($path)
+                : ($path === LandingMedia::SLOTS['video']['default']
+                    ? self::SAMPLE_VIDEO_RATIO : self::STAGE_VIDEO_RATIO);
+            if ($isImage && str_starts_with($path, '/images/docs/')) {
+                $portraitImages[$id] = true;
             }
-            if ($ratios[$id] !== null && $ratios[$id] < 1) {
+            if (isset($portraitImages[$id]) || ($ratios[$id] !== null && $ratios[$id] < 1)) {
                 $portraitSlides[$id] = $slide;
             } else {
                 $stageSlides[$id] = $slide;
@@ -50,6 +56,7 @@ class LandingController extends Controller
             'landingRatios' => $ratios,
             'landingStageSlides' => $stageSlides,
             'landingPortraitSlides' => $portraitSlides,
+            'landingPortraitImages' => $portraitImages,
             'landingStagePosters' => $stagePosters,
             'landingPurchaseUrl' => Setting::get('promo_banner_url'),
             'landingFaq' => $faq,
@@ -157,20 +164,9 @@ class LandingController extends Controller
         ];
     }
 
-    private function localPreviewRatio(Request $request, ?string $url): ?float
+    private function localPreviewRatio(string $path): ?float
     {
-        if ($url === null) {
-            return null;
-        }
-
-        $root = $request->root();
-        if (str_starts_with($url, $root.'/')) {
-            $url = substr($url, strlen($root));
-        }
-        $path = rawurldecode((string) parse_url($url, PHP_URL_PATH));
-        if (! str_starts_with($url, '/') || str_starts_with($url, '//')
-            || (! str_starts_with($path, '/images/') && ! str_starts_with($path, '/landing/'))
-            || str_contains($path, "\0")) {
+        if (! str_starts_with($path, '/images/') || str_contains($path, "\0")) {
             return null;
         }
 

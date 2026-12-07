@@ -516,6 +516,22 @@
     object-position: center bottom;
 }
 
+.landing-portrait-track > .landing-slide.is-landscape {
+    flex: 0 0 100%;
+    grid-template-rows: max-content auto;
+    width: 100%;
+}
+
+.landing-portrait-track > .is-landscape .landing-frame {
+    --portrait-frame-ratio: max(1.77778, var(--landing-media-ratio));
+    width: 100%;
+}
+
+.landing-portrait-track > .is-landscape .landing-frame img {
+    object-fit: contain;
+    object-position: center;
+}
+
 .landing-portrait-track .landing-slide-caption {
     display: flex;
     flex-direction: column;

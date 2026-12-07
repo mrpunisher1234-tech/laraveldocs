@@ -56,7 +56,7 @@
             <h2 class="landing-section-title" id="landing-portraits-title">نمونه عکس‌های اپلیکیشن نیتیو</h2>
             <div class="landing-portrait-track" data-portrait-track>
                 @foreach ($landingPortraitSlides as $id => $slide)
-                    @include('landing.slide', ['isPortrait' => true, 'isCurrent' => false])
+                    @include('landing.slide', ['isPortrait' => true, 'isCurrent' => $loop->first])
                 @endforeach
             </div>
         </div>

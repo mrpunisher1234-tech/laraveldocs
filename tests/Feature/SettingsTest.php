@@ -150,17 +150,13 @@ class SettingsTest extends TestCase
         Setting::put('download_windows_url', '/downloads/windows.exe');
         $path = public_path();
         $disk = Storage::fake('public');
-        $uploads = [
-            'catalog' => 'catalog.webp',
-            'video' => 'store-demo.mp4',
-            'product' => 'product.webp',
-        ];
-        $files = array_map(function (string $name) use ($disk, $path): UploadedFile {
+        $files = array_map(function (array $media) use ($disk, $path): UploadedFile {
+            $name = basename($media['default']);
             $fixture = 'fixtures/'.$name;
-            $disk->put($fixture, file_get_contents($path.'/landing/'.$name));
+            $disk->put($fixture, file_get_contents($path.$media['default']));
 
             return new UploadedFile($disk->path($fixture), $name, test: true);
-        }, $uploads);
+        }, LandingMedia::SLOTS);
 
         $this->app->usePublicPath($disk->path(''));
         try {
@@ -175,7 +171,7 @@ class SettingsTest extends TestCase
             ->assertDontSee('class="landing-wide-image"', false)
             ->assertSee('data-image-lightbox aria-haspopup="dialog"', false);
         $partial = $this->get(route('home'), ['X-Docs-Partial' => '1'])->assertOk()->json('html');
-        foreach ($uploads as $slot => $filename) {
+        foreach (array_keys($files) as $slot) {
             $url = Setting::get('landing_media_'.$slot);
             $directory = $slot === 'video' ? '/videos/' : '/images/docs/';
             $this->assertStringStartsWith($directory.'landing-'.$slot.'-', $url);
@@ -244,7 +240,7 @@ class SettingsTest extends TestCase
         $publicPath = public_path();
         $disk = Storage::fake('public');
         $upload = function (string $fixture, string $name) use ($disk, $publicPath): UploadedFile {
-            $disk->put($name, file_get_contents($publicPath.'/landing/'.$fixture));
+            $disk->put($name, file_get_contents($publicPath.$fixture));
 
             return new UploadedFile($disk->path($name), $name, test: true);
         };
@@ -258,8 +254,8 @@ class SettingsTest extends TestCase
             $this->put($endpoint, [
                 'landing_gallery_complete' => '1',
                 'landing_gallery' => [
-                    ['file' => $upload('catalog.webp', 'one.webp'), 'alt' => 'نمای فروشگاه', 'caption' => 'عکس راهنمای خرید'],
-                    ['file' => $upload('product.webp', 'two.webp'), 'caption' => 'عکس دوم'],
+                    ['file' => $upload('/images/docs/catalog.webp', 'one.webp'), 'alt' => 'نمای فروشگاه', 'caption' => 'عکس راهنمای خرید'],
+                    ['file' => $upload('/images/docs/product.webp', 'two.webp'), 'caption' => 'عکس دوم'],
                     ['image_url' => $externalUrl, 'link_url' => $destination],
                 ],
             ])->assertSessionHasNoErrors()->assertRedirect(route('admin.settings.landing-media.edit').'#landing-media-settings');
@@ -268,8 +264,8 @@ class SettingsTest extends TestCase
                 'landing_kind' => 'video',
                 'landing_gallery_complete' => '1',
                 'landing_gallery' => [
-                    ['kind' => 'video', 'file' => $upload('store-demo.mp4', 'first.mp4'), 'caption' => 'فیلم خرید اول'],
-                    ['kind' => 'video', 'file' => $upload('store-demo.mp4', 'second.mp4'), 'caption' => 'فیلم خرید دوم'],
+                    ['kind' => 'video', 'file' => $upload('/videos/store-demo.mp4', 'first.mp4'), 'caption' => 'فیلم خرید اول'],
+                    ['kind' => 'video', 'file' => $upload('/videos/store-demo.mp4', 'second.mp4'), 'caption' => 'فیلم خرید دوم'],
                 ],
             ])->assertSessionHasNoErrors()->assertRedirect(route('admin.settings.landing-media.edit').'#landing-gallery-video');
         } finally {
@@ -291,7 +287,7 @@ class SettingsTest extends TestCase
             ->assertSee('alt="نمای فروشگاه"', false)
             ->assertSee('data-caption="عکس راهنمای خرید"', false)
             ->assertSee('data-caption="فیلم خرید دوم"', false);
-        $this->assertLandingSlideOrder($home->getContent(), ['/landing/store-demo.mp4', '/landing/product.webp', $uploadedUrl, $externalUrl, $videoUrl, '/images/docs/existing.webp']);
+        $this->assertLandingSlideOrder($home->getContent(), ['/videos/store-demo.mp4', '/images/docs/product.webp', $uploadedUrl, $externalUrl, $videoUrl, '/images/docs/existing.webp']);
         $partial = $this->get(route('home'), ['X-Docs-Partial' => '1'])->assertOk()->json('html');
         $this->assertStringContainsString($uploadedUrl, $partial);
         $this->assertStringContainsString($externalUrl, $partial);
@@ -436,8 +432,78 @@ class SettingsTest extends TestCase
 
         $this->put(route('admin.settings.landing-media.update'), ['landing_reset' => ['catalog' => '1']])
             ->assertSessionHasNoErrors();
-        $this->get(route('home'))->assertOk()->assertSee('/landing/catalog.webp', false);
+        $this->get(route('home'))->assertOk()->assertSee('/images/docs/catalog.webp', false);
         $this->assertSame(['slot-catalog'], array_keys(LandingMedia::slides(LandingMedia::slots())));
+    }
+
+    public function test_legacy_sample_paths_resolve_to_moved_files_for_home_and_admin(): void
+    {
+        Setting::put(LandingMedia::key('catalog'), url('/landing/catalog.webp').'?preview=1');
+        Setting::put(LandingMedia::key('video'), '/landing/store-demo.mp4');
+        LandingMedia::saveItem('c903e3b5-44b8-4bda-ad90-ceec2cb28feb', ['kind' => 'image', 'path' => '/landing/product.webp?gallery=1']);
+
+        $this->assertSame('/images/docs/catalog.webp', LandingMedia::localLandingMediaPath(url('/landing/catalog.webp').'?preview=1'));
+        $this->assertSame('https://example.org/landing/catalog.webp', LandingMedia::normalizeSource('https://example.org/landing/catalog.webp'));
+        $this->get(route('home'))->assertOk()
+            ->assertSee('/images/docs/catalog.webp?preview=1', false)
+            ->assertSee('/images/docs/product.webp?gallery=1', false)
+            ->assertSee('/videos/store-demo.mp4', false)
+            ->assertDontSee('/landing/store-demo.webp', false);
+
+        $this->actingAs($this->makeUser());
+        $this->get(route('admin.settings.landing-media.edit'))->assertOk()
+            ->assertSee('/images/docs/catalog.webp?preview=1', false)
+            ->assertSee('/images/docs/product.webp?gallery=1', false)
+            ->assertSee('/videos/store-demo.mp4', false);
+        $this->put(route('admin.settings.landing-media.update'), ['landing_source' => ['video' => '/landing/store-demo.mp4']])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('/videos/store-demo.mp4', Setting::get(LandingMedia::key('video')));
+    }
+
+    public function test_docs_gallery_import_preserves_order_and_skips_existing_images_on_rerun(): void
+    {
+        $public = public_path();
+        $disk = Storage::fake('public');
+        $sample = file_get_contents(public_path('images/docs/catalog.webp'));
+        $adminUpload = 'landing-gallery-62a5f2c1-87c2-4c17-bd34-536c606c820b.webp';
+        foreach (['image10.webp', 'image2.webp', 'catalog.webp', 'landing-poster-unused.webp', $adminUpload] as $file) {
+            $disk->put('images/docs/'.$file, $sample);
+        }
+        $disk->put('images/docs/not-an-image.png', 'invalid image');
+        $legacyId = 'fb6b6a81-adfc-4d5b-9ff6-5505496051ba';
+        $uploadId = 'fff4d85f-8653-45f8-af16-ffb404871a2b';
+        Setting::put(LandingMedia::GALLERY_KEY, json_encode([$legacyId => ['path' => '/landing/catalog.webp']]));
+        LandingMedia::saveItem($uploadId, ['kind' => 'image', 'source_url' => url('/images/docs/'.$adminUpload).'?preview=1']);
+        $order = ['gallery-'.$uploadId, 'slot-product', 'gallery-'.$legacyId, 'slot-video', 'slot-catalog'];
+        LandingMedia::saveOrder($order);
+
+        $this->app->usePublicPath($disk->path(''));
+        try {
+            $this->artisan('landing:import-docs-images')->expectsOutput('Imported 2 docs gallery images.')->assertSuccessful();
+            $items = array_diff_key(LandingMedia::gallery(), array_flip([$legacyId, $uploadId]));
+            $this->assertSame(['/images/docs/image2.webp', '/images/docs/image10.webp'], array_column($items, 'path'));
+            $this->assertSame(['عکس ۱', 'عکس ۲'], array_column($items, 'caption'));
+            $stored = json_decode(Setting::get(LandingMedia::GALLERY_KEY), true);
+            foreach ($items as $id => $item) {
+                $this->assertSame($item, $stored[$id]);
+                $this->assertSame($item, json_decode(Setting::get(LandingMedia::itemKey($id)), true));
+                $order[] = 'gallery-'.$id;
+            }
+            $this->assertSame($order, array_keys(LandingMedia::slides(LandingMedia::slots())));
+            $this->artisan('landing:import-docs-images')->expectsOutput('No new docs gallery images to import.')->assertSuccessful();
+            $this->assertCount(4, LandingMedia::gallery());
+
+            $disk->put('images/docs/image12.webp', $sample);
+            $this->artisan('landing:import-docs-images')->expectsOutput('Imported 1 docs gallery images.')->assertSuccessful();
+            $this->assertContains('عکس ۳', array_column(LandingMedia::gallery(), 'caption'));
+
+            $id = array_key_first($items);
+            $this->actingAs($this->makeUser())->delete(route('admin.settings.landing-media.destroy', ['item' => $id]))->assertRedirect();
+            $this->assertArrayNotHasKey($id, LandingMedia::gallery());
+            $this->assertTrue($disk->exists('images/docs/image2.webp'));
+        } finally {
+            $this->app->usePublicPath($public);
+        }
     }
 
     public function test_legacy_media_is_not_lost_and_unowned_files_are_not_deleted(): void
@@ -528,6 +594,61 @@ class SettingsTest extends TestCase
         }
     }
 
+    public function test_gallery_caption_reindex_uses_saved_order_and_preserves_media(): void
+    {
+        $legacyId = '66b5d6ee-a9b8-423b-9841-4e146134b7f2';
+        $imageId = 'bd18a192-7c20-40f3-9641-3c0f3dc27484';
+        $videoId = 'ad18a192-7c20-40cc-a18a-93acc864699e';
+        $legacy = ['path' => '/images/docs/catalog.webp', 'caption' => 'عکس اول'];
+        $image = ['kind' => 'image', 'source_url' => '/images/docs/product.webp', 'alt' => 'توضیح تصویر', 'link_url' => 'https://example.com/details'];
+        $video = ['kind' => 'video', 'source_url' => '/videos/other.mp4', 'poster' => '/images/docs/catalog.webp', 'caption' => 'ویدیوی دیگر'];
+        Setting::put(LandingMedia::GALLERY_KEY, json_encode([$legacyId => $legacy, $imageId => $legacy], JSON_THROW_ON_ERROR));
+        LandingMedia::saveItem($imageId, $image);
+        LandingMedia::saveItem($videoId, $video);
+        $order = ['slot-video', 'gallery-'.$imageId, 'slot-catalog', 'gallery-'.$legacyId, 'gallery-'.$videoId, 'slot-product'];
+        LandingMedia::saveOrder($order);
+
+        $this->artisan('landing:reindex-gallery-captions')
+            ->expectsOutput('Gallery captions reindexed (images: 4, sample videos: 1).')
+            ->assertSuccessful();
+
+        $items = LandingMedia::gallery();
+        $this->assertSame($image + ['caption' => 'عکس ۱'], $items[$imageId]);
+        $this->assertSame(array_replace($legacy, ['caption' => 'عکس ۳', 'kind' => 'image']), $items[$legacyId]);
+        $this->assertSame($video, $items[$videoId]);
+        $slides = LandingMedia::slides(LandingMedia::slots(), $items);
+        $this->assertSame($order, array_keys($slides));
+        $captions = ['ویدیوی اول', 'عکس ۱', 'عکس ۲', 'عکس ۳', 'ویدیوی دیگر', 'عکس ۴'];
+        $this->assertSame($captions, array_column($slides, 'caption'));
+
+        $this->artisan('landing:reindex-gallery-captions')->assertSuccessful();
+        $this->assertSame($slides, LandingMedia::slides(LandingMedia::slots()));
+        $home = $this->get(route('home'))->assertOk()->getContent();
+        $this->assertLandingSlideOrder($home, array_map(fn ($caption) => 'data-caption="'.$caption.'"', $captions));
+        $this->actingAs($this->makeUser())->get(route('admin.settings.landing-media.edit'))->assertOk()
+            ->assertSee('value="ویدیوی اول"', false)
+            ->assertSee('value="عکس ۳"', false);
+    }
+
+    public function test_landscape_docs_images_render_in_the_lower_gallery(): void
+    {
+        $publicPath = public_path();
+        $disk = Storage::fake('public');
+        $file = UploadedFile::fake()->image('landscape.jpg', 640, 360);
+        $disk->put('images/docs/landscape.jpg', $file->getContent());
+        $disk->put('images/stage.jpg', $file->getContent());
+        LandingMedia::saveItem('wide-docs', ['kind' => 'image', 'path' => '/images/docs/landscape.jpg', 'caption' => 'تصویر عریض گالری']);
+        LandingMedia::saveItem('wide-stage', ['kind' => 'image', 'path' => '/images/stage.jpg', 'caption' => 'تصویر عریض دمو']);
+
+        $this->app->usePublicPath($disk->path(''));
+        try {
+            $html = $this->get(route('home'), ['X-Docs-Partial' => '1'])->assertOk()->json('html');
+            $this->assertMatchesRegularExpression('/class="landing-media-stage".*?data-caption="تصویر عریض دمو".*?data-portrait-track>.*?<figure class="landing-slide is-landscape"[^>]*data-caption="تصویر عریض گالری"[^>]*data-gallery-ratio="1\.77\d+"/s', $html);
+        } finally {
+            $this->app->usePublicPath($publicPath);
+        }
+    }
+
     public function test_admin_can_order_default_and_gallery_slides_together(): void
     {
         $endpoint = route('admin.settings.landing-media.order');
@@ -539,11 +660,11 @@ class SettingsTest extends TestCase
         $video = 'ad18a192-7c20-40cc-a18a-93acc864699e';
         LandingMedia::saveItem($image, [
             'kind' => 'image',
-            'source_url' => '/landing/catalog.webp',
+            'source_url' => '/images/docs/catalog.webp',
             'caption' => 'تصویر گالری',
             'link_url' => 'https://example.com/details',
         ]);
-        LandingMedia::saveItem($video, ['kind' => 'video', 'source_url' => '/landing/store-demo.mp4', 'caption' => 'ویدیوی گالری']);
+        LandingMedia::saveItem($video, ['kind' => 'video', 'source_url' => '/videos/store-demo.mp4', 'caption' => 'ویدیوی گالری']);
 
         $this->assertLandingSlideOrder($this->get(route('home'))->assertOk()->getContent(), ['data-caption="ویدیوی صفحه فلاتر"', 'data-caption="عکس دوم"']);
 
@@ -564,7 +685,7 @@ class SettingsTest extends TestCase
 
         $this->delete(route('admin.settings.landing-media.destroy', ['item' => $image]))->assertRedirect();
         $newImage = 'bd18a192-7c20-40cc-a18a-93acc864699e';
-        LandingMedia::saveItem($newImage, ['kind' => 'image', 'source_url' => '/landing/product.webp']);
+        LandingMedia::saveItem($newImage, ['kind' => 'image', 'source_url' => '/images/docs/product.webp']);
         $this->assertSame([...array_slice($order, 1), 'gallery-'.$newImage], array_keys(LandingMedia::slides(LandingMedia::slots())));
         $this->assertLandingSlideOrder($this->get(route('home'))->assertOk()->getContent(), ['data-caption="ویدیوی گالری"', 'data-caption="عکس اول"']);
     }
@@ -706,7 +827,7 @@ class SettingsTest extends TestCase
 
         $this->put($endpoint, ['landing_link' => ['video' => 'javascript:alert(1)']])
             ->assertSessionHasErrors('landing_link.video');
-        foreach (['//example.com/video.mp4', '/videos/%2e%2e/landing/store-demo.mp4', '/landing/catalog.webp', '/videos/missing.mp4'] as $source) {
+        foreach (['//example.com/video.mp4', '/videos/%2e%2e/images/docs/catalog.webp', '/images/docs/catalog.webp', '/videos/missing.mp4'] as $source) {
             $this->put($endpoint, ['landing_source' => ['video' => $source]])
                 ->assertSessionHasErrors('landing_source.video');
         }

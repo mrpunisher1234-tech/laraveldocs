@@ -24,9 +24,15 @@ final class LandingMedia
     ];
 
     public const SLOTS = [
-        'catalog' => ['label' => 'تصویر فهرست محصولات', 'kind' => 'image', 'default' => '/landing/catalog.webp'],
-        'video' => ['label' => 'ویدیوی نمونه', 'kind' => 'video', 'default' => '/landing/store-demo.mp4'],
-        'product' => ['label' => 'تصویر جزئیات محصول', 'kind' => 'image', 'default' => '/landing/product.webp'],
+        'catalog' => ['label' => 'تصویر فهرست محصولات', 'kind' => 'image', 'default' => '/images/docs/catalog.webp'],
+        'video' => ['label' => 'ویدیوی نمونه', 'kind' => 'video', 'default' => '/videos/store-demo.mp4'],
+        'product' => ['label' => 'تصویر جزئیات محصول', 'kind' => 'image', 'default' => '/images/docs/product.webp'],
+    ];
+
+    private const LEGACY_SAMPLES = [
+        '/landing/catalog.webp' => self::SLOTS['catalog']['default'],
+        '/landing/store-demo.mp4' => self::SLOTS['video']['default'],
+        '/landing/product.webp' => self::SLOTS['product']['default'],
     ];
 
     private const DEFAULT_ALT = [
@@ -75,7 +81,7 @@ final class LandingMedia
             $url = $saved->get(self::key($slot));
             $slots[$slot]['custom'] = filled($url);
             $slots[$slot]['hidden'] = $saved->get(self::hiddenKey($slot)) === '1';
-            $slots[$slot]['url'] = $slots[$slot]['custom'] ? $url : $media['default'];
+            $slots[$slot]['url'] = $slots[$slot]['custom'] ? self::normalizeSource($url) : $media['default'];
             $slots[$slot]['link'] = $saved->get(self::linkKey($slot));
             $slots[$slot]['alt_override'] = $saved->get(self::altKey($slot));
             if (isset(self::DEFAULT_CAPTIONS[$slot])) {
@@ -100,7 +106,13 @@ final class LandingMedia
             }
         }
 
-        return $legacy;
+        return array_map(function (array $item): array {
+            if (is_string($item['poster'] ?? null)) {
+                $item['poster'] = self::normalizeSource($item['poster']);
+            }
+
+            return $item;
+        }, $legacy);
     }
 
     public static function itemKey(string $id): string
@@ -110,7 +122,37 @@ final class LandingMedia
 
     public static function gallerySource(array $item): string
     {
-        return $item['source_url'] ?? $item['image_url'] ?? $item['path'];
+        return self::normalizeSource($item['source_url'] ?? $item['image_url'] ?? $item['path']);
+    }
+
+    public static function localLandingMediaPath(string $source, ?string $siteRoot = null): string
+    {
+        $source = self::relativeLocalSource($source, $siteRoot);
+        $path = rawurldecode(substr($source, 0, strcspn($source, '?#')));
+
+        return self::LEGACY_SAMPLES[$path] ?? $path;
+    }
+
+    public static function normalizeSource(string $source): string
+    {
+        $relative = self::relativeLocalSource($source);
+        $suffix = strcspn($relative, '?#');
+        $replacement = self::LEGACY_SAMPLES[rawurldecode(substr($relative, 0, $suffix))] ?? null;
+
+        return $replacement === null ? $source : $replacement.substr($relative, $suffix);
+    }
+
+    private static function relativeLocalSource(string $source, ?string $siteRoot = null): string
+    {
+        if (! str_starts_with($source, '/')) {
+            foreach ([$siteRoot ?? request()->root(), rtrim(asset(''), '/'), rtrim((string) config('app.url'), '/')] as $root) {
+                if ($root !== '' && str_starts_with($source, $root.'/')) {
+                    return substr($source, strlen($root));
+                }
+            }
+        }
+
+        return $source;
     }
 
     public static function uploadedPoster(array $item): ?string
@@ -151,7 +193,10 @@ final class LandingMedia
     {
         $settings = Setting::query()->whereIn('key', [self::GALLERY_KEY, self::key('wide')])->lockForUpdate()->get()->keyBy('key');
         foreach (self::legacyGallery($settings->get(self::GALLERY_KEY)?->value, $settings->get(self::key('wide'))?->value) as $id => $item) {
-            self::saveItem($id, $item);
+            Setting::query()->firstOrCreate(
+                ['key' => self::itemKey($id)],
+                ['value' => json_encode($item, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)],
+            );
         }
         foreach ($settings as $setting) {
             if ($setting->value !== null) {
@@ -182,7 +227,7 @@ final class LandingMedia
     public static function slides(array $slots, ?array $gallery = null): array
     {
         $slides = [
-            'slot-video' => self::slotSlide('video', $slots['video']) + ['poster' => $slots['video']['custom'] ? null : '/landing/store-demo.webp'],
+            'slot-video' => self::slotSlide('video', $slots['video']) + ['poster' => null],
             'slot-product' => self::slotSlide('product', $slots['product']),
         ];
 

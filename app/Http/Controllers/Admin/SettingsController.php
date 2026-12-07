@@ -581,7 +581,7 @@ class SettingsController extends Controller
         $references = array_merge(array_column(LandingMedia::slots(), 'url'), array_map(LandingMedia::gallerySource(...), $gallery), array_column($gallery, 'poster'));
         foreach ($references as $reference) {
             if (is_string($reference)) {
-                unset($paths[$pathKey($this->localLandingMediaPath($request, $reference))]);
+                unset($paths[$pathKey(LandingMedia::localLandingMediaPath($reference, $request->root()))]);
             }
         }
 
@@ -601,7 +601,7 @@ class SettingsController extends Controller
 
     private function landingUploadPath(Request $request, string $source, bool $poster = false): ?string
     {
-        $path = $this->localLandingMediaPath($request, $source);
+        $path = LandingMedia::localLandingMediaPath($source, $request->root());
         $pattern = $poster
             ? '~\A/images/docs/landing-poster-[a-f0-9-]{36}\.(?:jpe?g|png|webp|gif)\z~'
             : '~\A(?:/images/docs/landing-(?:catalog|product|gallery|wide)-[a-f0-9-]{36}\.(?:jpe?g|png|webp|gif)|/videos/landing-(?:video|gallery)-[a-f0-9-]{36}\.(?:mp4|webm))\z~';
@@ -609,20 +609,9 @@ class SettingsController extends Controller
         return preg_match($pattern, $path) ? $path : null;
     }
 
-    private function localLandingMediaPath(Request $request, string $source): string
-    {
-        foreach ([$request->root(), rtrim(asset(''), '/')] as $root) {
-            if (str_starts_with($source, $root.'/')) {
-                $source = substr($source, strlen($root));
-                break;
-            }
-        }
-
-        return rawurldecode(explode('?', explode('#', $source, 2)[0], 2)[0]);
-    }
-
     private function landingSource(Request $request, string $source, string $kind, string $field, bool $allowHttp = false): string
     {
+        $source = LandingMedia::normalizeSource($source);
         $site = $request->root();
         if (str_starts_with($source, $site.'/')) {
             $source = substr($source, strlen($site));
@@ -630,9 +619,9 @@ class SettingsController extends Controller
 
         if (str_starts_with($source, '/')) {
             $path = rawurldecode($source);
-            $folders = $kind === 'video' ? ['/videos/', '/landing/'] : ['/images/', '/landing/'];
+            $folder = $kind === 'video' ? '/videos/' : '/images/';
             $extensions = $kind === 'video' ? ['mp4', 'webm'] : ['jpg', 'jpeg', 'png', 'webp', 'gif'];
-            if (Str::startsWith($path, $folders)
+            if (str_starts_with($path, $folder)
                 && ! str_contains($path, '\\')
                 && ! preg_match('~(?:^|/)\.{1,2}(?:/|$)|//|[\x00-\x1f:?#]~', $path)
                 && in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), $extensions, true)) {

@@ -44,6 +44,11 @@ public/downloads/*
 # Local media served from the host (not Git)
 /public/images/*
 /public/videos/*
+!/public/images/docs/
+/public/images/docs/*
+!/public/images/docs/catalog.webp
+!/public/images/docs/product.webp
+!/public/videos/store-demo.mp4
 
 # Local tool metadata - never publish
 .atomcode/

@@ -35,7 +35,7 @@ test('landing media tab saves captions and links without choosing files', async 
     await page.locator('#landing-media-settings .form-actions button[type=submit]').click();
     await expect(page.locator('#landing-link-video')).toHaveValue('https://example.com/featured');
 
-    for (const [kind, source] of [['video', '/landing/store-demo.mp4'], ['image', '/landing/catalog.webp']]) {
+    for (const [kind, source] of [['video', '/videos/store-demo.mp4'], ['image', '/images/docs/catalog.webp']]) {
         const gallery = page.locator(`#landing-gallery-${kind}`);
         await gallery.locator('[data-gallery-add]').click();
         const row = gallery.locator('[data-gallery-rows] [data-gallery-row]');
@@ -59,7 +59,7 @@ test('landing media tab saves captions and links without choosing files', async 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/admin/settings/landing-media');
     const savedVideo = page.locator('[data-media-order-item^="gallery-"]').filter({ hasText: 'رسانه video' });
-    await expect(savedVideo.getByRole('link')).toHaveAttribute('href', /\/landing\/store-demo\.mp4$/);
+    await expect(savedVideo.getByRole('link')).toHaveAttribute('href', /\/videos\/store-demo\.mp4$/);
     page.once('dialog', (dialog) => dialog.accept());
     await savedVideo.getByRole('button', { name: /^حذف/ }).click();
     await expect(page).toHaveURL(/#landing-gallery-video$/);

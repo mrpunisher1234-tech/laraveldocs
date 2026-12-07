@@ -266,7 +266,7 @@ test('landing renders the portrait layout before gallery JavaScript loads', asyn
 });
 
 test('the development server streams video byte ranges', async ({ request }) => {
-    const media = '/landing/store-demo.mp4';
+    const media = '/videos/store-demo.mp4';
     const head = await request.head(media);
     expect(head.status()).toBe(200);
     const length = Number(head.headers()['content-length']);
@@ -285,7 +285,7 @@ test('the development server streams video byte ranges', async ({ request }) => 
 
 test('landing keeps the landscape video and caption above the divider', async ({ page }, testInfo) => {
     const landscape = Buffer.from(readFileSync(new URL('./fixtures/landscape.webm.base64', import.meta.url), 'utf8'), 'base64');
-    await page.route('**/landing/store-demo.mp4', (route) => route.fulfill({ contentType: 'video/webm', body: landscape }));
+    await page.route('**/videos/store-demo.mp4', (route) => route.fulfill({ contentType: 'video/webm', body: landscape }));
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready);
@@ -342,11 +342,12 @@ test('landing portrait carousel keeps controls close and supports video and ligh
     await expect(page.locator('.landing-media-divider')).toHaveCount(0);
     await expect.poll(() => slides.count()).toBeGreaterThan(3);
     await expect(track.locator('.landing-slide:not([inert])')).toHaveCount(3);
-    await expect(previous).toBeDisabled();
+    await expect(previous).toBeEnabled();
     await expect(next).toBeEnabled();
-    const trackBox = await track.boundingBox();
+    const cardBox = await row.locator('.landing-showcase-card').boundingBox();
     const nextBox = await next.boundingBox();
-    expect(trackBox.x - nextBox.x - nextBox.width).toBeCloseTo(16, 1);
+    const arrowGap = await row.evaluate((element) => parseFloat(getComputedStyle(element).columnGap));
+    expect(cardBox.x - nextBox.x - nextBox.width).toBeCloseTo(arrowGap, 1);
     await expect(slides.nth(3).locator('img')).toHaveAttribute('loading', 'lazy');
     await expect(slides.nth(3).locator('img')).not.toHaveAttribute('src', /.+/);
 
@@ -358,6 +359,7 @@ test('landing portrait carousel keeps controls close and supports video and ligh
     await next.click();
     await expect(slides.first()).toHaveAttribute('inert', '');
     await expect.poll(() => video.evaluate((element) => element.paused)).toBe(true);
+    await expect(video).toHaveAttribute('preload', 'none');
     await expect(slides.nth(3)).not.toHaveAttribute('inert', '');
     await expect(slides.nth(3).locator('img')).toHaveAttribute('src', /.+/);
     await expect(previous).toBeEnabled();
@@ -382,23 +384,134 @@ test('landing portrait carousel keeps controls close and supports video and ligh
     await expect(slides.first()).not.toHaveAttribute('inert', '');
 });
 
+test('landing lazy-loads visible cards and wraps around a full-width gallery image', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    let releaseScript;
+    let releaseLandscape;
+    const heldScript = new Promise((resolve) => { releaseScript = resolve; });
+    const heldLandscape = new Promise((resolve) => { releaseLandscape = resolve; });
+    await page.route('**/js/docs.js?*', async (route) => {
+        await heldScript;
+        await route.continue();
+    });
+    await page.route((url) => url.searchParams.get('portrait-card') === '45', async (route) => {
+        await heldLandscape;
+        await route.fulfill({
+            contentType: 'image/svg+xml',
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="100%" height="100%" fill="teal"/></svg>',
+        });
+    });
+
+    const requests = new Set();
+    page.on('request', (request) => {
+        const index = new URL(request.url()).searchParams.get('portrait-card');
+        if (index !== null) requests.add(Number(index));
+    });
+    const track = page.locator('[data-portrait-track]');
+    const active = track.locator('.landing-slide:not([inert])');
+    const next = page.locator('[data-portrait-step="1"]');
+    const previous = page.locator('[data-portrait-step="-1"]');
+    try {
+        await page.goto('/', { waitUntil: 'commit' });
+        await page.locator('[data-landing-pending]').waitFor({ state: 'attached' });
+        await track.evaluate((row) => {
+            const template = row.querySelector('.landing-slide:has(img)');
+            const video = row.querySelector('.landing-slide:has(video)').cloneNode(true);
+            const slides = Array.from({ length: 45 }, (_, offset) => {
+                const slide = template.cloneNode(true);
+                const image = slide.querySelector('img');
+                const source = new URL(image.dataset.imageSrc);
+                source.searchParams.set('portrait-card', String(offset + 1));
+                slide.dataset.galleryOrder = String(offset + 1);
+                if (offset === 44) slide.dataset.galleryRatio = String(16 / 9);
+                image.dataset.imageSrc = source.href;
+                image.removeAttribute('src');
+                return slide;
+            });
+            video.dataset.galleryOrder = '44.5';
+            slides.splice(44, 0, video);
+            row.replaceChildren(...slides);
+        });
+    } finally {
+        releaseScript();
+    }
+
+    const visibleOrders = () => active.evaluateAll((slides) => slides.map((slide) => Number(slide.dataset.galleryOrder)));
+    const requestedOrders = () => [...requests].sort((first, second) => first - second);
+    const landscape = track.locator('[data-gallery-order="45"]');
+    const frame = landscape.locator('.landing-frame');
+    const frameWidth = () => frame.evaluate((element) => element.getBoundingClientRect().width);
+    const trackWidth = () => track.evaluate((element) => element.clientWidth);
+    await expect(page.locator('[data-landing-showcases]')).toHaveAttribute('data-ready', 'true');
+    await expect.poll(visibleOrders).toEqual([1, 2, 3]);
+    await expect.poll(requestedOrders).toEqual([1, 2, 3]);
+    await expect(track.locator('img[src]')).toHaveCount(3);
+    await expect(track.locator('video')).toHaveAttribute('preload', 'none');
+
+    await next.click();
+    await expect.poll(visibleOrders).toEqual([2, 3, 4]);
+    await expect.poll(requestedOrders).toEqual([1, 2, 3, 4, 5]);
+    await expect(track.locator('img[src]')).toHaveCount(5);
+    await previous.click();
+    await expect.poll(visibleOrders).toEqual([1, 2, 3]);
+
+    let loadingBox;
+    try {
+        await previous.click();
+        await expect.poll(visibleOrders).toEqual([45]);
+        await expect.poll(requestedOrders).toEqual([1, 2, 3, 4, 5, 45]);
+        await expect(landscape).toHaveClass(/is-landscape/);
+        await expect(frame).toHaveClass(/is-loading/);
+        await expect.poll(() => frame.evaluate((element) => getComputedStyle(element, '::before').animationName)).toBe('docMediaShimmerRTL');
+        loadingBox = await frame.boundingBox();
+        expect(loadingBox.width).toBeCloseTo(await trackWidth(), 0);
+        expect(loadingBox.width / loadingBox.height).toBeCloseTo(16 / 9, 2);
+        await expect(track.locator('video')).toHaveAttribute('preload', 'none');
+    } finally {
+        releaseLandscape();
+    }
+    await expect(frame).not.toHaveClass(/is-loading/);
+    expect(await frame.boundingBox()).toMatchObject({ width: loadingBox.width, height: loadingBox.height });
+
+    await next.click();
+    const settledOrders = await track.evaluate(async (element) => {
+        while (element.style.scrollSnapType) await new Promise(requestAnimationFrame);
+        return Array.from(element.querySelectorAll('.landing-slide:not([inert])'), (slide) => Number(slide.dataset.galleryOrder));
+    });
+    expect(settledOrders).toEqual([1, 2, 3]);
+    await track.evaluate((element) => element.scrollTo({ left: -element.scrollWidth, behavior: 'instant' }));
+    await expect.poll(visibleOrders).toEqual([43, 44, 44.5]);
+    await next.click();
+    await expect.poll(visibleOrders).toEqual([45]);
+    await expect(track.locator('video')).toHaveAttribute('preload', 'none');
+
+    await page.setViewportSize({ width: 390, height: 740 });
+    await track.evaluate((element) => element.scrollTo({ left: -element.scrollWidth, behavior: 'instant' }));
+    await expect.poll(visibleOrders).toEqual([45]);
+    expect(await frameWidth()).toBeCloseTo(await trackWidth(), 0);
+    await previous.click();
+    await expect.poll(visibleOrders).toEqual([44.5]);
+    await next.click();
+    await expect.poll(visibleOrders).toEqual([45]);
+});
+
 test('landing video and image show the Docs shimmer only while loading', async ({ page }) => {
     let releaseVideo;
     let releaseImage;
     const videoResponse = new Promise((resolve) => { releaseVideo = resolve; });
     const imageResponse = new Promise((resolve) => { releaseImage = resolve; });
-    await page.route('**/landing/store-demo.mp4', async (route) => {
+    await page.route('**/videos/store-demo.mp4', async (route) => {
         await videoResponse;
         await route.continue();
     });
-    await page.route('**/landing/product.webp', async (route) => {
+    await page.route('**/images/docs/product.webp', async (route) => {
         await imageResponse;
         await route.continue();
     });
 
     const row = page.locator('[data-portrait-gallery]');
     const video = row.locator('video').first();
-    const image = row.locator('img[src$="/landing/product.webp"]');
+    const image = row.locator('img[src$="/images/docs/product.webp"]');
     const animation = (media) => media.evaluate((element) => getComputedStyle(element.closest('.landing-frame'), '::before').animationName);
 
     try {
@@ -423,7 +536,7 @@ test('landing video and image show the Docs shimmer only while loading', async (
 });
 
 test('landing shimmer clears when a video fails to load', async ({ page }) => {
-    await page.route('**/landing/store-demo.mp4', (route) => route.abort());
+    await page.route('**/videos/store-demo.mp4', (route) => route.abort());
     await page.goto('/');
 
     const frame = page.locator('[data-portrait-track] .landing-frame').filter({ has: page.locator('video') }).first();
@@ -453,9 +566,9 @@ test('shared media shimmer styles Docs and automatically frames newly inserted m
 
         await page.locator('.doc-body').evaluate((article) => {
             article.insertAdjacentHTML('beforeend', `
-                <picture id="shared-picture"><source srcset="/landing/product.webp?new-media"><img src="/landing/product.webp?new-media" alt="تصویر جدید" width="120" height="200"></picture>
-                <video id="manual-video" src="/landing/store-demo.mp4" preload="none" controls></video>
-                <div data-no-shimmer><img id="unframed-image" src="/landing/catalog.webp" alt="بدون قاب"></div>
+                <picture id="shared-picture"><source srcset="/images/docs/product.webp?new-media"><img src="/images/docs/product.webp?new-media" alt="تصویر جدید" width="120" height="200"></picture>
+                <video id="manual-video" src="/videos/store-demo.mp4" preload="none" controls></video>
+                <div data-no-shimmer><img id="unframed-image" src="/images/docs/catalog.webp" alt="بدون قاب"></div>
             `);
         });
         const newPicture = page.locator('.site-media-auto:has(> #shared-picture)');

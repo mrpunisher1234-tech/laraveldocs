@@ -1,5 +1,8 @@
-<?php $ratio = $landingRatios[$id]; ?>
-<figure class="landing-slide" @if (!$isPortrait) data-gallery-position="{{ $isCurrent ? 'current' : 'offstage' }}" @endif data-caption="{{ $slide['caption'] }}" data-link="{{ $slide['link'] ?? '' }}" data-gallery-ratio="{{ $ratio }}" data-gallery-order="{{ $slideOrder[$id] }}" tabindex="-1" @if (!$isPortrait && !$isCurrent) inert @endif>
+@php
+    $ratio = $landingRatios[$id];
+    $isLandscape = $isPortrait && $slide['kind'] === 'image' && $ratio >= 1;
+@endphp
+<figure @class(['landing-slide', 'is-landscape' => $isLandscape]) @if (isset($landingPortraitImages[$id])) data-portrait-image @endif @if (!$isPortrait) data-gallery-position="{{ $isCurrent ? 'current' : 'offstage' }}" @endif data-caption="{{ $slide['caption'] }}" data-link="{{ $slide['link'] ?? '' }}" data-gallery-ratio="{{ $ratio }}" data-gallery-order="{{ $slideOrder[$id] }}" tabindex="-1" @if (!$isPortrait && !$isCurrent) inert @endif>
     <div class="landing-frame" data-media-frame @if ($ratio) style="--landing-media-ratio: {{ $ratio }}" @endif>
         @if ($slide['kind'] === 'video')
         <video src="{{ asset($slide['url']) }}" playsinline preload="none" aria-label="{{ $slide['alt'] }}"

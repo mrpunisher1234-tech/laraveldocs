@@ -104,7 +104,7 @@ class SeoTest extends TestCase
             ->assertSeeText('کافه‌بازار (Cafe Bazaar)')
             ->assertSeeText('مایکت (Myket)')
             ->assertSeeText('فایل سیب‌اپ آمادهٔ ارسال به اپ‌استور اپل نیست')
-            ->assertSee('/landing/store-demo.mp4', false)
+            ->assertSee('/videos/store-demo.mp4', false)
             ->assertSee('href="'.$origin.'/docs"', false)
             ->assertDontSee('class="landing-banner"', false)
             ->assertDontSee('class="landing-eyebrow"', false)
@@ -214,7 +214,7 @@ class SeoTest extends TestCase
             'summary' => 'آموزش انتشار اپلیکیشن اندروید',
             'content' => 'متن راهنما',
             'category' => 'انتشار',
-            'cover_image' => '/landing/catalog.webp',
+            'cover_image' => '/images/docs/catalog.webp',
             'is_published' => true,
             'published_at' => now()->subDay(),
         ]);
@@ -285,7 +285,7 @@ class SeoTest extends TestCase
         foreach ($images as $alt) {
             $this->assertMatchesRegularExpression('/\p{Arabic}/u', $alt);
         }
-        $this->assertStringContainsString('فیلتر موجودی', $images['/landing/catalog.webp']);
+        $this->assertStringContainsString('فیلتر موجودی', $images['/images/docs/catalog.webp']);
         $this->assertSame('صفحهٔ سبد خرید اپ', $images['/images/captioned.png']);
         $this->assertSame('نمای گزینه‌های ارسال در اپ', $images['/images/described.png']);
         $this->assertSame('نمای محصول سفارشی و گزینه‌های رنگ', $images['/images/custom.png']);

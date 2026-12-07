@@ -1436,16 +1436,7 @@
         var listenerOptions = { signal: controller.signal };
         var probes = [];
         var probeTimers = new Set();
-        var portraitControls = initPortraitCarousel(portraits, track, direction, listenerOptions);
-        var mediaPreviews = new IntersectionObserver(function(entries) {
-            entries.forEach(function(entry) {
-                if (!entry.isIntersecting) return;
-                var media = entry.target;
-                if (media.tagName === 'IMG') loadImage(media);
-                else if (media.preload === 'none') media.preload = 'metadata';
-                mediaPreviews.unobserve(media);
-            });
-        }, { root: showcases.closest('.content-scroll'), rootMargin: '140px 0px' });
+        var portraitControls = initPortraitCarousel(portraits, track, direction, listenerOptions, loadImage);
 
         function loadImage(image) {
             if (!image.hasAttribute('src')) image.src = image.dataset.imageSrc;
@@ -1458,8 +1449,11 @@
         }
 
         function place(slide, frame, media, ratio, initializing) {
-            frame.style.setProperty('--landing-media-ratio', ratio);
-            var target = ratio >= 1 ? stage : track;
+            if (ratio > 0) frame.style.setProperty('--landing-media-ratio', ratio);
+            var target = slide.hasAttribute('data-portrait-image') || ratio < 1 ? track : stage;
+            var landscape = target === track && media.tagName === 'IMG' && ratio >= 1;
+            var resized = slide.classList.contains('is-landscape') !== landscape;
+            if (resized) slide.classList.toggle('is-landscape', landscape);
             var poster = stagePosters.get(slide);
             if (poster && target === stage) {
                 slide.style.setProperty('--landing-poster-frame-ratio', ratio);
@@ -1474,16 +1468,15 @@
             if (moved) {
                 var following = Array.from(target.children).find(function(other) { return slideOrder.get(other) > slideOrder.get(slide); });
                 target.insertBefore(slide, following || null);
-            } else if (!initializing) return false;
+            } else if (!initializing) return resized;
             if (target === track) {
                 delete slide.dataset.galleryPosition;
-                slide.inert = false;
+                slide.inert = true;
                 if (media.tagName === 'IMG') media.loading = 'lazy';
-                mediaPreviews.observe(media);
             } else {
                 slide.dataset.galleryPosition = 'offstage';
                 slide.inert = true;
-                mediaPreviews.unobserve(media);
+                if (media.tagName === 'VIDEO') media.preload = 'none';
             }
             return moved;
         }
@@ -1494,7 +1487,11 @@
                     current.dataset.galleryPosition = 'offstage';
                     current.inert = true;
                 }
-                current.querySelector('video')?.pause();
+                var previousVideo = current.querySelector('video');
+                if (previousVideo) {
+                    previousVideo.pause();
+                    previousVideo.preload = 'none';
+                }
             }
             current = active;
             if (!active) return;
@@ -1544,7 +1541,7 @@
             slide.dataset.galleryPosition = 'offstage';
             slide.inert = true;
             var ratio = intrinsicRatio(media) || Number(slide.dataset.galleryRatio);
-            if (ratio > 0) {
+            if (ratio > 0 || slide.hasAttribute('data-portrait-image')) {
                 place(slide, frame, media, ratio, true);
             } else {
                 pending.append(slide);
@@ -1669,7 +1666,6 @@
             controller.abort();
             probeTimers.forEach(function(timer) { window.clearTimeout(timer); });
             pending.querySelectorAll('img').forEach(stopProbe);
-            mediaPreviews.disconnect();
             showcases.querySelectorAll('video').forEach(function(video) {
                 if (video.preload === 'none' && video.paused) return;
                 video.pause();
@@ -1678,26 +1674,139 @@
         };
     }
 
-    function initPortraitCarousel(gallery, track, direction, listenerOptions) {
+    function initPortraitCarousel(gallery, track, direction, listenerOptions, loadImage) {
         var previous = gallery.querySelector('[data-portrait-step="-1"]');
         var next = gallery.querySelector('[data-portrait-step="1"]');
         var pendingOffset = null;
         var rafId = 0;
         var settleTimer = 0;
+        var refreshFrame = 0;
+        var cards = [];
+        var trackWidth = 0;
+        var gap = 0;
+        var maxOffset = 0;
+        var visibleSlides = new Set();
+        var lookahead = null;
+        var lookaheadStep = 0;
+        var horizontalPreviews = new IntersectionObserver(function(entries) {
+            entries.forEach(function(entry) {
+                if (entry.isIntersecting && entry.target === lookahead) {
+                    loadSlideImage(lookahead);
+                    queueLookahead(null);
+                }
+            });
+        }, { root: track, rootMargin: '0px 250px 0px 250px' });
+        var videoPreviews = new IntersectionObserver(function(entries) {
+            entries.forEach(function(entry) {
+                var video = entry.target;
+                if (!track.contains(video)) return;
+                var preload = entry.isIntersecting && visibleSlides.has(video.closest('.landing-slide')) ? 'metadata' : 'none';
+                if (video.preload !== preload) video.preload = preload;
+            });
+        }, { root: gallery.closest('.content-scroll') });
 
-        function refresh() {
-            if (!track.clientWidth) return;
-            var hasOverflow = track.scrollWidth - track.clientWidth > 1;
-            var hasItems = track.children.length > 0;
+        function deferredImage(slide) {
+            return slide?.querySelector('img[data-image-src]:not([src])');
+        }
+
+        function loadSlideImage(slide) {
+            var image = deferredImage(slide);
+            if (image) loadImage(image);
+        }
+
+        function queueLookahead(slide) {
+            if (lookahead) horizontalPreviews.unobserve(lookahead);
+            lookahead = deferredImage(slide) ? slide : null;
+            if (lookahead) horizontalPreviews.observe(lookahead);
+        }
+
+        function adjacentSlide(visible, delta) {
+            return delta > 0 ? visible.at(-1)?.nextElementSibling : visible[0]?.previousElementSibling;
+        }
+
+        function cacheOffsets() {
+            var start = 0;
+            cards.forEach(function(card) {
+                card.start = start;
+                start += card.width + gap;
+            });
+            maxOffset = Math.max(0, start - gap - trackWidth);
+        }
+
+        function measure() {
+            trackWidth = track.clientWidth;
+            gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+            cards = Array.from(track.children, function(slide) {
+                return { slide: slide, width: slide.getBoundingClientRect().width, start: 0 };
+            });
+            cacheOffsets();
+            var hasOverflow = maxOffset > 1;
+            var hasItems = cards.length > 0;
             previous.hidden = !hasItems;
             next.hidden = !hasItems;
             previous.disabled = !hasOverflow;
             next.disabled = !hasOverflow;
-            var viewport = track.getBoundingClientRect();
-            Array.from(track.children).forEach(function(slide) {
-                var bounds = slide.getBoundingClientRect();
-                slide.inert = bounds.left < viewport.left - 1 || bounds.right > viewport.right + 1;
-                if (slide.inert) slide.querySelector('video')?.pause();
+            refresh();
+        }
+
+        function scrollOffset() {
+            return Math.max(0, Math.min(maxOffset, direction * track.scrollLeft));
+        }
+
+        function firstCardAt(offset) {
+            var start = 0;
+            var end = cards.length;
+            while (start < end) {
+                var middle = Math.floor((start + end) / 2);
+                if (cards[middle].start < offset) start = middle + 1;
+                else end = middle;
+            }
+            return start;
+        }
+
+        function visibleAt(offset) {
+            var visible = [];
+            if (!trackWidth) return visible;
+            var end = offset + trackWidth + 1;
+            for (var index = firstCardAt(offset - 1); index < cards.length; index++) {
+                var card = cards[index];
+                if (card.start + card.width > end) break;
+                visible.push(card.slide);
+            }
+            return visible;
+        }
+
+        function refresh() {
+            var visible = visibleAt(scrollOffset());
+            var nextVisible = new Set(visible);
+            visibleSlides.forEach(function(slide) {
+                if (nextVisible.has(slide)) return;
+                var video = slide.querySelector('video');
+                if (video) videoPreviews.unobserve(video);
+                if (slide.parentElement !== track) return;
+                slide.inert = true;
+                if (video) {
+                    video.pause();
+                    video.preload = 'none';
+                }
+            });
+            visible.forEach(function(slide) {
+                if (visibleSlides.has(slide)) return;
+                slide.inert = false;
+                loadSlideImage(slide);
+                var video = slide.querySelector('video');
+                if (video) videoPreviews.observe(video);
+            });
+            visibleSlides = nextVisible;
+
+            return visible;
+        }
+
+        function refreshOnScroll() {
+            if (refreshFrame) return;
+            refreshFrame = window.requestAnimationFrame(function() {
+                refreshFrame = 0;
+                refresh();
             });
         }
 
@@ -1706,7 +1815,11 @@
             settleTimer = 0;
             pendingOffset = null;
             track.style.scrollSnapType = '';
-            refresh();
+            var visible = refresh();
+            if (lookaheadStep) {
+                queueLookahead(adjacentSlide(visible, lookaheadStep));
+                lookaheadStep = 0;
+            }
         }
 
         function finishPending() {
@@ -1715,12 +1828,11 @@
                 rafId = 0;
             }
             if (pendingOffset !== null) {
-                track.scrollTo({ left: pendingOffset ? direction * pendingOffset : 0, behavior: 'instant' });
+                track.scrollTo({ left: direction * pendingOffset, behavior: 'instant' });
                 pendingOffset = null;
             }
             window.clearTimeout(settleTimer);
             settleTimer = 0;
-            track.style.scrollSnapType = '';
         }
 
         function scheduleSettle(reducedMotion) {
@@ -1729,56 +1841,53 @@
                 return;
             }
             window.clearTimeout(settleTimer);
-            settleTimer = window.setTimeout(settle, 450);
+            settleTimer = window.setTimeout(function() {
+                finishPending();
+                settle();
+            }, 750);
         }
 
         function step(delta) {
-            var available = track.scrollWidth - track.clientWidth;
-            if (!track.firstElementChild || available <= 1) return;
-            var gap = parseFloat(getComputedStyle(track).columnGap) || 0;
-            var interval = track.firstElementChild.getBoundingClientRect().width + gap;
-            if (!interval) return;
+            if (maxOffset <= 1) return;
 
             finishPending();
-
-            var offset = Math.abs(track.scrollLeft);
+            queueLookahead(null);
+            lookaheadStep = delta;
+            var offset = scrollOffset();
             var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             var behavior = reducedMotion ? 'instant' : 'smooth';
-
             track.style.scrollSnapType = 'none';
 
+            var target;
+            var wrapped = true;
             if (delta < 0 && offset <= 1) {
                 track.insertBefore(track.lastElementChild, track.firstElementChild);
-                track.scrollLeft = direction * interval;
-                void track.offsetWidth;
-                pendingOffset = 0;
-                rafId = window.requestAnimationFrame(function() {
-                    rafId = 0;
-                    track.scrollTo({ left: 0, behavior: behavior });
-                    scheduleSettle(reducedMotion);
-                });
-                return;
-            }
-
-            if (delta > 0 && offset >= available - 1) {
+                cards.unshift(cards.pop());
+                cacheOffsets();
+                track.scrollTo({ left: direction * Math.min(maxOffset, cards[1].start), behavior: 'instant' });
+                target = 0;
+            } else if (delta > 0 && offset >= maxOffset - 1) {
+                var shift = cards[1].start;
                 track.appendChild(track.firstElementChild);
-                var preOffset = Math.max(0, available - interval);
-                track.scrollLeft = preOffset ? direction * preOffset : 0;
-                void track.offsetWidth;
-                pendingOffset = available;
-                rafId = window.requestAnimationFrame(function() {
-                    rafId = 0;
-                    track.scrollTo({ left: direction * available, behavior: behavior });
-                    scheduleSettle(reducedMotion);
-                });
-                return;
+                cards.push(cards.shift());
+                cacheOffsets();
+                track.scrollTo({ left: direction * Math.max(0, offset - shift), behavior: 'instant' });
+                target = maxOffset;
+            } else {
+                wrapped = false;
+                var index = delta > 0 ? firstCardAt(offset + 1) : firstCardAt(offset - 1) - 1;
+                target = Math.min(maxOffset, cards[index]?.start ?? maxOffset);
             }
 
-            var position = Math.round(offset / interval);
-            var target = Math.max(0, Math.min(available, (position + delta) * interval));
+            visibleAt(target).forEach(loadSlideImage);
             pendingOffset = target;
-            track.scrollTo({ left: target ? direction * target : 0, behavior: behavior });
-            scheduleSettle(reducedMotion);
+            function animate() {
+                rafId = 0;
+                track.scrollTo({ left: direction * target, behavior: behavior });
+                scheduleSettle(reducedMotion);
+            }
+            if (wrapped && !reducedMotion) rafId = window.requestAnimationFrame(animate);
+            else animate();
         }
 
         function cancelActiveScroll() {
@@ -1787,6 +1896,8 @@
                 rafId = 0;
             }
             pendingOffset = null;
+            lookaheadStep = 0;
+            queueLookahead(null);
             window.clearTimeout(settleTimer);
             settleTimer = 0;
             track.style.scrollSnapType = '';
@@ -1794,22 +1905,25 @@
 
         previous.addEventListener('click', function() { step(-1); }, listenerOptions);
         next.addEventListener('click', function() { step(1); }, listenerOptions);
-        track.addEventListener('scroll', refresh, Object.assign({ passive: true }, listenerOptions));
+        track.addEventListener('scroll', refreshOnScroll, Object.assign({ passive: true }, listenerOptions));
         track.addEventListener('scrollend', function() {
-            if (!rafId) settle();
+            if (!rafId && (pendingOffset === null || Math.abs(scrollOffset() - pendingOffset) <= 1)) settle();
         }, listenerOptions);
         ['wheel', 'touchstart', 'pointerdown'].forEach(function(ev) {
             track.addEventListener(ev, cancelActiveScroll, Object.assign({ passive: true }, listenerOptions));
         });
 
-        var resizeObserver = new ResizeObserver(refresh);
+        var resizeObserver = new ResizeObserver(measure);
         resizeObserver.observe(track);
         listenerOptions.signal.addEventListener('abort', function() {
             resizeObserver.disconnect();
+            window.cancelAnimationFrame(refreshFrame);
             cancelActiveScroll();
+            horizontalPreviews.disconnect();
+            videoPreviews.disconnect();
         }, { once: true });
 
-        return refresh;
+        return measure;
     }
 
     function initPageWidgets() {

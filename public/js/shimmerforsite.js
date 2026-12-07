@@ -40,11 +40,12 @@
         } else if (media instanceof HTMLVideoElement) {
             var source = media.currentSrc || media.getAttribute('src') || media.querySelector('source[src]');
             var landing = frame.classList.contains('landing-frame');
+            var stagePoster = media.hasAttribute('data-stage-poster') && media.closest('.landing-media-stage');
             var posterUrl = landing && media.getAttribute('poster');
             var ready = landing && !posterUrl ? HTMLMediaElement.HAVE_CURRENT_DATA : HTMLMediaElement.HAVE_METADATA;
             var videoLoading = Boolean(source) && media.readyState < ready && !media.error && (landing || media.preload !== 'none');
 
-            pending = isPosterPending(posterUrl) || videoLoading;
+            pending = !stagePoster && (isPosterPending(posterUrl) || videoLoading);
 
             if (!landing) {
                 if (media.hasAttribute('controls')) {
@@ -117,6 +118,6 @@
         subtree: true,
         childList: true,
         attributes: true,
-        attributeFilter: ['src', 'srcset', 'sizes', 'preload']
+        attributeFilter: ['src', 'srcset', 'sizes', 'preload', 'data-stage-poster']
     });
 })();

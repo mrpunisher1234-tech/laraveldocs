@@ -11,7 +11,7 @@
     src: url('../fonts/vazirmatn/Vazirmatn-Regular.woff2') format('woff2');
     font-weight: 400;
     font-style: normal;
-    font-display: swap;
+    font-display: optional;
 }
 
 @font-face {
@@ -19,7 +19,7 @@
     src: url('../fonts/vazirmatn/Vazirmatn-Medium.woff2') format('woff2');
     font-weight: 500;
     font-style: normal;
-    font-display: swap;
+    font-display: optional;
 }
 
 @font-face {
@@ -27,7 +27,7 @@
     src: url('../fonts/vazirmatn/Vazirmatn-SemiBold.woff2') format('woff2');
     font-weight: 600;
     font-style: normal;
-    font-display: swap;
+    font-display: optional;
 }
 
 @font-face {
@@ -35,19 +35,12 @@
     src: url('../fonts/vazirmatn/Vazirmatn-Bold.woff2') format('woff2');
     font-weight: 700;
     font-style: normal;
-    font-display: swap;
+    font-display: optional;
 }
 
 @font-face {
     font-family: 'Cascadia Code';
     src: local('Cascadia Code'), local('CascadiaCodeRoman'), local('CascadiaCode-Regular');
-}
-
-@font-face {
-    font-family: 'Cascadia Code';
-    src: url('../fonts/cascadia/CascadiaCode-Regular.woff2') format('woff2');
-    unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+200C-200D, U+FB50-FDFF, U+FE70-FEFF;
-    font-display: swap;
 }
 
 
@@ -69,6 +62,7 @@
     --code-bg: #f6f6f7;
     --header-h: 48px;
     --sidebar-w: 280px;
+    --toc-w: 220px;
     --radius: 8px;
     --font-sans: 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif;
     --font-mono: 'Cascadia Code', 'JetBrains Mono', Consolas, 'Courier New', monospace;
@@ -976,6 +970,17 @@ a:hover {
     padding: 0 16px 64px;
 }
 
+@media screen and (min-width: 1024px) {
+    .content-main:has(> .toc) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--toc-w);
+    }
+
+    .content-main > .toc {
+        grid-area: 1 / 2;
+    }
+}
+
 .content-main:focus,
 .content-main:focus-visible {
     outline: none;
@@ -983,13 +988,13 @@ a:hover {
 
 .doc-article> :not(.promo-banner),
 .content-main>.toc,
-.content-main> :is(.landing-hero, .landing-preview) {
+.content-main> :is(.landing-hero, .landing-preview, .landing-details) {
     transition: opacity 0.12s ease;
 }
 
 .content-main.is-navigating .doc-article> :not(.promo-banner),
 .content-main.is-navigating>.toc,
-.content-main.is-navigating> :is(.landing-hero, .landing-preview) {
+.content-main.is-navigating> :is(.landing-hero, .landing-preview, .landing-details) {
     opacity: 0.55;
 }
 
@@ -1283,7 +1288,7 @@ a:hover {
 /* ---------- فهرست «در این صفحه» ---------- */
 
 .toc {
-    width: 220px;
+    width: var(--toc-w);
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
@@ -1302,6 +1307,44 @@ a:hover {
 
 .toc:hover {
     scrollbar-color: var(--border) transparent;
+}
+
+.mobile-doc-back-wrap {
+    display: none;
+    margin-bottom: 14px;
+}
+
+@media (width < 1024px) {
+    .mobile-doc-back-wrap {
+        display: flex;
+        align-items: center;
+    }
+}
+
+.mobile-doc-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--fg);
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    padding: 5px 14px;
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    text-decoration: none;
+    box-sizing: border-box;
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.mobile-doc-back-btn:hover {
+    background: var(--muted);
+    border-color: var(--border);
+    color: var(--fg);
+    text-decoration: none;
 }
 
 .toc-title {
@@ -1980,7 +2023,7 @@ a:hover {
     display: flex;
     align-items: center;
     width: 100%;
-    min-height: 100px;
+    height: 140px;
     margin-bottom: 24px;
     padding: 20px 24px;
     border: 1px solid #2b2d35;
@@ -2005,12 +2048,11 @@ a:hover {
 
 .promo-banner-bg {
     position: absolute;
-    inset-block: 0;
-    inset-inline-start: -46px;
+    inset: 0;
     z-index: -2;
+    width: 100%;
     height: 100%;
-    width: auto;
-    max-width: none;
+    object-fit: cover;
     pointer-events: none;
     border: 0;
     border-radius: 0;
@@ -2065,6 +2107,9 @@ a:hover {
 }
 
 @media (min-width: 768px) {
+    .promo-banner {
+        height: 100px;
+    }
     .promo-banner-bg {
         opacity: 1;
     }
@@ -2091,6 +2136,9 @@ a:hover {
 }
 
 @media (min-width: 1024px) and (max-width: 1366px) {
+    .promo-banner {
+        height: 140px;
+    }
     .promo-banner-inner {
         flex-direction: column;
         gap: 12px;

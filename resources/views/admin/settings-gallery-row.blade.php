@@ -38,6 +38,66 @@
             </label>
         </div>
     </div>
+    @elseif ($kind === 'video')
+    @php
+        $posterUrl = $row['poster_url'] ?? (($row['poster_uploaded'] ?? false) ? '' : ($row['poster'] ?? ''));
+        $posterSideLabels = ['top' => 'بالا', 'right' => 'راست', 'bottom' => 'پایین', 'left' => 'چپ'];
+    @endphp
+    <fieldset class="admin-gallery-row">
+        <legend>تصویر بندانگشتی ویدیوی افقی</legend>
+        <div class="field-row">
+            <div class="field">
+                <label>
+                    فایل تصویر بندانگشتی
+                    <input type="file" name="landing_gallery[{{ $rowId }}][poster_file]" accept="{{ \App\Support\LandingMedia::MIME_TYPES['image'] }}">
+                </label>
+            </div>
+            <div class="field">
+                <label>
+                    نشانی مستقیم تصویر
+                    <input type="text" inputmode="url" name="landing_gallery[{{ $rowId }}][poster_url]" value="{{ is_string($posterUrl) ? $posterUrl : '' }}" placeholder="/images/docs/example.webp" dir="ltr" maxlength="2048">
+                </label>
+            </div>
+        </div>
+        @if (! $isNew && filled($savedPoster ?? null))
+            <div class="field">
+                <img src="{{ asset($savedPoster) }}" alt="پیش‌نمایش تصویر بندانگشتی" width="96" height="54" loading="lazy" style="object-fit: contain;">
+                <label>
+                    <input type="checkbox" name="landing_gallery[{{ $rowId }}][poster_clear]" value="1" @checked(($row['poster_clear'] ?? null) == 1)>
+                    حذف تصویر و تنظیمات آن
+                </label>
+            </div>
+        @endif
+        <div class="field-row">
+            @foreach (['width' => 'عرض', 'height' => 'ارتفاع'] as $dimension => $dimensionLabel)
+                <div class="field">
+                    <label>
+                        {{ $dimensionLabel }} (px)
+                        <input type="number" name="landing_gallery[{{ $rowId }}][poster_{{ $dimension }}]" value="{{ is_numeric($row['poster_'.$dimension] ?? null) ? $row['poster_'.$dimension] : '' }}" min="1" max="2400" step="1" dir="ltr">
+                    </label>
+                </div>
+            @endforeach
+        </div>
+        @foreach (['padding' => ['فاصلهٔ داخلی', 0, 500], 'margin' => ['فاصلهٔ بیرونی', -500, 1000]] as $spacing => [$spacingLabel, $minimum, $maximum])
+            @foreach (array_chunk(\App\Support\LandingMedia::POSTER_SIDES, 2) as $sides)
+                <div class="field-row">
+                    @foreach ($sides as $side)
+                        @php
+                            $spacingKey = 'poster_'.$spacing;
+                            $field = $spacingKey.'_'.$side;
+                            $value = $row[$field] ?? $row[$spacingKey][$side] ?? null;
+                        @endphp
+                        <div class="field">
+                            <label>
+                                {{ $spacingLabel }} {{ $posterSideLabels[$side] }} (px)
+                                <input type="number" name="landing_gallery[{{ $rowId }}][{{ $field }}]" value="{{ is_numeric($value) ? $value : '' }}" min="{{ $minimum }}" max="{{ $maximum }}" step="1" dir="ltr">
+                            </label>
+                        </div>
+                    @endforeach
+                </div>
+            @endforeach
+        @endforeach
+    </fieldset>
     @endif
     @if ($isNew)
         <button type="button" class="btn btn-sm btn-danger" data-gallery-remove>لغو افزودن</button>

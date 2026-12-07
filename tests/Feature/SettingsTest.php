@@ -209,7 +209,10 @@ class SettingsTest extends TestCase
             ->assertDontSee('data-gallery-count', false);
 
         Setting::put(LandingMedia::key('video'), '/videos/existing.mp4');
-        $this->put($endpoint, ['landing_caption' => ['catalog' => 'عکس صفحه نخست', 'video' => 'راهنمای Flutter & WooCommerce']])
+        $this->put($endpoint, [
+            'landing_caption' => ['catalog' => 'عکس صفحه نخست', 'video' => 'راهنمای Flutter & WooCommerce'],
+            'landing_alt' => ['video' => 'ویدیوی مرور دسته‌بندی‌ها و سبد خرید'],
+        ])
             ->assertSessionHasNoErrors()->assertRedirect(route('admin.settings.landing-media.edit').'#landing-media-settings');
 
         $this->get(route('admin.settings.landing-media.edit'))->assertOk()
@@ -218,6 +221,7 @@ class SettingsTest extends TestCase
         $this->get(route('home'))->assertOk()
             ->assertSee('dir="auto">راهنمای Flutter &amp; WooCommerce</p>', false)
             ->assertSee('data-caption="عکس صفحه نخست"', false)
+            ->assertSee('aria-label="ویدیوی مرور دسته‌بندی‌ها و سبد خرید"', false)
             ->assertSee('/videos/existing.mp4', false);
         $partial = $this->get(route('home'), ['X-Docs-Partial' => '1'])->assertOk()->json('html');
         $this->assertStringContainsString('dir="auto">راهنمای Flutter &amp; WooCommerce</p>', $partial);
@@ -281,13 +285,13 @@ class SettingsTest extends TestCase
         $this->assertStringStartsWith('/videos/landing-gallery-', $videoUrl);
         $disk->assertExists(ltrim($uploadedUrl, '/'));
 
-        $this->get(route('home'))->assertOk()
-            ->assertSeeInOrder(['/landing/store-demo.mp4', '/landing/product.webp', $uploadedUrl, $externalUrl, $videoUrl, '/images/docs/existing.webp'], false)
+        $home = $this->get(route('home'))->assertOk()
             ->assertSee('data-link="'.$destination.'"', false)
             ->assertSee('href="'.$externalUrl.'" data-image-lightbox', false)
             ->assertSee('alt="نمای فروشگاه"', false)
             ->assertSee('data-caption="عکس راهنمای خرید"', false)
             ->assertSee('data-caption="فیلم خرید دوم"', false);
+        $this->assertLandingSlideOrder($home->getContent(), ['/landing/store-demo.mp4', '/landing/product.webp', $uploadedUrl, $externalUrl, $videoUrl, '/images/docs/existing.webp']);
         $partial = $this->get(route('home'), ['X-Docs-Partial' => '1'])->assertOk()->json('html');
         $this->assertStringContainsString($uploadedUrl, $partial);
         $this->assertStringContainsString($externalUrl, $partial);
@@ -330,6 +334,55 @@ class SettingsTest extends TestCase
         }
         $this->assertSame('1', Setting::get('downloads_cloud_enabled'));
         $this->assertSame('/images/docs/existing.webp', Setting::get(LandingMedia::key('catalog')));
+    }
+
+    public function test_landing_media_replacement_and_reset_delete_superseded_uploads(): void
+    {
+        $this->actingAs($this->makeUser());
+        $endpoint = route('admin.settings.landing-media.update');
+        $publicPath = public_path();
+        $disk = Storage::fake('public');
+        $existingVideo = '/videos/existing.mp4';
+        $disk->put(ltrim($existingVideo, '/'), 'linked video');
+        $this->app->usePublicPath($disk->path(''));
+
+        try {
+            $this->put($endpoint, [
+                'landing_media' => ['catalog' => UploadedFile::fake()->image('catalog.png')],
+                'landing_gallery_complete' => '1',
+                'landing_gallery' => ['new-1' => ['kind' => 'video', 'file' => UploadedFile::fake()->create('demo.mp4', 2, 'video/mp4')]],
+            ])->assertSessionHasNoErrors()->assertSessionHas('success');
+            $originalImage = Setting::get(LandingMedia::key('catalog'));
+            $gallery = LandingMedia::gallery();
+            $id = array_key_first($gallery);
+            $originalVideo = LandingMedia::gallerySource($gallery[$id]);
+            $disk->assertExists([ltrim($originalImage, '/'), ltrim($originalVideo, '/')]);
+
+            $this->put($endpoint, [
+                'landing_media' => ['catalog' => UploadedFile::fake()->image('updated.png')],
+                'landing_gallery_complete' => '1',
+                'landing_gallery' => [$id => ['file' => UploadedFile::fake()->create('updated.mp4', 2, 'video/mp4')]],
+            ])->assertSessionHasNoErrors()->assertSessionHas('success');
+            $updatedImage = Setting::get(LandingMedia::key('catalog'));
+            $updatedVideo = LandingMedia::gallerySource(LandingMedia::gallery()[$id]);
+            $disk->assertMissing([ltrim($originalImage, '/'), ltrim($originalVideo, '/')]);
+            $disk->assertExists([ltrim($updatedImage, '/'), ltrim($updatedVideo, '/')]);
+
+            $this->put($endpoint, [
+                'landing_reset' => ['catalog' => '1'],
+                'landing_gallery_complete' => '1',
+                'landing_gallery' => [$id => ['source_url' => $existingVideo]],
+            ])->assertSessionHasNoErrors()->assertSessionHas('success');
+            $this->assertNull(Setting::get(LandingMedia::key('catalog')));
+            $this->assertSame($existingVideo, LandingMedia::gallerySource(LandingMedia::gallery()[$id]));
+            $disk->assertMissing([ltrim($updatedImage, '/'), ltrim($updatedVideo, '/')]);
+            $disk->assertExists(ltrim($existingVideo, '/'));
+
+            $this->delete(route('admin.settings.landing-media.destroy', ['item' => $id]))->assertSessionHas('success');
+            $disk->assertExists(ltrim($existingVideo, '/'));
+        } finally {
+            $this->app->usePublicPath($publicPath);
+        }
     }
 
     public function test_admin_can_delete_custom_landing_slots_and_unshared_uploads(): void
@@ -492,7 +545,7 @@ class SettingsTest extends TestCase
         ]);
         LandingMedia::saveItem($video, ['kind' => 'video', 'source_url' => '/landing/store-demo.mp4', 'caption' => 'ویدیوی گالری']);
 
-        $this->get(route('home'))->assertSee('data-gallery-position="current" data-caption="ویدیوی صفحه فلاتر"', false);
+        $this->assertLandingSlideOrder($this->get(route('home'))->assertOk()->getContent(), ['data-caption="ویدیوی صفحه فلاتر"', 'data-caption="عکس دوم"']);
 
         $order = ['gallery-'.$image, 'gallery-'.$video, 'slot-catalog', 'slot-product', 'slot-video'];
         $this->from($tab)->put($endpoint, ['landing_order' => array_slice($order, 1)])
@@ -502,18 +555,125 @@ class SettingsTest extends TestCase
         $this->put($endpoint, ['landing_order' => $order])->assertRedirect($tab.'#landing-media-order')->assertSessionHasNoErrors();
         $this->get($tab)->assertSeeInOrder(array_map(fn ($id) => 'data-media-order-item="'.$id.'"', $order), false);
 
-        $this->get(route('home'))->assertOk()
-            ->assertSee('data-gallery-position="current" data-caption="تصویر گالری"', false)
-            ->assertSeeInOrder(['data-caption="تصویر گالری"', 'data-caption="ویدیوی گالری"', 'data-caption="عکس اول"'], false)
+        $home = $this->get(route('home'))->assertOk()
+            ->assertSeeInOrder(['data-portrait-track', 'data-caption="تصویر گالری"'], false)
             ->assertSee('href="https://example.com/details"', false);
+        $this->assertLandingSlideOrder($home->getContent(), ['data-caption="تصویر گالری"', 'data-caption="ویدیوی گالری"', 'data-caption="عکس اول"']);
         $partial = $this->get(route('home'), ['X-Docs-Partial' => '1'])->assertOk()->json('html');
-        $this->assertStringContainsString('data-gallery-position="current" data-caption="تصویر گالری"', $partial);
+        $this->assertLandingSlideOrder($partial, ['data-caption="تصویر گالری"', 'data-caption="ویدیوی گالری"', 'data-caption="عکس اول"']);
 
         $this->delete(route('admin.settings.landing-media.destroy', ['item' => $image]))->assertRedirect();
         $newImage = 'bd18a192-7c20-40cc-a18a-93acc864699e';
         LandingMedia::saveItem($newImage, ['kind' => 'image', 'source_url' => '/landing/product.webp']);
         $this->assertSame([...array_slice($order, 1), 'gallery-'.$newImage], array_keys(LandingMedia::slides(LandingMedia::slots())));
-        $this->get(route('home'))->assertSee('data-gallery-position="current" data-caption="ویدیوی گالری"', false);
+        $this->assertLandingSlideOrder($this->get(route('home'))->assertOk()->getContent(), ['data-caption="ویدیوی گالری"', 'data-caption="عکس اول"']);
+    }
+
+    public function test_gallery_video_thumbnail_upload_preserves_video_and_cleans_up_replaced_files(): void
+    {
+        $this->actingAs($this->makeUser());
+        $publicPath = public_path();
+        $disk = Storage::fake('public');
+        $this->app->usePublicPath($disk->path(''));
+        $save = fn (string $id, array $row) => $this->put(route('admin.settings.landing-media.update'), [
+            'landing_gallery_complete' => '1',
+            'landing_gallery' => [$id => $row],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        try {
+            $save('new-1', [
+                'kind' => 'video',
+                'file' => UploadedFile::fake()->create('demo.mp4', 2, 'video/mp4'),
+                'poster_file' => UploadedFile::fake()->image('poster.png', 300, 2600),
+                'poster_width' => '300',
+                'poster_height' => '600',
+                'poster_padding_top' => '12',
+                'poster_padding_right' => '0',
+                'poster_margin_top' => '-45',
+                'poster_margin_left' => '16',
+            ]);
+            $gallery = LandingMedia::gallery();
+            $id = array_key_first($gallery);
+            $item = $gallery[$id];
+            $video = LandingMedia::gallerySource($item);
+            $poster = $item['poster'];
+            $this->assertStringStartsWith('/images/docs/landing-poster-', $poster);
+            $disk->assertExists(ltrim($poster, '/'));
+            $this->assertSame(300, $item['poster_width']);
+            $this->assertSame(600, $item['poster_height']);
+            $this->assertSame(['top' => 12, 'right' => 0, 'bottom' => null, 'left' => null], $item['poster_padding']);
+            $this->assertSame(['top' => -45, 'right' => null, 'bottom' => null, 'left' => 16], $item['poster_margin']);
+
+            $this->app->usePublicPath($publicPath);
+            $this->get(route('admin.settings.landing-media.edit'))->assertOk()
+                ->assertSee('name="landing_gallery[__row__][poster_file]"', false)
+                ->assertSee('name="landing_gallery['.$id.'][poster_clear]" value="1"', false)
+                ->assertSee('src="'.asset($poster).'"', false);
+            $this->app->usePublicPath($disk->path(''));
+
+            $save($id, ['caption' => 'Updated', 'poster_url' => '']);
+            $this->assertSame(array_replace($item, ['caption' => 'Updated']), LandingMedia::gallery()[$id]);
+
+            $save($id, ['poster_file' => UploadedFile::fake()->image('replacement.png'), 'poster_margin_right' => '20']);
+            $updated = LandingMedia::gallery()[$id];
+            $replacement = $updated['poster'];
+            $disk->assertMissing(ltrim($poster, '/'));
+            $disk->assertExists(ltrim($replacement, '/'));
+            $this->assertSame($video, LandingMedia::gallerySource($updated));
+            $this->assertSame(600, $updated['poster_height']);
+            $this->assertSame(['top' => -45, 'right' => 20, 'bottom' => null, 'left' => 16], $updated['poster_margin']);
+
+            $save($id, ['poster_clear' => '1', 'poster_width' => '300']);
+            $cleared = LandingMedia::gallery()[$id];
+            $disk->assertMissing(ltrim($replacement, '/'));
+            $this->assertNull($cleared['poster']);
+            $this->assertNull($cleared['poster_width']);
+            $this->assertSame($video, LandingMedia::gallerySource($cleared));
+
+            $save($id, ['poster_file' => UploadedFile::fake()->image('delete.png')]);
+            $finalPoster = LandingMedia::gallery()[$id]['poster'];
+            $this->delete(route('admin.settings.landing-media.destroy', ['item' => $id]))->assertSessionHas('success');
+            $disk->assertMissing([ltrim($finalPoster, '/'), ltrim($video, '/')]);
+            $this->assertSame([], LandingMedia::gallery());
+        } finally {
+            $this->app->usePublicPath($publicPath);
+        }
+    }
+
+    public function test_gallery_thumbnail_urls_are_validated_and_never_owned(): void
+    {
+        $this->actingAs($this->makeUser());
+        $publicPath = public_path();
+        $disk = Storage::fake('public');
+        $local = '/images/docs/landing-poster-66b5d6ee-a9b8-423b-9841-4e146134b7f2.png';
+        $remote = 'http://example.com/video-thumbnail.png';
+        $disk->put(ltrim($local, '/'), 'existing file');
+        $this->app->usePublicPath($disk->path(''));
+        $save = fn (string $id, array $row) => $this->put(route('admin.settings.landing-media.update'), [
+            'landing_gallery_complete' => '1',
+            'landing_gallery' => [$id => $row],
+        ]);
+
+        try {
+            $save('new-1', ['kind' => 'video', 'source_url' => 'https://example.com/demo.mp4', 'poster_url' => url($local)])
+                ->assertSessionHasNoErrors();
+            $id = array_key_first(LandingMedia::gallery());
+            $this->assertSame($local, LandingMedia::gallery()[$id]['poster']);
+
+            $save($id, ['poster_url' => 'javascript:alert(1)'])->assertSessionHasErrors('landing_gallery.'.$id.'.poster_url');
+            $save($id, ['poster_width' => '2401', 'poster_padding_left' => '-1', 'poster_margin_bottom' => '-501'])
+                ->assertSessionHasErrors(['landing_gallery.'.$id.'.poster_width', 'landing_gallery.'.$id.'.poster_padding_left', 'landing_gallery.'.$id.'.poster_margin_bottom']);
+            $save('new-2', ['kind' => 'image', 'poster_url' => $local])->assertSessionHasErrors('landing_gallery.new-2.poster_url');
+
+            $save($id, ['poster_url' => $remote])->assertSessionHasNoErrors();
+            $this->assertSame($remote, LandingMedia::gallery()[$id]['poster']);
+            $disk->assertExists(ltrim($local, '/'));
+            $save($id, ['poster_url' => $local])->assertSessionHasNoErrors();
+            $this->delete(route('admin.settings.landing-media.destroy', ['item' => $id]))->assertSessionHas('success');
+            $disk->assertExists(ltrim($local, '/'));
+        } finally {
+            $this->app->usePublicPath($publicPath);
+        }
     }
 
     public function test_landing_gallery_rejects_incomplete_or_invalid_rows(): void
@@ -590,6 +750,21 @@ class SettingsTest extends TestCase
             ->assertSee('class="download-btn" id="cookieAccept"', false)
             ->assertSee('class="download-btn" id="cookieDecline"', false)
             ->assertSee('border: 1px solid var(--border-important, #27272a);', false);
+    }
+
+    private function assertLandingSlideOrder(string $html, array $expected): void
+    {
+        preg_match_all('/<figure class="landing-slide"[^>]*data-gallery-order="(\d+)"[^>]*>.*?<\/figure>/s', $html, $matches, PREG_SET_ORDER);
+        $slides = array_column($matches, 0, 1);
+        ksort($slides);
+        $ordered = implode("\n", $slides);
+
+        $offset = 0;
+        foreach ($expected as $fragment) {
+            $position = strpos($ordered, $fragment, $offset);
+            $this->assertNotFalse($position, 'Expected landing slide fragment in order: '.$fragment);
+            $offset = $position + strlen($fragment);
+        }
     }
 
     private function makeUser(): User

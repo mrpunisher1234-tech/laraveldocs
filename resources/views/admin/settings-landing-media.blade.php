@@ -60,6 +60,11 @@
                        value="{{ is_string($link) ? $link : '' }}" placeholder="https://example.com/page" dir="ltr" maxlength="2048">
             </div>
         </div>
+        <div class="field">
+            <label for="landing-alt-{{ $slot }}">توضیح رسانه برای صفحه‌خوان (برای فایل سفارشی)</label>
+            <input type="text" id="landing-alt-{{ $slot }}" name="landing_alt[{{ $slot }}]"
+                   value="{{ old('landing_alt.'.$slot, $media['alt_override']) }}" maxlength="160" dir="auto">
+        </div>
     </fieldset>
     @endforeach
     <div class="form-actions">

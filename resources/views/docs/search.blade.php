@@ -1,9 +1,4 @@
 @extends('layouts.docs')
-@section('robots', 'noindex, nofollow')
-
-@section('title', 'جستجو')
-@section('description', 'جستجو در راهنمای ' . config('docs.name'))
-
 @section('content')
 <article class="doc-article">
     <div class="doc-meta-row">

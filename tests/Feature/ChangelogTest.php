@@ -21,6 +21,8 @@ class ChangelogTest extends TestCase
 
     public function test_changelog_page_renders_with_header_tabs_and_first_page(): void
     {
+        $this->seedHistoricalReleases();
+
         $response = $this->get(route('changelog.index'));
 
         $response->assertOk()
@@ -65,6 +67,8 @@ class ChangelogTest extends TestCase
 
     public function test_changelog_json_endpoint_returns_next_batch_and_has_more(): void
     {
+        $this->seedHistoricalReleases();
+
         $response = $this->get(route('changelog.index', ['page' => 2]), [
             'X-Requested-With' => 'XMLHttpRequest',
             'Accept' => 'application/json',
@@ -109,7 +113,9 @@ class ChangelogTest extends TestCase
 
     public function test_api_search_includes_matching_changelog_releases_and_version_query_loads_target(): void
     {
-        $search = $this->getJson(route('docs.api-search', ['q' => 'تایمر']))
+        $this->seedHistoricalReleases();
+
+        $search = $this->getJson(route('docs.api-search', ['q' => 'تایمر آزمایشی کمپین']))
             ->assertOk()
             ->json('results');
 
@@ -192,6 +198,12 @@ class ChangelogTest extends TestCase
 
     public function test_api_search_matches_full_sentences_with_bold_or_inline_code(): void
     {
+        Changelog::where('version', '1.0.0')->update(['content' => <<<'MD'
+انتشار **نسخه پایدار و رسمی** اپ ساز وردپرس برای ویندوز، مک و لینوکس
+
+پشتیبانی کامل از ساخت خروجی نهایی `APK` و `AAB` آماده انتشار در کافه‌بازار، مایکت و گوگل‌پلی
+MD]);
+
         $boldQuery = 'انتشار نسخه پایدار و رسمی اپ ساز وردپرس برای ویندوز، مک و لینوکس';
         $boldMatch = collect($this->getJson(route('docs.api-search', ['q' => $boldQuery]))->assertOk()->json('results'))
             ->firstWhere('group', 'تغییرات نسخه');
@@ -202,6 +214,21 @@ class ChangelogTest extends TestCase
             ->firstWhere('group', 'تغییرات نسخه');
         $this->assertNotNull($codeMatch);
         $this->assertStringContainsString('version=1.0.0', $codeMatch['url']);
+    }
+
+    private function seedHistoricalReleases(): void
+    {
+        $releasedAt = Changelog::where('version', '1.0.0')->firstOrFail()->released_at->copy();
+
+        foreach (['0.9.0', '0.8.0', '0.6.5', '0.3.2', '0.1.0', '0.0.1'] as $version) {
+            Changelog::create([
+                'version' => $version,
+                'title' => 'نسخه '.$version,
+                'released_at' => $releasedAt->subDay()->toDateString(),
+                'content' => $version === '0.8.0' ? 'افزودن تایمر آزمایشی کمپین' : 'تغییرات نسخه '.$version,
+                'is_published' => true,
+            ]);
+        }
     }
 
     private function makeUser(): User

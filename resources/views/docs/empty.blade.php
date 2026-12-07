@@ -1,7 +1,5 @@
 @extends('layouts.docs')
 
-@section('title', 'مستندات')
-
 @section('content')
 <article class="doc-article">
     <h1 class="doc-h1">هنوز صفحه‌ای منتشر نشده است</h1>

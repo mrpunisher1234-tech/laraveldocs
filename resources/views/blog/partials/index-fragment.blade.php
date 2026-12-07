@@ -2,7 +2,7 @@
     <a @if (! empty($promoBannerUrl)) href="{{ $promoBannerUrl }}" target="_blank" rel="noopener noreferrer" @else aria-disabled="true" @endif
        class="promo-banner"
        aria-label="خرید افزونه وردپرس به اپلیکیشن موبایل از سایت راست‌چین">
-        <img src="{{ asset('images/bg.png') }}" alt="" class="promo-banner-bg" aria-hidden="true">
+        <img src="{{ asset('images/bg.png') }}" alt="" width="940" height="340" class="promo-banner-bg" aria-hidden="true">
         <span class="promo-banner-overlay" aria-hidden="true"></span>
         <span class="promo-banner-inner">
             <span class="promo-banner-text">خرید افزونه وردپرس به اپلیکیشن موبایل از سایت راست‌چین</span>
@@ -57,9 +57,12 @@
             @foreach ($posts as $post)
 <article class="blog-card">
                 <a href="{{ route('blog.show', ['post' => $post->slug]) }}" class="blog-card-link">
-                    @if (! empty($post->cover_image))
+                    @php
+                        $coverImage = \App\Support\PageSeo::imageUrl($post->cover_image);
+                    @endphp
+                    @if ($coverImage)
                         <div class="blog-card-cover" data-media-frame>
-                            <img src="{{ $post->cover_image }}" alt="{{ $post->title }}" loading="lazy" decoding="async">
+                            <img src="{{ $coverImage }}" alt="" aria-hidden="true" loading="lazy" decoding="async">
                         </div>
                     @endif
 

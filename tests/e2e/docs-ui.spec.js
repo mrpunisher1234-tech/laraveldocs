@@ -170,6 +170,33 @@ test('home swaps fade the content without dimming the promo banner', async ({ pa
     }
 });
 
+test('landing info panels fade with the showcase during navigation', async ({ page }) => {
+    await page.goto('/');
+
+    const details = page.locator('.landing-details');
+    const docsLink = page.locator('[data-header-tab=nav]');
+    const href = await docsLink.evaluate((element) => element.href);
+    let releaseRequest;
+    const heldRequest = new Promise((resolve) => { releaseRequest = resolve; });
+    await page.route(href, async (route) => {
+        await heldRequest;
+        await route.continue();
+    }, { times: 1 });
+
+    try {
+        await expect(details).toHaveCSS('opacity', '1');
+        await docsLink.click();
+        await expect(page.locator('.landing-preview')).toHaveCSS('opacity', '0.55');
+        await expect(details).toHaveCSS('opacity', '0.55');
+    } finally {
+        releaseRequest();
+    }
+
+    await expect(page.locator('.doc-h1')).toBeVisible();
+    await page.locator('[data-header-tab=home]').click();
+    await expect(details).toHaveCSS('opacity', '1');
+});
+
 test('mobile homepage keeps its hamburger and search button on screen', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
     await page.goto('/');
@@ -210,6 +237,50 @@ test('going back to home closes an open mobile drawer', async ({ page }) => {
     await expect(page.locator('#sidebar')).toBeHidden();
     await expect(menu).toHaveAttribute('aria-expanded', 'false');
     await expect(overlay).not.toHaveClass(/open/);
+});
+
+test('landing renders the portrait layout before gallery JavaScript loads', async ({ page }) => {
+    let releaseScript;
+    const heldScript = new Promise((resolve) => { releaseScript = resolve; });
+    await page.route('**/js/docs.js?*', async (route) => {
+        await heldScript;
+        await route.continue();
+    });
+
+    const showcase = page.locator('[data-landing-showcases]');
+    const details = page.locator('.landing-details');
+    let initialTop;
+    try {
+        await page.goto('/', { waitUntil: 'commit' });
+        await expect(showcase.locator('[data-portrait-gallery]')).toBeVisible();
+        await expect(details).toBeVisible();
+        await expect(showcase).not.toHaveAttribute('data-ready', 'true');
+        await page.evaluate(() => document.fonts.ready);
+        initialTop = await details.evaluate((element) => element.getBoundingClientRect().top);
+    } finally {
+        releaseScript();
+    }
+
+    await expect(showcase).toHaveAttribute('data-ready', 'true');
+    await expect.poll(() => details.evaluate((element) => element.getBoundingClientRect().top)).toBe(initialTop);
+});
+
+test('the development server streams video byte ranges', async ({ request }) => {
+    const media = '/landing/store-demo.mp4';
+    const head = await request.head(media);
+    expect(head.status()).toBe(200);
+    const length = Number(head.headers()['content-length']);
+    expect(length).toBeGreaterThan(64);
+
+    const response = await request.get(media, { headers: { Range: 'bytes=0-63' } });
+    expect(response.status()).toBe(206);
+    expect(response.headers()).toMatchObject({
+        'accept-ranges': 'bytes',
+        'content-range': `bytes 0-63/${length}`,
+        'content-length': '64',
+        'content-type': 'video/mp4',
+    });
+    expect(await response.body()).toHaveLength(64);
 });
 
 test('landing keeps the landscape video and caption above the divider', async ({ page }, testInfo) => {

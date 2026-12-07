@@ -2,7 +2,7 @@
     <a @if (! empty($promoBannerUrl)) href="{{ $promoBannerUrl }}" target="_blank" rel="noopener noreferrer" @else aria-disabled="true" @endif
        class="promo-banner"
        aria-label="خرید افزونه وردپرس به اپلیکیشن موبایل از سایت راست‌چین">
-        <img src="{{ asset('images/bg.png') }}" alt="" class="promo-banner-bg" aria-hidden="true">
+        <img src="{{ asset('images/bg.png') }}" alt="" width="940" height="340" class="promo-banner-bg" aria-hidden="true">
         <span class="promo-banner-overlay" aria-hidden="true"></span>
         <span class="promo-banner-inner">
             <span class="promo-banner-text">خرید افزونه وردپرس به اپلیکیشن موبایل از سایت راست‌چین</span>
@@ -40,9 +40,9 @@
             <p class="blog-post-summary">{{ $post->summary }}</p>
         @endif
 
-        @if (! empty($post->cover_image))
+        @if ($coverImage)
             <div class="blog-post-cover" data-media-frame>
-                <img src="{{ $post->cover_image }}" alt="{{ $post->title }}" decoding="async">
+                <img src="{{ $coverImage }}" alt="{{ $post->title }}" decoding="async">
             </div>
         @endif
     </header>

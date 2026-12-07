@@ -2,11 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Models\BlogPost;
 use App\Models\DocGroup;
 use App\Models\DocPage;
 use App\Models\Setting;
+use App\Support\LandingMedia;
 use Database\Seeders\DocsSeeder;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class SeoTest extends TestCase
@@ -23,7 +28,7 @@ class SeoTest extends TestCase
     {
         $response = $this->get('/robots.txt');
 
-        $response->assertOk();
+        $response->assertOk()->assertHeader('Content-Type', 'text/plain; charset=UTF-8');
         $response->assertSee('Allow: /', false);
         $this->assertStringContainsString('Disallow: /admin', $response->getContent());
         $this->assertStringContainsString('Disallow: /admin/', $response->getContent());
@@ -50,6 +55,8 @@ class SeoTest extends TestCase
         }
 
         $response->assertSee(route('changelog.index'), false);
+        $response->assertDontSee('<loc>'.route('docs.search').'</loc>', false);
+        $response->assertDontSee('<loc>'.route('admin.login').'</loc>', false);
     }
 
     public function test_sitemap_ignores_unpublished_pages(): void
@@ -66,6 +73,14 @@ class SeoTest extends TestCase
         $this->get('/search?q=test')
             ->assertOk()
             ->assertSee('<meta name="robots" content="noindex, nofollow">', false);
+
+        $this->get('/blog?q=test')
+            ->assertOk()
+            ->assertSee('<meta name="robots" content="noindex, nofollow">', false);
+
+        $this->get('/admin/login')
+            ->assertOk()
+            ->assertSee('<meta name="robots" content="noindex,nofollow">', false);
     }
 
     public function test_home_is_an_indexable_landing_page_on_the_public_domain(): void
@@ -80,7 +95,15 @@ class SeoTest extends TestCase
             ->assertSee('data-header-tab="home"', false)
             ->assertSee('aria-controls="sidebar"', false)
             ->assertSeeText('از اینجا شروع کنید')
-            ->assertSeeText('فروشگاه وردپرسی‌تان را به اپلیکیشن تبدیل کنید')
+            ->assertSee('<h1 id="landing-title">سایت وردپرسی‌تان را به اپلیکیشن موبایل تبدیل کنید</h1>', false)
+            ->assertSeeText('وب‌ویو برای همهٔ سایت‌های وردپرسی')
+            ->assertSeeText('نیتیو اختصاصی برای ووکامرس')
+            ->assertSeeText('گوگل‌پلی (Google Play)')
+            ->assertSeeText('اپ‌استور اپل (Apple App Store)')
+            ->assertSeeText('سیب‌اپ (SibApp)')
+            ->assertSeeText('کافه‌بازار (Cafe Bazaar)')
+            ->assertSeeText('مایکت (Myket)')
+            ->assertSeeText('فایل سیب‌اپ آمادهٔ ارسال به اپ‌استور اپل نیست')
             ->assertSee('/landing/store-demo.mp4', false)
             ->assertSee('href="'.$origin.'/docs"', false)
             ->assertDontSee('class="landing-banner"', false)
@@ -145,12 +168,150 @@ class SeoTest extends TestCase
         $this->assertStringContainsString('"inLanguage":"fa-IR"', $response->getContent());
     }
 
-    public function test_layout_renders_website_and_software_application_json_ld(): void
+    public function test_landing_json_ld_describes_the_product_and_matches_the_visible_faq(): void
     {
-        $this->get(route('docs.page', ['group' => 'start', 'page' => 'introduction']))
-            ->assertOk()
-            ->assertSee('"@type":"WebSite"', false)
-            ->assertSee('"@type":"SoftwareApplication"', false)
-            ->assertSee('"applicationCategory":"DeveloperApplication"', false);
+        $xpath = $this->xpath($this->get(route('home'))->assertOk());
+        $schema = $this->structuredData($xpath);
+        $this->assertSame(['WebSite', 'Organization', 'SoftwareApplication', 'FAQPage'], array_keys($schema));
+
+        $software = $schema['SoftwareApplication'];
+        $this->assertSame('DeveloperApplication', $software['applicationCategory']);
+        $this->assertSame('Android, iOS, Windows, macOS, Linux', $software['operatingSystem']);
+        $this->assertSame('fa-IR', $software['inLanguage']);
+        $this->assertSame($schema['Organization']['@id'], $software['publisher']['@id']);
+        $this->assertSame(route('home'), $schema['WebSite']['url']);
+        $this->assertSame(asset('app-icon.png'), $schema['Organization']['logo']);
+        $features = implode(' ', $software['featureList']);
+        foreach (['WebView', 'Native', 'Android keystore', 'APK', 'AAB', 'IPA', 'Google Play', 'Apple App Store', 'SibApp', 'Cafe Bazaar', 'Myket', 'پرداخت درون‌برنامه‌ای کافه‌بازار', 'OTP SMS'] as $feature) {
+            $this->assertStringContainsString($feature, $features);
+        }
+
+        $faq = $schema['FAQPage'];
+        $this->assertSame('fa-IR', $faq['inLanguage']);
+        $this->assertCount(5, $faq['mainEntity']);
+        $visibleFaq = [];
+        foreach ($xpath->query('//*[@aria-labelledby="landing-faq-title"]//*[@class="landing-faq-item"]') as $item) {
+            $visibleFaq[] = [
+                '@type' => 'Question',
+                'name' => $xpath->evaluate('string(h3)', $item),
+                'acceptedAnswer' => [
+                    '@type' => 'Answer',
+                    'text' => $xpath->evaluate('string(p)', $item),
+                ],
+            ];
+        }
+        $this->assertSame($visibleFaq, $faq['mainEntity']);
+
+        $partial = $this->get(route('home'), ['X-Docs-Partial' => '1'])->assertOk();
+        $this->assertSame(array_values($schema), array_map(fn (string $node) => json_decode($node, true, flags: JSON_THROW_ON_ERROR), $partial->json('jsonld')));
+    }
+
+    public function test_public_metadata_is_complete_and_matches_soft_navigation(): void
+    {
+        $post = BlogPost::create([
+            'title' => 'راهنمای انتشار در گوگل‌پلی',
+            'slug' => 'google-play-guide',
+            'summary' => 'آموزش انتشار اپلیکیشن اندروید',
+            'content' => 'متن راهنما',
+            'category' => 'انتشار',
+            'cover_image' => '/landing/catalog.webp',
+            'is_published' => true,
+            'published_at' => now()->subDay(),
+        ]);
+        $fallback = asset('app-icon.png');
+        $postUrl = route('blog.show', ['post' => $post->slug]);
+        $coverUrl = url($post->cover_image);
+        $categoryPage = route('blog.index', ['category' => $post->category, 'page' => 2]);
+        $pages = [
+            [route('home'), 'website', $fallback],
+            [route('docs.page', ['group' => 'start', 'page' => 'introduction']), 'article', $fallback],
+            [route('blog.index'), 'website', $fallback],
+            [$categoryPage, 'website', $fallback],
+            [$postUrl, 'article', $coverUrl],
+            [route('changelog.index'), 'website', $fallback],
+        ];
+
+        foreach ($pages as [$url, $type, $image]) {
+            $xpath = $this->xpath($this->get($url)->assertOk());
+            $title = $xpath->evaluate('string(/html/head/title)');
+            $description = $xpath->evaluate('string(//meta[@name="description"]/@content)');
+            $this->assertNotSame('', $title, $url);
+            $this->assertNotSame('', $description, $url);
+            $this->assertSame($url, $xpath->evaluate('string(//link[@rel="canonical"]/@href)'));
+            $this->assertSame($url, $xpath->evaluate('string(//meta[@property="og:url"]/@content)'));
+            $this->assertSame($type, $xpath->evaluate('string(//meta[@property="og:type"]/@content)'));
+            $this->assertSame('fa_IR', $xpath->evaluate('string(//meta[@property="og:locale"]/@content)'));
+            $this->assertSame(config('docs.name'), $xpath->evaluate('string(//meta[@property="og:site_name"]/@content)'));
+            $twitterCard = $image === $fallback ? 'summary' : 'summary_large_image';
+            $this->assertSame($twitterCard, $xpath->evaluate('string(//meta[@name="twitter:card"]/@content)'));
+            $this->assertSame($image, filter_var($image, FILTER_VALIDATE_URL));
+            foreach (['title' => $title, 'description' => $description, 'image' => $image] as $suffix => $value) {
+                $this->assertSame($value, $xpath->evaluate('string(//meta[@property="og:'.$suffix.'"]/@content)'));
+                $this->assertSame($value, $xpath->evaluate('string(//meta[@name="twitter:'.$suffix.'"]/@content)'));
+            }
+
+            $this->get($url, ['X-Docs-Partial' => '1'])->assertOk()
+                ->assertJsonPath('title', $title)
+                ->assertJsonPath('description', $description)
+                ->assertJsonPath('canonical', $url)
+                ->assertJsonPath('og_type', $type)
+                ->assertJsonPath('og_image', $image)
+                ->assertJsonPath('twitter_card', $twitterCard);
+        }
+
+        $schema = $this->structuredData($this->xpath($this->get($postUrl)));
+        $this->assertSame($coverUrl, $schema['BlogPosting']['image']);
+        $post->update(['cover_image' => null]);
+        $this->get($postUrl)->assertOk()->assertSee('<meta property="og:image" content="'.$fallback.'">', false);
+    }
+
+    public function test_landing_showcase_images_have_useful_distinct_alternatives(): void
+    {
+        LandingMedia::saveItem('captioned', ['kind' => 'image', 'source_url' => '/images/captioned.png', 'alt' => '  ', 'caption' => 'صفحهٔ سبد خرید اپ']);
+        LandingMedia::saveItem('described', ['kind' => 'image', 'source_url' => '/images/described.png', 'alt' => 'نمای گزینه‌های ارسال در اپ']);
+        LandingMedia::saveItem('first', ['kind' => 'image', 'source_url' => '/images/first.png']);
+        LandingMedia::saveItem('second', ['kind' => 'image', 'source_url' => '/images/second.png']);
+        Setting::put(LandingMedia::key('product'), '/images/custom.png');
+        Setting::put(LandingMedia::altKey('product'), 'نمای محصول سفارشی و گزینه‌های رنگ');
+
+        $xpath = $this->xpath($this->get(route('home'))->assertOk());
+        $images = [];
+        foreach ($xpath->query('//*[@id="app-preview"]//img') as $image) {
+            $images[parse_url($image->getAttribute('data-image-src'), PHP_URL_PATH)] = $image->getAttribute('alt');
+        }
+
+        $this->assertCount(6, $images);
+        $this->assertCount(6, array_unique($images));
+        foreach ($images as $alt) {
+            $this->assertMatchesRegularExpression('/\p{Arabic}/u', $alt);
+        }
+        $this->assertStringContainsString('فیلتر موجودی', $images['/landing/catalog.webp']);
+        $this->assertSame('صفحهٔ سبد خرید اپ', $images['/images/captioned.png']);
+        $this->assertSame('نمای گزینه‌های ارسال در اپ', $images['/images/described.png']);
+        $this->assertSame('نمای محصول سفارشی و گزینه‌های رنگ', $images['/images/custom.png']);
+        $this->assertNotSame($images['/images/first.png'], $images['/images/second.png']);
+
+        $this->assertSame(1.0, $xpath->evaluate('count(//img[@class="brand-logo-image" and @alt="" and @aria-hidden="true"])'));
+    }
+
+    private function xpath(TestResponse $response): DOMXPath
+    {
+        $document = new DOMDocument;
+        $document->loadHTML('<?xml encoding="UTF-8">'.$response->getContent(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+
+        return new DOMXPath($document);
+    }
+
+    private function structuredData(DOMXPath $xpath): array
+    {
+        $schema = [];
+        foreach ($xpath->query('//script[@type="application/ld+json"]') as $script) {
+            $node = json_decode($script->textContent, true, flags: JSON_THROW_ON_ERROR);
+            $this->assertSame('https://schema.org', $node['@context']);
+            $this->assertArrayNotHasKey($node['@type'], $schema);
+            $schema[$node['@type']] = $node;
+        }
+
+        return $schema;
     }
 }

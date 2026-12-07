@@ -27,26 +27,6 @@ class AppServiceProvider extends ServiceProvider
         // اگر جدول تنظیمات هنوز ساخته نشده باشد (مثلاً migrate بعد از استقرار
         // فراموش شده باشد)، هدر نباید کل سایت را از کار بیندازد؛ فقط دکمه‌ها پنهان می‌شوند.
         View::composer('layouts.docs', function ($view): void {
-            $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
-
-            $siteJsonLd = json_encode([
-                '@context' => 'https://schema.org',
-                '@type' => 'WebSite',
-                'name' => config('docs.name'),
-                'url' => url('/'),
-                'inLanguage' => 'fa-IR',
-            ], $flags);
-
-            $appJsonLd = json_encode([
-                '@context' => 'https://schema.org',
-                '@type' => 'SoftwareApplication',
-                'name' => config('docs.name'),
-                'applicationCategory' => 'DeveloperApplication',
-                'operatingSystem' => 'Android, Windows, macOS, Linux',
-                'url' => url('/'),
-                'inLanguage' => 'fa-IR',
-            ], $flags);
-
             try {
                 $gaEnabled = Setting::get('ga_enabled') === '1';
                 $gaMeasurementId = strtoupper(trim((string) Setting::get('ga_measurement_id')));
@@ -59,8 +39,6 @@ class AppServiceProvider extends ServiceProvider
                     'downloadMacosUrl' => Setting::get('download_macos_url'),
                     'downloadMacosIntelUrl' => Setting::get('download_macos_intel_url'),
                     'downloadLinuxUrl' => Setting::get('download_linux_url'),
-                    'siteJsonLd' => $siteJsonLd,
-                    'appJsonLd' => $appJsonLd,
                     'cookieBannerEnabled' => $cookieBannerEnabled,
                     'gaActive' => $gaActive,
                     'gaMeasurementId' => $gaMeasurementId,
@@ -74,8 +52,6 @@ class AppServiceProvider extends ServiceProvider
                     'downloadMacosUrl' => null,
                     'downloadMacosIntelUrl' => null,
                     'downloadLinuxUrl' => null,
-                    'siteJsonLd' => $siteJsonLd,
-                    'appJsonLd' => $appJsonLd,
                     'cookieBannerEnabled' => false,
                     'gaActive' => false,
                     'gaMeasurementId' => '',

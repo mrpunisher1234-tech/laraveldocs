@@ -13,7 +13,7 @@
             <span class="admin-media-order-position" data-media-order-position>{{ $loop->iteration }}</span>
             <span class="admin-media-order-preview" aria-hidden="true">
                 @if ($preview)
-                <img src="{{ asset($preview) }}" alt="" loading="lazy" decoding="async">
+                <img src="{{ asset($preview) }}" alt="" aria-hidden="true" loading="lazy" decoding="async">
                 @else
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
                 @endif

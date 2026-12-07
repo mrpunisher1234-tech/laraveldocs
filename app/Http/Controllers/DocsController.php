@@ -6,6 +6,7 @@ use App\Models\BlogPost;
 use App\Models\Changelog;
 use App\Models\DocGroup;
 use App\Models\DocPage;
+use App\Support\PageSeo;
 use App\Support\Persian;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -23,7 +24,10 @@ class DocsController extends Controller
             ->first();
 
         if ($group === null) {
-            return view('docs.empty', ['nav' => []]);
+            return view('docs.empty', [
+                'nav' => [],
+                'seo' => PageSeo::make('مستندات', 'راهنمای تبدیل سایت وردپرس و ووکامرس به اپلیکیشن موبایل', route('docs.index')),
+            ]);
         }
 
         $page = $group->publishedPages()->firstOrFail();
@@ -69,27 +73,26 @@ class DocsController extends Controller
                 ['@type' => 'ListItem', 'position' => 3, 'name' => $page->title, 'item' => $pageUrl],
             ],
         ];
+        $seo = PageSeo::make(
+            $page->title,
+            $page->summary ?: $page->title.' | راهنمای '.config('docs.name'),
+            $pageUrl,
+            type: 'article',
+            jsonLd: [$techArticle, $breadcrumb],
+        );
 
         if ($request->header('X-Docs-Partial') === '1') {
             return response()
-                ->json([
+                ->json($seo + [
                     'html' => view('docs.partials.page-fragment', [
                         'group' => $group,
                         'page' => $page,
                         'prev' => $prev,
                         'next' => $next,
                     ])->render(),
-                    'title' => $page->title.' | '.config('docs.name'),
-                    'description' => $page->summary ?: $page->title.' | راهنمای '.config('docs.name'),
-                    'robots' => config('docs.robots'),
-                    'canonical' => $pageUrl,
                     'page_title' => $page->title,
                     'page_url' => $pageUrl,
                     'page_id' => $page->id,
-                    'jsonld' => [
-                        json_encode($techArticle, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT),
-                        json_encode($breadcrumb, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT),
-                    ],
                 ])
                 ->header('Vary', 'X-Docs-Partial');
         }
@@ -98,8 +101,7 @@ class DocsController extends Controller
             'nav' => $nav,
             'group' => $group,
             'page' => $page,
-            'techArticle' => $techArticle,
-            'breadcrumb' => $breadcrumb,
+            'seo' => $seo,
             'prev' => $prev,
             'next' => $next,
         ]);
@@ -144,6 +146,7 @@ class DocsController extends Controller
 
         return view('docs.search', [
             'nav' => $this->navigation(),
+            'seo' => PageSeo::make('جستجو', 'جستجو در راهنمای '.config('docs.name'), route('docs.search'), robots: 'noindex, nofollow'),
             'q' => $q,
             'results' => $results,
             'blogResults' => $blogResults,

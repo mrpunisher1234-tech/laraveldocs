@@ -15,6 +15,8 @@ final class LandingMedia
         'video' => 'video/mp4,video/webm',
     ];
 
+    public const POSTER_SIDES = ['top', 'right', 'bottom', 'left'];
+
     public const DEFAULT_CAPTIONS = [
         'catalog' => 'عکس اول',
         'video' => 'ویدیوی صفحه فلاتر',
@@ -27,6 +29,12 @@ final class LandingMedia
         'product' => ['label' => 'تصویر جزئیات محصول', 'kind' => 'image', 'default' => '/landing/product.webp'],
     ];
 
+    private const DEFAULT_ALT = [
+        'catalog' => 'صفحهٔ دسته‌بندی اپ فروشگاهی نیتیو با فهرست کالاها، قیمت‌ها و فیلتر موجودی',
+        'video' => 'ویدیوی مرور محصولات و ناوبری در اپ فروشگاهی نیتیو ووکامرس',
+        'product' => 'صفحهٔ جزئیات اسپیکر در اپ فروشگاهی نیتیو با محصولات مرتبط و دکمهٔ افزودن به سبد خرید',
+    ];
+
     public static function key(string $slot): string
     {
         return 'landing_media_'.$slot;
@@ -35,6 +43,11 @@ final class LandingMedia
     public static function captionKey(string $slot): string
     {
         return self::key($slot).'_caption';
+    }
+
+    public static function altKey(string $slot): string
+    {
+        return self::key($slot).'_alt';
     }
 
     public static function linkKey(string $slot): string
@@ -52,6 +65,7 @@ final class LandingMedia
         $saved = Setting::query()->whereIn('key', [
             ...array_map(self::key(...), array_keys(self::SLOTS)),
             ...array_map(self::captionKey(...), array_keys(self::DEFAULT_CAPTIONS)),
+            ...array_map(self::altKey(...), array_keys(self::SLOTS)),
             ...array_map(self::linkKey(...), array_keys(self::SLOTS)),
             ...array_map(self::hiddenKey(...), array_keys(self::SLOTS)),
         ])->pluck('value', 'key');
@@ -63,6 +77,7 @@ final class LandingMedia
             $slots[$slot]['hidden'] = $saved->get(self::hiddenKey($slot)) === '1';
             $slots[$slot]['url'] = $slots[$slot]['custom'] ? $url : $media['default'];
             $slots[$slot]['link'] = $saved->get(self::linkKey($slot));
+            $slots[$slot]['alt_override'] = $saved->get(self::altKey($slot));
             if (isset(self::DEFAULT_CAPTIONS[$slot])) {
                 $slots[$slot]['caption_default'] = self::DEFAULT_CAPTIONS[$slot];
                 $slots[$slot]['caption_override'] = $saved->get(self::captionKey($slot));
@@ -98,6 +113,35 @@ final class LandingMedia
         return $item['source_url'] ?? $item['image_url'] ?? $item['path'];
     }
 
+    public static function uploadedPoster(array $item): ?string
+    {
+        return ($item['kind'] ?? null) === 'video' && ($item['poster_uploaded'] ?? false) === true
+            ? ($item['poster'] ?? null)
+            : null;
+    }
+
+    public static function posterLayout(array $input, array $saved): array
+    {
+        $layout = [];
+        foreach (['poster_width', 'poster_height'] as $field) {
+            $layout[$field] = self::posterPixels($input, $field, $saved[$field] ?? null);
+        }
+        foreach (['poster_padding', 'poster_margin'] as $field) {
+            foreach (self::POSTER_SIDES as $side) {
+                $layout[$field][$side] = self::posterPixels($input, $field.'_'.$side, $saved[$field][$side] ?? null);
+            }
+        }
+
+        return $layout;
+    }
+
+    private static function posterPixels(array $input, string $field, mixed $saved): ?int
+    {
+        $value = array_key_exists($field, $input) ? $input[$field] : $saved;
+
+        return $value === null ? null : (int) $value;
+    }
+
     public static function saveItem(string $id, array $item): void
     {
         Setting::put(self::itemKey($id), json_encode($item, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
@@ -124,7 +168,7 @@ final class LandingMedia
             $items[$id] = $item + ['kind' => 'image'];
         }
         if (filled($wide)) {
-            $items['wide'] = ['kind' => 'image', 'path' => $wide, 'alt' => 'نمای تکمیلی اپلیکیشن'];
+            $items['wide'] = ['kind' => 'image', 'path' => $wide];
         }
 
         return $items;
@@ -138,21 +182,31 @@ final class LandingMedia
     public static function slides(array $slots, ?array $gallery = null): array
     {
         $slides = [
-            'slot-video' => $slots['video'] + ['alt' => 'ویدیوی نمونهٔ اپلیکیشن', 'poster' => $slots['video']['custom'] ? null : '/landing/store-demo.webp'],
-            'slot-product' => $slots['product'] + ['alt' => $slots['product']['custom'] ? 'تصویر دوم از اپلیکیشن' : 'جزئیات کالا و محصولات مرتبط در اپ'],
+            'slot-video' => self::slotSlide('video', $slots['video']) + ['poster' => $slots['video']['custom'] ? null : '/landing/store-demo.webp'],
+            'slot-product' => self::slotSlide('product', $slots['product']),
         ];
 
+        $galleryNumber = 0;
         foreach ($gallery ?? self::gallery() as $id => $item) {
+            $source = self::gallerySource($item);
+            $number = Persian::digits(++$galleryNumber);
+            $kind = $item['kind'];
+            $fallback = match (true) {
+                $id === 'wide' => 'نمای عریض از گالری نمونهٔ اپلیکیشن',
+                $kind === 'video' => 'ویدیوی شمارهٔ '.$number.' از گالری نمونهٔ اپلیکیشن',
+                default => 'تصویر شمارهٔ '.$number.' از گالری نمونهٔ اپلیکیشن',
+            };
+
             $slides['gallery-'.$id] = [
-                'kind' => $item['kind'],
-                'url' => self::gallerySource($item),
+                'kind' => $kind,
+                'url' => $source,
                 'link' => $item['link_url'] ?? null,
-                'alt' => $item['alt'] ?? $item['caption'] ?? ($item['kind'] === 'video' ? 'ویدیوی اپلیکیشن' : 'تصویر تکمیلی اپلیکیشن'),
+                'alt' => self::firstText($item['alt'] ?? null, $item['caption'] ?? null, self::defaultAlt($source)) ?? $fallback,
                 'caption' => $item['caption'] ?? null,
                 'poster' => null,
             ];
         }
-        $slides['slot-catalog'] = $slots['catalog'] + ['alt' => $slots['catalog']['custom'] ? 'تصویر اول از اپلیکیشن' : 'فهرست محصولات و فیلتر دسته‌بندی در اپ'];
+        $slides['slot-catalog'] = self::slotSlide('catalog', $slots['catalog']);
         $slides = array_filter($slides, fn (array $slide) => ! ($slide['hidden'] ?? false));
 
         $saved = json_decode(Setting::get(self::ORDER_KEY, '[]'), true);
@@ -164,5 +218,39 @@ final class LandingMedia
         }
 
         return $ordered + $slides;
+    }
+
+    private static function slotSlide(string $slot, array $media): array
+    {
+        $alt = $media['custom']
+            ? self::firstText($media['alt_override'] ?? null, $media['caption_override'] ?? null, self::defaultAlt($media['url']))
+                ?? $media['label'].' در گالری نمونهٔ اپلیکیشن'
+            : self::DEFAULT_ALT[$slot];
+
+        return $media + ['alt' => $alt];
+    }
+
+    private static function defaultAlt(string $source): ?string
+    {
+        $path = strtok($source, '?#');
+
+        foreach (self::SLOTS as $slot => $media) {
+            if ($path === $media['default'] || $path === asset($media['default'])) {
+                return self::DEFAULT_ALT[$slot];
+            }
+        }
+
+        return null;
+    }
+
+    private static function firstText(mixed ...$values): ?string
+    {
+        foreach ($values as $value) {
+            if (is_string($value) && trim($value) !== '') {
+                return trim($value);
+            }
+        }
+
+        return null;
     }
 }

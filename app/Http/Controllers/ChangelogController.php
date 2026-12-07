@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Changelog;
 use App\Models\DocGroup;
+use App\Support\PageSeo;
 use App\Support\Persian;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -65,26 +66,25 @@ class ChangelogController extends Controller
         $nextPage = $hasMore
             ? (($targetVersion !== '' && $page === 1) ? $loadedBatches + 1 : $paginator->currentPage() + 1)
             : null;
+        $pageUrl = route('changelog.index');
+        $seo = PageSeo::make(
+            'تغییرات نسخه',
+            'فهرست نسخه‌های منتشرشدهٔ '.config('docs.name').' همراه با قابلیت‌های جدید و رفع اشکال‌های افزونه و برنامهٔ ساخت دسکتاپ.',
+            $pageUrl,
+        );
 
         // ناوبری نرم بین صفحات مستندات و تغییرات نسخه
         if ($request->header('X-Docs-Partial') === '1') {
-            $pageUrl = route('changelog.index');
-
             return response()
-                ->json([
+                ->json($seo + [
                     'html' => view('docs.partials.changelog-fragment', [
                         'entries' => $entries,
                         'hasMore' => $hasMore,
                         'nextPage' => $nextPage,
                     ])->render(),
-                    'title' => 'تغییرات نسخه | '.config('docs.name'),
-                    'description' => 'فهرست نسخه‌های منتشرشدهٔ '.config('docs.name').' همراه با قابلیت‌های جدید و رفع باگ‌ها',
-                    'robots' => config('docs.robots'),
-                    'canonical' => $pageUrl,
                     'page_title' => 'تغییرات نسخه',
                     'page_url' => $pageUrl,
                     'is_changelog' => true,
-                    'jsonld' => [],
                 ])
                 ->header('Vary', 'X-Docs-Partial');
         }
@@ -99,6 +99,7 @@ class ChangelogController extends Controller
         }
 
         return view('docs.changelog', [
+            'seo' => $seo,
             'entries' => $entries,
             'currentPage' => $paginator->currentPage(),
             'hasMore' => $hasMore,

@@ -4,23 +4,30 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>@yield('title', 'مستندات') | {{ config('docs.name') }}</title>
-<meta name="description" content="@yield('description', 'آموزش کامل افزونه تبدیل فروشگاه ووکامرس به اپلیکیشن موبایل')">
-<link rel="canonical" href="{{ url()->current() }}">
-    @stack('jsonld')
-    <script type="application/ld+json">{!! $siteJsonLd !!}</script>
-    <script type="application/ld+json">{!! $appJsonLd !!}</script>
-    <meta name="robots" content="@yield('robots', config('docs.robots'))">
+@foreach ($isLanding ? ['Regular', 'Medium', 'Bold'] : ['Regular', 'Medium', 'SemiBold', 'Bold'] as $weight)
+<link rel="preload" href="{{ asset('fonts/vazirmatn/Vazirmatn-'.$weight.'.woff2') }}" as="font" type="font/woff2" crossorigin>
+@endforeach
+<title>{{ $seo['title'] }}</title>
+<meta name="description" content="{{ $seo['description'] }}">
+<link rel="canonical" href="{{ $seo['canonical'] }}">
+<meta name="robots" content="{{ $seo['robots'] }}">
 <meta property="og:locale" content="fa_IR">
-<meta property="og:type" content="@yield('ogType', 'article')">
-<meta property="og:title" content="@yield('title', 'مستندات') | {{ config('docs.name') }}">
-<meta property="og:description" content="@yield('description', 'آموزش کامل افزونه تبدیل فروشگاه ووکامرس به اپلیکیشن موبایل')">
-<meta property="og:url" content="{{ url()->current() }}">
+<meta property="og:site_name" content="{{ config('docs.name') }}">
+<meta property="og:type" content="{{ $seo['og_type'] }}">
+<meta property="og:title" content="{{ $seo['title'] }}">
+<meta property="og:description" content="{{ $seo['description'] }}">
+<meta property="og:url" content="{{ $seo['canonical'] }}">
+<meta property="og:image" content="{{ $seo['og_image'] }}">
+<meta name="twitter:card" content="{{ $seo['twitter_card'] }}">
+<meta name="twitter:title" content="{{ $seo['title'] }}">
+<meta name="twitter:description" content="{{ $seo['description'] }}">
+<meta name="twitter:image" content="{{ $seo['og_image'] }}">
+@foreach ($seo['jsonld'] as $jsonLd)
+<script type="application/ld+json" data-docs-page-jsonld="1">{!! $jsonLd !!}</script>
+@endforeach
 <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
 <link rel="icon" href="{{ asset('favicon.ico') }}" type="image/x-icon">
 <link rel="apple-touch-icon" href="{{ asset('app-icon.png') }}">
-<meta property="og:image" content="{{ asset('app-icon.png') }}">
-<link rel="preload" href="{{ asset('fonts/vazirmatn/Vazirmatn-Regular.woff2') }}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ asset('css/docs.css') }}?v={{ filemtime(public_path('css/docs.css')) }}">
 <link rel="stylesheet" href="{{ asset('css/landing.css') }}?v={{ filemtime(public_path('css/landing.css')) }}">
 <link rel="stylesheet" href="{{ asset('css/shimmerforsite.css') }}?v={{ filemtime(public_path('css/shimmerforsite.css')) }}">

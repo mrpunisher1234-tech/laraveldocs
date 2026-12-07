@@ -52,12 +52,12 @@
                     </form>
                 </div>
                 <details @if (is_array(old('landing_gallery.'.$rowId))) open @endif>
-                    <summary>ویرایش فایل، متن و پیوند</summary>
+                    <summary>{{ $kind === 'video' ? 'ویرایش ویدیو و تصویر بندانگشتی' : 'ویرایش فایل، متن و پیوند' }}</summary>
                     <form action="{{ route('admin.settings.landing-media.update') }}" method="post" enctype="multipart/form-data">
                         @csrf
                         @method('PUT')
                         <input type="hidden" name="landing_kind" value="{{ $kind }}">
-                        @include('admin.settings-gallery-row', ['row' => (array) old('landing_gallery.'.$rowId, $item), 'isNew' => false])
+                        @include('admin.settings-gallery-row', ['row' => (array) old('landing_gallery.'.$rowId, $item), 'isNew' => false, 'savedPoster' => $kind === 'video' ? ($item['poster'] ?? null) : null])
                         <input type="hidden" name="landing_gallery_complete" value="1">
                         <button type="submit" class="btn btn-sm btn-primary">ذخیره تغییرات</button>
                     </form>

@@ -1404,6 +1404,59 @@
     // ---------- گالری لندینگ (افقی بالا + کاروسل عمودی پایین) ----------
     var stopLandingLayout = null;
 
+    function initMobileArrowReach(grid, getCaption, listenerOptions) {
+        var mobile = window.matchMedia('(width < 768px)');
+        var frame = 0;
+        var lastReach = null;
+        var context;
+
+        function update() {
+            frame = 0;
+            if (!mobile.matches) {
+                grid.style.removeProperty('--mobile-arrow-reach');
+                lastReach = null;
+                return;
+            }
+
+            var reach = 82;
+            var caption = getCaption();
+            if (caption && !caption.hidden) {
+                var labels = Array.from(caption.children, function(child) {
+                    return child.hidden ? '' : child.textContent.trim().replace(/[ \t\r\n\f]+/g, ' ');
+                }).filter(Boolean);
+                if (labels.length) {
+                    context ||= document.createElement('canvas').getContext('2d');
+                    if (context) {
+                        var style = getComputedStyle(caption);
+                        context.font = style.font;
+                        context.direction = style.direction;
+                        var widths = labels.map(function(text) { return context.measureText(text).width; });
+                        var textWidth = style.flexDirection === 'column'
+                            ? Math.max(...widths)
+                            : widths.reduce(function(total, width) { return total + width; }, 0) + (widths.length - 1) * (parseFloat(style.columnGap) || 0);
+                        reach = Math.max(82, Math.min(Math.ceil(textWidth / 2 + 16 + 36), Math.floor(grid.clientWidth / 2 - 10)));
+                    }
+                }
+            }
+
+            if (reach === lastReach) return;
+            grid.style.setProperty('--mobile-arrow-reach', reach + 'px');
+            lastReach = reach;
+        }
+
+        function schedule() {
+            if (!frame && (mobile.matches || lastReach !== null)) frame = window.requestAnimationFrame(update);
+        }
+
+        window.addEventListener('resize', schedule, listenerOptions);
+        document.fonts?.addEventListener('loadingdone', schedule, listenerOptions);
+        listenerOptions.signal.addEventListener('abort', function() {
+            window.cancelAnimationFrame(frame);
+        }, { once: true });
+
+        return schedule;
+    }
+
     function initLandingGallery(container) {
         var showcases = container.querySelector('[data-landing-showcases]');
         if (showcases?.dataset.ready) return;
@@ -1433,6 +1486,9 @@
         var suppressClick = false;
         var controller = new AbortController();
         var listenerOptions = { signal: controller.signal };
+        var updateArrowReach = initMobileArrowReach(gallery.querySelector('.landing-media-grid'), function() {
+            return current ? caption.parentElement : null;
+        }, listenerOptions);
         var portraitControls = initPortraitCarousel(portraits, track, direction, listenerOptions, loadImage, loadVideoPoster);
 
         function loadImage(image) {
@@ -1495,6 +1551,7 @@
                 }
             }
             current = active;
+            updateArrowReach();
             if (!active) return;
 
             active.dataset.galleryPosition = 'current';
@@ -1639,6 +1696,9 @@
         var measuredWidth = 0;
         var transitions = [];
         var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+        var updateArrowReach = initMobileArrowReach(gallery, function() {
+            return activeCards[0]?.slide.querySelector('.landing-slide-caption');
+        }, listenerOptions);
 
         var videoPreviews = new IntersectionObserver(function(entries) {
             entries.forEach(function(entry) {
@@ -1668,6 +1728,7 @@
                 if (card.video) videoPreviews.observe(card.video);
             });
             activeCards = cards;
+            updateArrowReach();
         }
 
         function buildPages(width) {

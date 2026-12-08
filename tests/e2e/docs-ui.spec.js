@@ -298,6 +298,7 @@ test('landing keeps the landscape video and caption above the portrait gallery',
     const divider = page.locator('[data-landing-divider]');
     const row = page.locator('[data-portrait-gallery]');
     const scroller = page.locator('.content-scroll');
+    const cards = page.locator('.landing-showcase-card, .landing-info-panel');
     await expect(showcase).toBeVisible();
     await expect(showcase.locator('.landing-slide')).toHaveCount(1);
     await expect(showcase.locator('[data-gallery-step="1"]')).toBeHidden();
@@ -311,14 +312,34 @@ test('landing keeps the landscape video and caption above the portrait gallery',
     expect(dividerBox.y).toBeGreaterThan(captionBox.y + captionBox.height);
     expect((await row.boundingBox()).y).toBeGreaterThan(dividerBox.y);
 
-    for (const [width, height, cardCount] of [[1920, 1080, 3], [1366, 768, 3], [900, 900, 2], [390, 740, 1]]) {
+    for (const [width, height, cardCount] of [[1440, 1000, 3], [820, 900, 2], [540, 900, 1], [390, 740, 1]]) {
         await page.setViewportSize({ width, height });
         await expect(row.locator('.landing-slide:not([inert])')).toHaveCount(cardCount);
+        const [showcaseBox, ...otherCards] = await cards.evaluateAll((elements) => elements.map((element) => {
+            const { left, width } = element.getBoundingClientRect();
+            return { left, width };
+        }));
+        expect(otherCards).toHaveLength(4);
+        for (const card of otherCards) {
+            expect(card.left).toBeCloseTo(showcaseBox.left, 0);
+            expect(card.width).toBeCloseTo(showcaseBox.width, 0);
+        }
         const frameBox = await frame.boundingBox();
         expect(frameBox.width / frameBox.height).toBeCloseTo(1.91, 2);
         expect(await video.boundingBox()).toEqual(frameBox);
-        expect(frameBox.height).toBeLessThanOrEqual(480);
-        if (width === 1920) expect(frameBox.height).toBeCloseTo(480, 0);
+        expect(frameBox.height).toBeLessThanOrEqual(width >= 1024 ? 555 : 480);
+        if (width >= 1024) {
+            expect(showcaseBox.width).toBeCloseTo(1000, 0);
+            expect(frameBox.height).toBeGreaterThan(480);
+        } else if (width < 768) {
+            expect(frameBox.width).toBeCloseTo(showcaseBox.width - 22, 0);
+            const arrow = row.locator('[data-portrait-step="1"]');
+            await expect(arrow).toHaveCSS('width', '36px');
+            await expect(arrow.locator('svg')).toHaveCSS('width', '16px');
+            const arrowBox = await arrow.boundingBox();
+            expect(arrowBox.x).toBeGreaterThan(showcaseBox.left);
+            expect(arrowBox.x + arrowBox.width).toBeLessThan(showcaseBox.left + showcaseBox.width);
+        }
         expect(await scroller.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
         await page.screenshot({ path: testInfo.outputPath(`landing-${width}x${height}.png`), animations: 'disabled' });
     }
@@ -517,10 +538,12 @@ test('landing requests only the active page and jumps directly when wrapping', a
     });
     await expectPage([32]);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.setViewportSize({ width: 390, height: 740 });
-    await expectPage([32]);
     const mobileFrame = track.locator('[data-gallery-order="32"] .landing-frame');
-    expect((await mobileFrame.boundingBox()).width).toBeCloseTo(await trackWidth(), 0);
+    for (const width of [540, 390]) {
+        await page.setViewportSize({ width, height: 740 });
+        await expectPage([32]);
+        expect((await mobileFrame.boundingBox()).width).toBeCloseTo(await trackWidth(), 0);
+    }
     await next.click();
     await expectPage([33]);
     expect(await pageIsAnimating()).toBe(false);

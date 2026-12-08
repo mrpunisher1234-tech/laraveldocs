@@ -283,7 +283,7 @@ test('the development server streams video byte ranges', async ({ request }) => 
     expect(await response.body()).toHaveLength(64);
 });
 
-test('landing keeps the landscape video and caption above the divider', async ({ page }, testInfo) => {
+test('landing keeps the landscape video and caption above the portrait gallery', async ({ page }, testInfo) => {
     const landscape = Buffer.from(readFileSync(new URL('./fixtures/landscape.webm.base64', import.meta.url), 'utf8'), 'base64');
     await page.route('**/videos/store-demo.mp4', (route) => route.fulfill({ contentType: 'video/webm', body: landscape }));
     await page.setViewportSize({ width: 1920, height: 1080 });
@@ -295,20 +295,18 @@ test('landing keeps the landscape video and caption above the divider', async ({
     const frame = showcase.locator('.landing-frame');
     const video = frame.locator('video');
     const caption = showcase.locator('[data-gallery-caption]');
-    const divider = page.locator('.landing-media-divider');
+    const divider = page.locator('[data-landing-divider]');
     const row = page.locator('[data-portrait-gallery]');
     const scroller = page.locator('.content-scroll');
     await expect(showcase).toBeVisible();
     await expect(showcase.locator('.landing-slide')).toHaveCount(1);
     await expect(showcase.locator('[data-gallery-step="1"]')).toBeHidden();
-    await expect(page.locator('#app-preview h2')).toHaveCount(0);
+    await expect(showcase.locator('.landing-section-title')).toBeVisible();
     await expect(hero).toBeInViewport({ ratio: 1 });
     await expect(frame).toBeInViewport({ ratio: 1 });
     await expect(caption).toBeInViewport({ ratio: 1 });
-    await expect(divider).toHaveCSS('border-top-style', 'solid');
+    await expect(divider).toBeVisible();
     const dividerBox = await divider.boundingBox();
-    expect(dividerBox.width).toBeLessThanOrEqual(960);
-    expect(dividerBox.x + dividerBox.width / 2).toBeCloseTo(960, 0);
     const captionBox = await caption.boundingBox();
     expect(dividerBox.y).toBeGreaterThan(captionBox.y + captionBox.height);
     expect((await row.boundingBox()).y).toBeGreaterThan(dividerBox.y);
@@ -319,8 +317,8 @@ test('landing keeps the landscape video and caption above the divider', async ({
         const frameBox = await frame.boundingBox();
         expect(frameBox.width / frameBox.height).toBeCloseTo(1.91, 2);
         expect(await video.boundingBox()).toEqual(frameBox);
-        expect(frameBox.height).toBeLessThanOrEqual(470);
-        if (width === 1920) expect(frameBox.height).toBeGreaterThanOrEqual(465);
+        expect(frameBox.height).toBeLessThanOrEqual(480);
+        if (width === 1920) expect(frameBox.height).toBeCloseTo(480, 0);
         expect(await scroller.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
         await page.screenshot({ path: testInfo.outputPath(`landing-${width}x${height}.png`), animations: 'disabled' });
     }
@@ -339,9 +337,10 @@ test('landing portrait carousel keeps controls close and supports video and ligh
     const video = slides.first().locator('video');
     const videoFrame = slides.first().locator('.landing-frame');
     await expect(page.locator('[data-landing-gallery]')).toBeHidden();
-    await expect(page.locator('.landing-media-divider')).toHaveCount(0);
+    await expect(page.locator('[data-landing-divider]')).toBeHidden();
     await expect.poll(() => slides.count()).toBeGreaterThan(3);
     await expect(track.locator('.landing-slide:not([inert])')).toHaveCount(3);
+    await expect(track.locator('img[src][loading="eager"]')).toHaveCount(2);
     await expect(previous).toBeEnabled();
     await expect(next).toBeEnabled();
     const cardBox = await row.locator('.landing-showcase-card').boundingBox();
@@ -364,19 +363,20 @@ test('landing portrait carousel keeps controls close and supports video and ligh
     await expect(slides.nth(3).locator('img')).toHaveAttribute('src', /.+/);
     await expect(previous).toBeEnabled();
 
-    const image = slides.nth(1).locator('[data-image-lightbox]');
+    const image = slides.nth(3).locator('[data-image-lightbox]');
     await image.click();
     const lightbox = page.locator('.image-lightbox');
     await expect(lightbox).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(lightbox).toBeHidden();
-    const mediaBox = await slides.nth(1).locator('.landing-frame').boundingBox();
-    const captionBox = await slides.nth(1).locator('figcaption').boundingBox();
+    const mediaBox = await slides.nth(3).locator('.landing-frame').boundingBox();
+    const captionBox = await slides.nth(3).locator('figcaption').boundingBox();
     expect(captionBox.y).toBeGreaterThan(mediaBox.y + mediaBox.height);
 
     await page.setViewportSize({ width: 390, height: 740 });
     await track.evaluate((element) => element.scrollTo({ left: 0, behavior: 'instant' }));
     await expect(track.locator('.landing-slide:not([inert])')).toHaveCount(1);
+    await expect(slides.first()).not.toHaveAttribute('inert', '');
     await next.click();
     await expect(slides.nth(1)).not.toHaveAttribute('inert', '');
     await page.screenshot({ path: testInfo.outputPath('landing-portrait-mobile.png'), animations: 'disabled' });
@@ -384,7 +384,7 @@ test('landing portrait carousel keeps controls close and supports video and ligh
     await expect(slides.first()).not.toHaveAttribute('inert', '');
 });
 
-test('landing lazy-loads visible cards and wraps around a full-width gallery image', async ({ page }) => {
+test('landing requests only the active page and jumps directly when wrapping', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     let releaseScript;
     let releaseLandscape;
@@ -394,105 +394,136 @@ test('landing lazy-loads visible cards and wraps around a full-width gallery ima
         await heldScript;
         await route.continue();
     });
-    await page.route((url) => url.searchParams.get('portrait-card') === '45', async (route) => {
-        await heldLandscape;
+    await page.route((url) => url.searchParams.has('portrait-card'), async (route) => {
+        const order = Number(new URL(route.request().url()).searchParams.get('portrait-card'));
+        const wide = order === 8 || order === 32;
+        if (order === 8) await heldLandscape;
+        const [width, height] = wide ? [640, 360] : [360, 640];
         await route.fulfill({
             contentType: 'image/svg+xml',
-            body: '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="100%" height="100%" fill="teal"/></svg>',
+            body: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="teal"/></svg>`,
         });
     });
 
     const requests = new Set();
     page.on('request', (request) => {
-        const index = new URL(request.url()).searchParams.get('portrait-card');
-        if (index !== null) requests.add(Number(index));
+        const order = new URL(request.url()).searchParams.get('portrait-card');
+        if (order !== null) requests.add(Number(order));
     });
     const track = page.locator('[data-portrait-track]');
-    const active = track.locator('.landing-slide:not([inert])');
     const next = page.locator('[data-portrait-step="1"]');
     const previous = page.locator('[data-portrait-step="-1"]');
     try {
         await page.goto('/', { waitUntil: 'commit' });
-        await page.locator('[data-landing-pending]').waitFor({ state: 'attached' });
-        await track.evaluate((row) => {
-            const template = row.querySelector('.landing-slide:has(img)');
-            const video = row.querySelector('.landing-slide:has(video)').cloneNode(true);
-            const slides = Array.from({ length: 45 }, (_, offset) => {
+        await track.waitFor({ state: 'attached' });
+        await track.evaluate((element) => {
+            const template = element.querySelector('.landing-slide:has(img)');
+            const video = element.querySelector('.landing-slide:has(video)').cloneNode(true);
+            video.dataset.galleryOrder = '0';
+            const slides = Array.from({ length: 43 }, (_, index) => {
+                const order = index + 1;
                 const slide = template.cloneNode(true);
                 const image = slide.querySelector('img');
                 const source = new URL(image.dataset.imageSrc);
-                source.searchParams.set('portrait-card', String(offset + 1));
-                slide.dataset.galleryOrder = String(offset + 1);
-                if (offset === 44) slide.dataset.galleryRatio = String(16 / 9);
+                source.searchParams.set('portrait-card', String(order));
+                slide.dataset.galleryOrder = String(order);
+                slide.dataset.galleryRatio = order === 8 || order === 32 ? String(16 / 9) : String(9 / 16);
                 image.dataset.imageSrc = source.href;
                 image.removeAttribute('src');
                 return slide;
             });
-            video.dataset.galleryOrder = '44.5';
-            slides.splice(44, 0, video);
-            row.replaceChildren(...slides);
+            element.replaceChildren(video, ...slides);
         });
     } finally {
         releaseScript();
     }
 
-    const visibleOrders = () => active.evaluateAll((slides) => slides.map((slide) => Number(slide.dataset.galleryOrder)));
     const requestedOrders = () => [...requests].sort((first, second) => first - second);
-    const landscape = track.locator('[data-gallery-order="45"]');
-    const frame = landscape.locator('.landing-frame');
-    const frameWidth = () => frame.evaluate((element) => element.getBoundingClientRect().width);
+    const trackHeight = () => track.evaluate((element) => element.getBoundingClientRect().height);
     const trackWidth = () => track.evaluate((element) => element.clientWidth);
-    await expect(page.locator('[data-landing-showcases]')).toHaveAttribute('data-ready', 'true');
-    await expect.poll(visibleOrders).toEqual([1, 2, 3]);
-    await expect.poll(requestedOrders).toEqual([1, 2, 3]);
-    await expect(track.locator('img[src]')).toHaveCount(3);
-    await expect(track.locator('video')).toHaveAttribute('preload', 'none');
-
-    await next.click();
-    await expect.poll(visibleOrders).toEqual([2, 3, 4]);
-    await expect.poll(requestedOrders).toEqual([1, 2, 3, 4, 5]);
-    await expect(track.locator('img[src]')).toHaveCount(5);
-    await previous.click();
-    await expect.poll(visibleOrders).toEqual([1, 2, 3]);
-
+    const pageIsAnimating = () => track.evaluate((element) => [...element.children].some((slide) => slide.getAnimations().length));
+    const expectPage = async (orders) => {
+        await expect.poll(() => track.evaluate((element) => {
+            const bounds = element.getBoundingClientRect();
+            const active = [];
+            const visible = [];
+            const clipped = [];
+            for (const slide of element.children) {
+                const box = slide.getBoundingClientRect();
+                const overlap = Math.min(bounds.right, box.right) - Math.max(bounds.left, box.left);
+                const order = Number(slide.dataset.galleryOrder);
+                if (!slide.inert) active.push(order);
+                if (Math.abs(overlap - box.width) <= 2) visible.push(order);
+                else if (overlap > 2) clipped.push(order);
+            }
+            return { active, visible, clipped };
+        })).toEqual({ active: orders, visible: orders, clipped: [] });
+    };
+    const frame = track.locator('[data-gallery-order="8"] .landing-frame');
     let loadingBox;
+    await expect(page.locator('[data-landing-showcases]')).toHaveAttribute('data-ready', 'true');
+    await page.evaluate(() => document.fonts.ready);
+    const initialHeight = await trackHeight();
     try {
+        await expectPage([0, 1, 2]);
+        await expect.poll(requestedOrders).toEqual([1, 2]);
+        await expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource')
+            .map((entry) => new URL(entry.name).searchParams.get('portrait-card'))
+            .filter(Boolean).map(Number).sort((first, second) => first - second))).toEqual([1, 2]);
+        await expect(track.locator('img[src]')).toHaveCount(2);
+        await expect(frame).not.toHaveClass(/is-loading/);
+        await track.evaluate((element) => {
+            element.scrollOffsets = [];
+            element.addEventListener('scroll', () => element.scrollOffsets.push(element.scrollLeft));
+        });
+
         await previous.click();
-        await expect.poll(visibleOrders).toEqual([45]);
-        await expect.poll(requestedOrders).toEqual([1, 2, 3, 4, 5, 45]);
-        await expect(landscape).toHaveClass(/is-landscape/);
+        await expectPage([41, 42, 43]);
+        await expect.poll(requestedOrders).toEqual([1, 2, 41, 42, 43]);
+        await expect.poll(() => track.evaluate((element) => element.scrollOffsets)).toEqual([await track.evaluate((element) => element.scrollLeft)]);
+        expect(await pageIsAnimating()).toBe(false);
+        await next.click();
+        await expectPage([0, 1, 2]);
+        expect(requestedOrders()).toEqual([1, 2, 41, 42, 43]);
+
+        await next.click();
+        await expectPage([3, 4, 5]);
+        await expect.poll(requestedOrders).toEqual([1, 2, 3, 4, 5, 41, 42, 43]);
+        await next.click();
+        await expectPage([5, 6, 7]);
+        await next.click();
+        await expectPage([8]);
         await expect(frame).toHaveClass(/is-loading/);
         await expect.poll(() => frame.evaluate((element) => getComputedStyle(element, '::before').animationName)).toBe('docMediaShimmerRTL');
+        await expect.poll(requestedOrders).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 41, 42, 43]);
         loadingBox = await frame.boundingBox();
-        expect(loadingBox.width).toBeCloseTo(await trackWidth(), 0);
         expect(loadingBox.width / loadingBox.height).toBeCloseTo(16 / 9, 2);
-        await expect(track.locator('video')).toHaveAttribute('preload', 'none');
+        expect(await trackHeight()).toBe(initialHeight);
     } finally {
         releaseLandscape();
     }
     await expect(frame).not.toHaveClass(/is-loading/);
     expect(await frame.boundingBox()).toMatchObject({ width: loadingBox.width, height: loadingBox.height });
-
     await next.click();
-    const settledOrders = await track.evaluate(async (element) => {
-        while (element.style.scrollSnapType) await new Promise(requestAnimationFrame);
-        return Array.from(element.querySelectorAll('.landing-slide:not([inert])'), (slide) => Number(slide.dataset.galleryOrder));
+    await expectPage([9, 10, 11]);
+    expect(await trackHeight()).toBe(initialHeight);
+    expect(await track.locator('.landing-slide').evaluateAll((slides) => slides.map((slide) => Number(slide.dataset.galleryOrder))))
+        .toEqual(Array.from({ length: 44 }, (_, index) => index));
+
+    await track.evaluate((element) => {
+        const target = element.querySelector('[data-gallery-order="32"]');
+        const left = element.scrollLeft + target.getBoundingClientRect().right - element.getBoundingClientRect().right;
+        element.scrollTo({ left, behavior: 'instant' });
     });
-    expect(settledOrders).toEqual([1, 2, 3]);
-    await track.evaluate((element) => element.scrollTo({ left: -element.scrollWidth, behavior: 'instant' }));
-    await expect.poll(visibleOrders).toEqual([43, 44, 44.5]);
-    await next.click();
-    await expect.poll(visibleOrders).toEqual([45]);
-    await expect(track.locator('video')).toHaveAttribute('preload', 'none');
-
+    await expectPage([32]);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 390, height: 740 });
-    await track.evaluate((element) => element.scrollTo({ left: -element.scrollWidth, behavior: 'instant' }));
-    await expect.poll(visibleOrders).toEqual([45]);
-    expect(await frameWidth()).toBeCloseTo(await trackWidth(), 0);
-    await previous.click();
-    await expect.poll(visibleOrders).toEqual([44.5]);
+    await expectPage([32]);
+    const mobileFrame = track.locator('[data-gallery-order="32"] .landing-frame');
+    expect((await mobileFrame.boundingBox()).width).toBeCloseTo(await trackWidth(), 0);
     await next.click();
-    await expect.poll(visibleOrders).toEqual([45]);
+    await expectPage([33]);
+    expect(await pageIsAnimating()).toBe(false);
 });
 
 test('landing video and image show the Docs shimmer only while loading', async ({ page }) => {

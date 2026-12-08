@@ -23,7 +23,7 @@
         $slideOrder = array_flip(array_keys($landingSlides));
         $firstStageId = array_key_first($landingStageSlides);
         $firstSlide = $landingStageSlides[$firstStageId] ?? null;
-        $hasActiveStage = ($landingRatios[$firstStageId] ?? 0) >= 1;
+        $hasActiveStage = $firstSlide !== null;
     @endphp
     <div class="landing-media" data-landing-gallery role="group" aria-roledescription="آلبوم" aria-labelledby="landing-showcase-title" @if ($landingStageSlides === []) hidden @endif>
         <div class="landing-media-grid">
@@ -64,7 +64,6 @@
             <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M41 24H9M24 9 9 24l15 15"/></svg>
         </button>
     </div>
-    <div data-landing-pending hidden></div>
 </section>
 @endif
 

@@ -216,6 +216,10 @@
     outline-offset: -1px;
 }
 
+.landing-media-stage .landing-frame:has(img) {
+    --landing-media-ratio: var(--landing-stage-ratio);
+}
+
 .landing-frame.site-media-frame.is-loading {
     outline: 1px solid var(--border);
     outline-offset: -1px;
@@ -487,6 +491,7 @@
 .landing-portrait-track > .landing-slide {
     position: static;
     flex: 0 0 calc((100% - (var(--portrait-columns) - 1) * var(--portrait-gap)) / var(--portrait-columns));
+    margin-inline-end: calc(var(--portrait-empty-columns, 0) * (100% + var(--portrait-gap)) / var(--portrait-columns));
     grid-template-rows: var(--portrait-height) auto;
     place-items: start center;
     gap: 10px;
@@ -496,8 +501,12 @@
     pointer-events: auto;
     transition: none;
     scroll-snap-align: start;
+    contain: layout style;
 }
 
+.landing-portrait-track[data-portrait-paged] > .landing-slide:not([data-portrait-page-start]) {
+    scroll-snap-align: none;
+}
 .landing-portrait-track .landing-frame {
     --portrait-frame-ratio: var(--landing-media-ratio);
     align-self: center;
@@ -518,13 +527,15 @@
 
 .landing-portrait-track > .landing-slide.is-landscape {
     flex: 0 0 100%;
-    grid-template-rows: max-content auto;
     width: 100%;
 }
 
-.landing-portrait-track > .is-landscape .landing-frame {
-    --portrait-frame-ratio: max(1.77778, var(--landing-media-ratio));
-    width: 100%;
+.landing-portrait-track > .is-landscape .landing-frame,
+.landing-portrait-track > .is-landscape .landing-frame:has(img) {
+    --portrait-frame-ratio: max(1, var(--landing-media-ratio));
+    width: min(100%, var(--portrait-height) * var(--portrait-frame-ratio));
+    height: auto;
+    max-height: var(--portrait-height);
 }
 
 .landing-portrait-track > .is-landscape .landing-frame img {
@@ -802,6 +813,10 @@
         --showcase-card-width: 252px;
         --portrait-height: 390px;
         --landing-media-gap: 10px;
+    }
+
+    .landing-portrait-track > .landing-slide.is-landscape {
+        grid-template-rows: max-content auto;
     }
 
     .landing-video-play {

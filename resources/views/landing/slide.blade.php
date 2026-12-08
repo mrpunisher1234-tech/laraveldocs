@@ -6,7 +6,7 @@
     <div class="landing-frame" data-media-frame @if ($ratio) style="--landing-media-ratio: {{ $ratio }}" @endif>
         @if ($slide['kind'] === 'video')
         <video src="{{ asset($slide['url']) }}" playsinline preload="none" aria-label="{{ $slide['alt'] }}"
-               @if ($slide['poster']) poster="{{ asset($slide['poster']) }}" @endif>
+               @if ($slide['poster']) data-video-poster="{{ asset($slide['poster']) }}" @endif>
             <a href="{{ asset($slide['url']) }}">دریافت ویدیوی نمونه</a>
         </video>
         <button type="button" class="landing-video-play" data-gallery-play aria-label="پخش ویدیو" hidden>
@@ -14,7 +14,7 @@
         </button>
         @else
         <a href="{{ asset($slide['url']) }}" data-image-lightbox aria-haspopup="dialog" aria-label="بزرگ‌نمایی: {{ $slide['alt'] }}" draggable="false">
-            <img data-image-src="{{ asset($slide['url']) }}" @if ($isCurrent) src="{{ asset($slide['url']) }}" @endif alt="{{ $slide['alt'] }}" loading="lazy" decoding="async" draggable="false">
+            <img data-image-src="{{ asset($slide['url']) }}" @if ($isCurrent) src="{{ asset($slide['url']) }}" @endif alt="{{ $slide['alt'] }}" loading="{{ $isCurrent ? 'eager' : 'lazy' }}" decoding="async" draggable="false">
         </a>
         @endif
     </div>

@@ -36,7 +36,7 @@
         if (media instanceof HTMLImageElement) {
             var hasDeferredSrc = media.hasAttribute('data-image-src') && !media.getAttribute('src');
             var failed = media.dataset.shimmerError === '1';
-            pending = !failed && (hasDeferredSrc || !media.complete || media.naturalWidth === 0);
+            pending = !failed && !hasDeferredSrc && (!media.complete || media.naturalWidth === 0);
         } else if (media instanceof HTMLVideoElement) {
             var source = media.currentSrc || media.getAttribute('src') || media.querySelector('source[src]');
             var landing = frame.classList.contains('landing-frame');

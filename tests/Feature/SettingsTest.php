@@ -143,8 +143,8 @@ class SettingsTest extends TestCase
         $this->get($tab)->assertRedirect(route('login'));
         $this->put($endpoint)->assertRedirect(route('login'));
         $this->actingAs($this->makeUser());
-        $this->get(route('admin.settings.edit'))->assertOk()->assertSee($tab)->assertDontSee('id="landing-media-settings"', false);
-        $this->get($tab)->assertOk()->assertSee('id="landing-media-settings"', false);
+        $this->get(route('admin.settings.edit'))->assertOk()->assertSee($tab)->assertDontSee('id="landing-media-order"', false);
+        $this->get($tab)->assertOk()->assertSee('id="landing-media-order"', false);
 
         Setting::put('promo_banner_url', 'https://example.com/docs-banner');
         Setting::put('download_windows_url', '/downloads/windows.exe');
@@ -162,7 +162,7 @@ class SettingsTest extends TestCase
         try {
             $this->put($endpoint, ['landing_media' => $files])
                 ->assertSessionHasNoErrors()
-                ->assertRedirect($tab.'#landing-media-settings');
+                ->assertRedirect($tab.'#landing-media-order');
         } finally {
             $this->app->usePublicPath($path);
         }
@@ -209,7 +209,7 @@ class SettingsTest extends TestCase
             'landing_caption' => ['catalog' => 'عکس صفحه نخست', 'video' => 'راهنمای Flutter & WooCommerce'],
             'landing_alt' => ['video' => 'ویدیوی مرور دسته‌بندی‌ها و سبد خرید'],
         ])
-            ->assertSessionHasNoErrors()->assertRedirect(route('admin.settings.landing-media.edit').'#landing-media-settings');
+            ->assertSessionHasNoErrors()->assertRedirect(route('admin.settings.landing-media.edit').'#landing-media-order');
 
         $this->get(route('admin.settings.landing-media.edit'))->assertOk()
             ->assertSee('name="landing_caption[video]"', false)
@@ -258,7 +258,7 @@ class SettingsTest extends TestCase
                     ['file' => $upload('/images/docs/product.webp', 'two.webp'), 'caption' => 'عکس دوم'],
                     ['image_url' => $externalUrl, 'link_url' => $destination],
                 ],
-            ])->assertSessionHasNoErrors()->assertRedirect(route('admin.settings.landing-media.edit').'#landing-media-settings');
+            ])->assertSessionHasNoErrors()->assertRedirect(route('admin.settings.landing-media.edit').'#landing-media-order');
             $this->post($endpoint, [
                 '_method' => 'PUT',
                 'landing_kind' => 'video',
@@ -267,7 +267,7 @@ class SettingsTest extends TestCase
                     ['kind' => 'video', 'file' => $upload('/videos/store-demo.mp4', 'first.mp4'), 'caption' => 'فیلم خرید اول'],
                     ['kind' => 'video', 'file' => $upload('/videos/store-demo.mp4', 'second.mp4'), 'caption' => 'فیلم خرید دوم'],
                 ],
-            ])->assertSessionHasNoErrors()->assertRedirect(route('admin.settings.landing-media.edit').'#landing-gallery-video');
+            ])->assertSessionHasNoErrors()->assertRedirect(route('admin.settings.landing-media.edit').'#landing-media-order');
         } finally {
             $this->app->usePublicPath($publicPath);
         }
@@ -299,7 +299,8 @@ class SettingsTest extends TestCase
             ->assertSee('value="عکس راهنمای خرید"', false)
             ->assertSee('id="landing-gallery-image"', false)
             ->assertSee('id="landing-gallery-video"', false)
-            ->assertSee('src="'.asset($videoUrl).'" controls playsinline', false)
+            ->assertSee('href="'.asset($videoUrl).'" target="_blank"', false)
+            ->assertSee('id="landing-source-gallery-'.$videoId.'"', false)
             ->assertSee(route('admin.settings.landing-media.destroy', ['item' => $videoId]), false)
             ->assertDontSee('id="landing-media-wide"', false);
         $this->put($endpoint, [])->assertSessionHasNoErrors();
@@ -308,16 +309,16 @@ class SettingsTest extends TestCase
         $this->put($endpoint, [
             'landing_gallery_complete' => '1',
             'landing_gallery' => [$firstId => ['alt' => 'نمای به‌روز فروشگاه']],
-        ])->assertSessionHasNoErrors();
+        ])->assertSessionHasNoErrors()->assertRedirect(route('admin.settings.landing-media.edit').'#landing-media-row-gallery-'.$firstId);
         $this->assertSame($uploadedUrl, LandingMedia::gallery()[$firstId]['path']);
         $this->put($endpoint, ['landing_gallery_complete' => '1'])->assertSessionHasNoErrors();
         $this->assertCount(5, LandingMedia::gallery());
 
         $this->app->usePublicPath($disk->path(''));
         try {
-            foreach ([$firstId => 'image', $videoId => 'video', $linkedId => 'image'] as $id => $kind) {
+            foreach ([$firstId, $videoId, $linkedId] as $id) {
                 $this->delete(route('admin.settings.landing-media.destroy', ['item' => $id]))
-                    ->assertRedirect(route('admin.settings.landing-media.edit').'#landing-gallery-'.$kind);
+                    ->assertRedirect(route('admin.settings.landing-media.edit').'#landing-media-order');
             }
         } finally {
             $this->app->usePublicPath($publicPath);
@@ -408,7 +409,7 @@ class SettingsTest extends TestCase
             $disk->assertExists(ltrim($image, '/'));
 
             $this->delete(route('admin.settings.landing-media.destroy', ['item' => $galleryId]))
-                ->assertRedirect($edit.'#landing-gallery-image')->assertSessionHas('success');
+                ->assertRedirect($edit.'#landing-media-order')->assertSessionHas('success');
             $disk->assertMissing(ltrim($image, '/'));
         } finally {
             $this->app->usePublicPath($publicPath);
@@ -527,7 +528,7 @@ class SettingsTest extends TestCase
         $disk->put(ltrim($legacyWide, '/'), 'former wide slot');
         $this->app->usePublicPath($disk->path(''));
         try {
-            $this->delete($delete)->assertRedirect(route('admin.settings.landing-media.edit').'#landing-gallery-image');
+            $this->delete($delete)->assertRedirect(route('admin.settings.landing-media.edit').'#landing-media-order');
             $this->assertSame(['wide'], array_keys(LandingMedia::gallery()));
             $this->delete(route('admin.settings.landing-media.destroy', ['item' => 'wide']))->assertRedirect();
         } finally {
@@ -703,11 +704,12 @@ class SettingsTest extends TestCase
         $this->put($endpoint, ['landing_order' => ['slot-video', ...$order]])
             ->assertSessionHasErrors('landing_order.0');
         $this->put($endpoint, ['landing_order' => $order])->assertRedirect($tab.'#landing-media-order')->assertSessionHasNoErrors();
-        $this->get($tab)
+        $admin = $this->get($tab)
             ->assertSeeInOrder(array_map(fn ($id) => 'data-media-order-item="'.$id.'"', $order), false)
             ->assertSee('۵ رسانه (۳ تصویر و ۲ ویدیو)')
-            ->assertSee('۱ تصویر ذخیره‌شده')
-            ->assertSee('۱ ویدیو ذخیره‌شده');
+            ->assertSee('name="landing_order[]" value="slot-video" form="landing-media-order-form"', false);
+        $this->assertSame(1, substr_count($admin->getContent(), 'ویدیوی گالری</strong>'));
+        $this->assertSame(1, substr_count($admin->getContent(), 'تصویر گالری</strong>'));
 
         $home = $this->get(route('home'))->assertOk()
             ->assertSeeInOrder(['data-portrait-track', 'data-caption="تصویر گالری"'], false)

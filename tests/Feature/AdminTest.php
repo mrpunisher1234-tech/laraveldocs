@@ -44,6 +44,17 @@ class AdminTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_admin_header_uses_the_site_logo_and_keeps_the_tab_icon(): void
+    {
+        $logoUrl = asset('logo.svg').'?v='.filemtime(public_path('logo.svg'));
+
+        $this->actingAs($this->makeUser())
+            ->get('/admin')
+            ->assertOk()
+            ->assertSee('src="'.$logoUrl.'" class="admin-logo-image"', false)
+            ->assertSee('<link rel="icon" href="'.asset('favicon.svg').'" type="image/svg+xml">', false);
+    }
+
     public function test_invalid_credentials_show_the_persian_error(): void
     {
         $this->makeUser();

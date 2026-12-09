@@ -497,7 +497,13 @@ class SettingsController extends Controller
             return [$obsoleteMedia, $obsoletePosters];
         });
 
-        $anchor = isset($data['landing_kind']) ? 'landing-gallery-'.$data['landing_kind'] : 'landing-media-settings';
+        $anchor = 'landing-media-order';
+        $slotInputs = $data['landing_source'] ?? $data['landing_reset'] ?? [];
+        if (count($gallery) === 1) {
+            $anchor = 'landing-media-row-gallery-'.array_key_first($gallery);
+        } elseif ($gallery === [] && count($slotInputs) === 1) {
+            $anchor = 'landing-media-row-slot-'.array_key_first($slotInputs);
+        }
         $redirect = redirect()->to(route('admin.settings.landing-media.edit').'#'.$anchor);
         if (! $this->deleteUnusedLandingUploads($request, $obsoleteMedia, $obsoletePosters)) {
             return $redirect->with('error', 'رسانه‌ها ذخیره شدند، اما پاک کردن یک یا چند فایل قبلی ممکن نبود.');
@@ -536,7 +542,7 @@ class SettingsController extends Controller
             return $source;
         });
 
-        return $this->finishLandingMediaDeletion($request, $source, 'landing-media-order');
+        return $this->finishLandingMediaDeletion($request, $source);
     }
 
     public function deleteLandingGalleryItem(Request $request, string $item): RedirectResponse
@@ -550,12 +556,12 @@ class SettingsController extends Controller
             return $media;
         });
 
-        return $this->finishLandingMediaDeletion($request, LandingMedia::gallerySource($media), 'landing-gallery-'.$media['kind'], LandingMedia::uploadedPoster($media));
+        return $this->finishLandingMediaDeletion($request, LandingMedia::gallerySource($media), LandingMedia::uploadedPoster($media));
     }
 
-    private function finishLandingMediaDeletion(Request $request, ?string $source, string $anchor, ?string $poster = null): RedirectResponse
+    private function finishLandingMediaDeletion(Request $request, ?string $source, ?string $poster = null): RedirectResponse
     {
-        $redirect = redirect()->to(route('admin.settings.landing-media.edit').'#'.$anchor);
+        $redirect = redirect()->to(route('admin.settings.landing-media.edit').'#landing-media-order');
         if (! $this->deleteUnusedLandingUploads($request, [$source], [$poster])) {
             return $redirect->with('error', 'رسانه از صفحهٔ اصلی حذف شد، اما پاک کردن فایل از سرور ممکن نبود.');
         }

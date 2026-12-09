@@ -15,7 +15,7 @@
     <div class="admin-topbar-right">
         <a href="{{ route('admin.dashboard') }}" class="admin-logo">
             <span class="admin-logo-mark">
-                <img src="{{ asset('favicon.svg') }}" class="admin-logo-image" alt="" aria-hidden="true">
+                <img src="{{ asset('logo.svg') }}?v={{ filemtime(public_path('logo.svg')) }}" class="admin-logo-image" alt="" aria-hidden="true">
             </span>
             پنل مستندات
         </a>

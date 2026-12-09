@@ -3,9 +3,9 @@
 
     var sequence = Date.now();
 
-    document.querySelectorAll('[data-media-order-form]').forEach(function(form) {
-        var list = form.querySelector('[data-media-order-list]');
-        var status = form.querySelector('[data-media-order-status]');
+    document.querySelectorAll('[data-media-order]').forEach(function(section) {
+        var list = section.querySelector('[data-media-order-list]');
+        var status = section.querySelector('[data-media-order-status]');
         if (!list) return;
 
         function refreshOrder() {
@@ -56,13 +56,13 @@
                 row.querySelector('input[type=file]').files = transfer.files;
             }
             rows.appendChild(row);
-            save.disabled = false;
+            save.hidden = false;
 
             return row;
         }
 
         form.querySelector('[data-gallery-controls]').hidden = false;
-        save.disabled = !rows.children.length;
+        save.hidden = !rows.children.length;
         add.addEventListener('click', function() { appendRow().querySelector('[data-gallery-source]').focus(); });
         picker.addEventListener('change', function() {
             Array.from(picker.files).forEach(appendRow);
@@ -72,7 +72,7 @@
             var remove = event.target.closest('[data-gallery-remove]');
             if (!remove) return;
             remove.closest('[data-gallery-row]').remove();
-            save.disabled = !rows.children.length;
+            save.hidden = !rows.children.length;
             add.focus();
         });
     });

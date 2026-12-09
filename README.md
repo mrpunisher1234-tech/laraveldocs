@@ -154,10 +154,11 @@ laraveldocs/
 │       │   ├── dashboard.blade.php
 │       │   ├── login.blade.php
 │       │   ├── settings-current.blade.php
+│       │   ├── settings-gallery-add.blade.php
 │       │   ├── settings-gallery-row.blade.php
-│       │   ├── settings-gallery-section.blade.php
 │       │   ├── settings-landing-media.blade.php
 │       │   ├── settings-landing-order.blade.php
+│       │   ├── settings-landing-slot.blade.php
 │       │   └── settings.blade.php
 │       ├── blog/
 │       │   ├── partials/

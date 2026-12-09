@@ -594,6 +594,35 @@ class SettingsTest extends TestCase
         }
     }
 
+    public function test_saving_landing_metadata_preserves_unchanged_source_addresses(): void
+    {
+        $this->actingAs($this->makeUser());
+        $slotSource = '/videos/missing-slot-video.mp4';
+        $gallerySource = '/videos/missing-gallery-video.mp4';
+        $itemId = 'ad18a192-7c20-40cc-a18a-93acc864699e';
+        Setting::put(LandingMedia::key('video'), $slotSource);
+        LandingMedia::saveItem($itemId, [
+            'kind' => 'video',
+            'path' => $gallerySource,
+            'link_url' => 'https://example.com/details',
+        ]);
+
+        $this->put(route('admin.settings.landing-media.update'), [
+            'landing_source' => ['video' => $slotSource, 'product' => LandingMedia::SLOTS['product']['default']],
+            'landing_caption' => ['video' => 'متن جدید'],
+            'landing_gallery_complete' => '1',
+            'landing_gallery' => [$itemId => ['source_url' => $gallerySource, 'link_url' => '']],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $item = LandingMedia::gallery()[$itemId];
+        $this->assertSame($slotSource, Setting::get(LandingMedia::key('video')));
+        $this->assertNull(Setting::get(LandingMedia::key('product')));
+        $this->assertSame('متن جدید', Setting::get(LandingMedia::captionKey('video')));
+        $this->assertSame($gallerySource, $item['path']);
+        $this->assertNull($item['source_url']);
+        $this->assertNull($item['link_url']);
+    }
+
     public function test_gallery_caption_reindex_uses_saved_order_and_preserves_media(): void
     {
         $legacyId = '66b5d6ee-a9b8-423b-9841-4e146134b7f2';
@@ -674,7 +703,11 @@ class SettingsTest extends TestCase
         $this->put($endpoint, ['landing_order' => ['slot-video', ...$order]])
             ->assertSessionHasErrors('landing_order.0');
         $this->put($endpoint, ['landing_order' => $order])->assertRedirect($tab.'#landing-media-order')->assertSessionHasNoErrors();
-        $this->get($tab)->assertSeeInOrder(array_map(fn ($id) => 'data-media-order-item="'.$id.'"', $order), false);
+        $this->get($tab)
+            ->assertSeeInOrder(array_map(fn ($id) => 'data-media-order-item="'.$id.'"', $order), false)
+            ->assertSee('۵ رسانه (۳ تصویر و ۲ ویدیو)')
+            ->assertSee('۱ تصویر ذخیره‌شده')
+            ->assertSee('۱ ویدیو ذخیره‌شده');
 
         $home = $this->get(route('home'))->assertOk()
             ->assertSeeInOrder(['data-portrait-track', 'data-caption="تصویر گالری"'], false)

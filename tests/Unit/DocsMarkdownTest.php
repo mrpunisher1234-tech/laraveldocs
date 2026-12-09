@@ -4,6 +4,7 @@ namespace Tests\Unit;
 
 use App\Models\DocsMarkdown;
 use App\Support\Persian;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class DocsMarkdownTest extends TestCase
@@ -52,6 +53,29 @@ class DocsMarkdownTest extends TestCase
         $this->assertStringContainsString('متن ۱۲۳', $html);
         $this->assertStringContainsString('<code>code 123</code>', $html);
         $this->assertStringContainsString('https://example.com/a123', $html);
+    }
+
+    public function test_moved_local_videos_use_the_new_path_only_if_the_original_is_missing(): void
+    {
+        $publicPath = public_path();
+        $disk = Storage::fake('public');
+        $filename = '20261129-171600-abc123.mp4';
+        $original = '/videos/'.$filename.'?v=1';
+        $moved = '/videos/web/'.$filename.'?v=1';
+        $markdown = '[ویدیو]('.$original.')';
+        $disk->put('videos/web/'.$filename, 'moved video');
+
+        $this->app->usePublicPath($disk->path(''));
+        try {
+            $html = DocsMarkdown::render($markdown);
+            $this->assertStringContainsString('src="'.$moved.'"', $html);
+            $this->assertStringContainsString('href="'.$moved.'" target="_blank"', $html);
+
+            $disk->put('videos/'.$filename, 'existing video');
+            $this->assertStringContainsString('src="'.$original.'"', DocsMarkdown::render($markdown));
+        } finally {
+            $this->app->usePublicPath($publicPath);
+        }
     }
 
     public function test_dangerous_raw_html_is_removed(): void

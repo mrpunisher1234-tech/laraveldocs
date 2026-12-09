@@ -7,6 +7,7 @@
     <h1 class="admin-title">رسانه‌های صفحهٔ اصلی</h1>
     <a href="{{ route('home') }}" target="_blank" rel="noopener" class="btn">مشاهده صفحهٔ اصلی</a>
 </div>
+<p class="hint">این بخش برای تصاویر و ویدیوهای گالری صفحهٔ اصلی است. برای ویرایش یا حذف رسانه‌های مستندات، صفحهٔ مربوط را از <a href="{{ route('admin.pages.index') }}">فهرست صفحه‌های مستندات</a> باز کنید.</p>
 
 @if (session('error'))
 <div class="errors-box" role="alert">{{ session('error') }}</div>
@@ -17,11 +18,12 @@
 <form id="landing-media-settings" class="form-panel" action="{{ route('admin.settings.landing-media.update') }}" method="post" enctype="multipart/form-data">
     @csrf
     @method('PUT')
-    <h2 class="admin-section-title">اسلایدهای پیش‌فرض</h2>
+    <h2 class="admin-section-title">اسلایدهای پیش‌فرض صفحهٔ اصلی</h2>
+    <p class="hint">این فرم فقط برای ویرایش اسلایدهای پیش‌فرض همین گالری است. هر اسلاید پیش‌فرض که فعال باشد، در <a href="#landing-media-order">فهرست کامل گالری</a> هم دیده می‌شود.</p>
     <p class="hint">برای استفاده از فایل موجود، نشانی مستقیم آن را وارد کنید و فایلی برای آپلود انتخاب نکنید. سقف آپلود: {{ $maxUploadLabel }}.</p>
-    <p class="hint">متن و نشانی مقصد زیر هر اسلاید دیده می‌شوند و بدون تغییر فایل هم قابل ذخیره‌اند.</p>
+    <p class="hint">برای حذف پیوند زیر اسلاید بدون حذف رسانه، کادر «نشانی مقصد» را خالی کنید و تغییرات را ذخیره کنید.</p>
     @foreach ($landingMedia as $slot => $media)
-    @php($source = old('landing_source.'.$slot))
+    @php($source = old('landing_source.'.$slot, $media['hidden'] ? null : $media['url']))
     @php($caption = old('landing_caption.'.$slot, $media['caption_override']))
     @php($link = old('landing_link.'.$slot, $media['link']))
     <fieldset class="admin-gallery-row">
@@ -81,8 +83,8 @@
     @endunless
 @endforeach
 
-@include('admin.settings-gallery-section', ['kind' => 'image', 'heading' => 'تصاویر گالری', 'mediaLabel' => 'تصویر'])
-@include('admin.settings-gallery-section', ['kind' => 'video', 'heading' => 'ویدیوهای گالری', 'mediaLabel' => 'ویدیو'])
+@include('admin.settings-gallery-section', ['kind' => 'image', 'heading' => 'تصاویر افزوده‌شده به گالری صفحهٔ اصلی', 'mediaLabel' => 'تصویر'])
+@include('admin.settings-gallery-section', ['kind' => 'video', 'heading' => 'ویدیوهای افزوده‌شده به گالری صفحهٔ اصلی', 'mediaLabel' => 'ویدیو'])
 @endsection
 
 @push('scripts')

@@ -362,9 +362,11 @@ class SettingsController extends Controller
 
         $data = $request->validate($rules, [], $attributes);
         $slotSources = [];
+        $savedSlots = isset($data['landing_source']) ? LandingMedia::slots() : [];
         foreach ($data['landing_source'] ?? [] as $slot => $source) {
-            if ($source !== null && ! isset($data['landing_media'][$slot])) {
-                $slotSources[$slot] = $this->landingSource($request, $source, LandingMedia::SLOTS[$slot]['kind'], 'landing_source.'.$slot);
+            $media = $savedSlots[$slot];
+            if ($source !== null && ! isset($data['landing_media'][$slot]) && ($media['hidden'] || $source !== $media['url'])) {
+                $slotSources[$slot] = $this->landingSource($request, $source, $media['kind'], 'landing_source.'.$slot);
             }
         }
 
@@ -396,7 +398,7 @@ class SettingsController extends Controller
             if (isset($row['file']) && ! in_array($row['file']->getMimeType(), explode(',', LandingMedia::MIME_TYPES[$kind]), true)) {
                 throw ValidationException::withMessages([$errorKey.'.file' => 'فرمت فایل با نوع رسانه هم‌خوانی ندارد.']);
             }
-            if (isset($row['source_url']) && ! isset($row['file'])) {
+            if (isset($row['source_url']) && ! isset($row['file']) && ($saved === null || $row['source_url'] !== LandingMedia::gallerySource($saved))) {
                 $gallerySources[$id] = $this->landingSource($request, $row['source_url'], $kind, $errorKey.'.source_url');
             }
             if (! isset($row['file']) && $external === null && ! isset($saved['path']) && ! isset($saved['source_url']) && ! isset($gallerySources[$id])) {

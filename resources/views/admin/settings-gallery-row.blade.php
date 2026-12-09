@@ -5,7 +5,8 @@
         <div class="field">
             <label>
                 نشانی مستقیم فایل (به‌جای آپلود)
-                <input type="text" inputmode="url" name="landing_gallery[{{ $rowId }}][source_url]" value="{{ is_string($row['source_url'] ?? null) ? $row['source_url'] : '' }}" placeholder="{{ $kind === 'video' ? '/videos/example.mp4' : '/images/docs/example.webp' }}" dir="ltr" maxlength="2048" data-gallery-source>
+                <input type="text" inputmode="url" @unless ($isNew) id="landing-source-gallery-{{ $rowId }}" @endunless
+                       name="landing_gallery[{{ $rowId }}][source_url]" value="{{ is_string($row['source_url'] ?? null) ? $row['source_url'] : '' }}" placeholder="{{ $kind === 'video' ? '/videos/example.mp4' : '/images/docs/example.webp' }}" dir="ltr" maxlength="2048" data-gallery-source>
             </label>
         </div>
         <div class="field">
@@ -27,6 +28,9 @@
                 نشانی مقصد زیر اسلاید (اختیاری)
                 <input type="url" name="landing_gallery[{{ $rowId }}][link_url]" value="{{ is_string($row['link_url'] ?? null) ? $row['link_url'] : '' }}" placeholder="https://example.com/page" dir="ltr" maxlength="2048">
             </label>
+            @if (! $isNew)
+            <p class="hint">برای حذف پیوند بدون حذف رسانه، این کادر را خالی کنید و تغییرات را ذخیره کنید.</p>
+            @endif
         </div>
     </div>
     @if ($kind === 'image')

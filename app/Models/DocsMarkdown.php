@@ -57,7 +57,7 @@ class DocsMarkdown
             '/<p>\s*<a\b[^>]*\bhref="([^"]+\.(mp4|webm|ogg|m4v)(?:\?[^"]*)?)"[^>]*>.*?<\/a>\s*<\/p>/iu',
             function ($m) use (&$hasVideo) {
                 $hasVideo = true;
-                $url = $m[1];
+                $url = self::resolveVideoUrl($m[1]);
                 return '<div class="doc-video" data-media-frame>'
                     .'<video src="'.$url.'" controls preload="metadata" playsinline>'
                     .'<a href="'.$url.'" target="_blank" rel="noopener">دانلود ویدیو</a>'
@@ -144,6 +144,20 @@ class DocsMarkdown
         }
 
         return $html;
+    }
+
+    private static function resolveVideoUrl(string $url): string
+    {
+        if (! preg_match('~\A/videos/(\d{8}-\d{6}-[a-z0-9]{6}\.(?:mp4|webm|ogg|m4v))(\?[^\"]*)?\z~i', $url, $matches)) {
+            return $url;
+        }
+
+        $filename = $matches[1];
+        $movedPath = 'videos/web/'.$filename;
+
+        return ! is_file(public_path('videos/'.$filename)) && is_file(public_path($movedPath))
+            ? '/'.$movedPath.($matches[2] ?? '')
+            : $url;
     }
 
     /**

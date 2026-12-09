@@ -55,6 +55,7 @@
         <textarea id="content" name="content" data-media-upload-url="{{ route('admin.media.upload') }}" data-media-local-only="{{ $page->usesLocalMedia() ? 'true' : 'false' }}" required>{{ old('content', $page->content) }}</textarea>
         <p class="hint editor-required-error" role="alert" hidden>محتوا را وارد کنید.</p>
         <p class="hint editor-upload-status" role="status" hidden></p>
+        <p class="hint">برای تغییر یا حذف پیوند عکس‌ها و ویدیوهای این صفحهٔ مستندات، آن‌ها را در همین محتوا ویرایش کنید.</p>
         <p class="hint">
             با ویرایشگر متن غنی می‌توانید تیتر، لیست، لینک، جدول، تصویر، ویدیو، نقل‌قول و کد اضافه کنید.
             تصاویر و ویدیوهای آپلودشده مستقیم در فضای ابری آروان ذخیره می‌شوند.

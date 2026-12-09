@@ -919,7 +919,7 @@
         });
     })();
 
-    // ---------- لایت‌باکس تصویرهای محتوا ----------
+// ---------- لایت‌باکس تصویرهای محتوا ----------
     (function initImageLightbox() {
         var container = document.getElementById('main-content');
         if (!container) return;
@@ -942,23 +942,95 @@
         var image = document.createElement('img');
         image.alt = '';
 
+        var video = document.createElement('video');
+        video.autoplay = true;
+        video.loop = true;
+        video.muted = true;
+        video.playsInline = true;
+        video.setAttribute('muted', '');
+        video.setAttribute('loop', '');
+        video.setAttribute('playsinline', '');
+        video.hidden = true;
+
         var hint = document.createElement('div');
         hint.className = 'image-lightbox-hint';
         hint.textContent = 'روی تصویر یا بیرون از آن کلیک کنید تا بسته شود · خروج با Esc';
 
         lightbox.appendChild(closeButton);
         lightbox.appendChild(image);
+        lightbox.appendChild(video);
         lightbox.appendChild(hint);
         document.body.appendChild(lightbox);
 
         var lastFocused = null;
 
-        function open(src, alt) {
+        function isGifSource(src) {
+            return /\.gif(?:[?#]|$)/i.test(src || '');
+        }
+
+        function applyLightboxScale(el, naturalW, naturalH) {
+            el.style.width = '';
+            if (!lightbox.classList.contains('is-gif') || el.hidden) return;
+            if (naturalW > 0 && naturalH > 0 && (naturalW / naturalH) >= 1.25) {
+                var maxW = Math.min(window.innerWidth * 0.92, 1600, window.innerHeight * 0.86 * (naturalW / naturalH));
+                var targetW = Math.min(Math.round(naturalW * 1.5), Math.floor(maxW));
+                if (targetW > naturalW) {
+                    el.style.width = targetW + 'px';
+                }
+            }
+        }
+
+        image.addEventListener('load', function() {
+            applyLightboxScale(image, image.naturalWidth, image.naturalHeight);
+        });
+
+        video.addEventListener('loadedmetadata', function() {
+            applyLightboxScale(video, video.videoWidth, video.videoHeight);
+        });
+
+        function openImage(src, alt) {
             lastFocused = document.activeElement;
+            video.pause();
+            video.hidden = true;
+            video.style.width = '';
+            video.removeAttribute('src');
+            video.load();
+
+            image.hidden = false;
+            image.style.width = '';
             image.src = src;
             image.alt = alt || '';
+            lightbox.classList.toggle('is-gif', isGifSource(src));
+            if (image.complete) applyLightboxScale(image, image.naturalWidth, image.naturalHeight);
             lightbox.hidden = false;
             document.body.style.overflow = 'hidden';
+
+            window.requestAnimationFrame(function() {
+                closeButton.focus();
+            });
+        }
+
+        function openVideo(src, label, startTime) {
+            lastFocused = document.activeElement;
+            image.hidden = true;
+            image.style.width = '';
+            image.removeAttribute('src');
+
+            video.hidden = false;
+            video.style.width = '';
+            video.setAttribute('aria-label', label || '');
+            video.src = src;
+
+            if (startTime > 0) {
+                video.addEventListener('loadedmetadata', function() {
+                    try { video.currentTime = startTime; } catch (e) {}
+                }, { once: true });
+            }
+
+            lightbox.classList.add('is-gif');
+            lightbox.hidden = false;
+            document.body.style.overflow = 'hidden';
+            video.play().catch(function() {});
 
             window.requestAnimationFrame(function() {
                 closeButton.focus();
@@ -969,7 +1041,17 @@
             if (lightbox.hidden) return;
 
             lightbox.hidden = true;
-            image.src = '';
+            lightbox.classList.remove('is-gif');
+            image.style.width = '';
+            image.hidden = false;
+            image.removeAttribute('src');
+
+            video.pause();
+            video.hidden = true;
+            video.style.width = '';
+            video.removeAttribute('src');
+            video.load();
+
             document.body.style.overflow = '';
 
             if (isVisible(lastFocused)) lastFocused.focus();
@@ -977,18 +1059,38 @@
 
         container.addEventListener('click', function(event) {
             if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+
             var link = event.target.closest('.doc-body a.doc-image, .changelog-body a.doc-image, a[data-image-lightbox]');
-            if (!link) return;
+            if (link) {
+                var linkedImg = link.querySelector('img');
+                if (!linkedImg) return;
+                event.preventDefault();
+                openImage(linkedImg.currentSrc || linkedImg.getAttribute('src'), linkedImg.alt);
+                return;
+            }
 
-            var img = link.querySelector('img');
-            if (!img) return;
+            var frame = event.target.closest('.site-media-auto.site-media-frame');
+            if (!frame || frame.closest('a[href]')) return;
 
-            event.preventDefault();
-            open(img.currentSrc || img.getAttribute('src'), img.alt);
+            var candidateImg = frame.querySelector('img');
+            if (candidateImg && isGifSource(candidateImg.currentSrc || candidateImg.getAttribute('src'))) {
+                event.preventDefault();
+                openImage(candidateImg.currentSrc || candidateImg.getAttribute('src'), candidateImg.alt);
+                return;
+            }
+
+            var candidateVideo = frame.querySelector('video');
+            if (candidateVideo && (frame.closest('.landing-desktop-stage') || (candidateVideo.hasAttribute('loop') && candidateVideo.hasAttribute('muted') && !candidateVideo.hasAttribute('controls')))) {
+                var videoSrc = candidateVideo.currentSrc || candidateVideo.getAttribute('src');
+                if (!videoSrc) return;
+                event.preventDefault();
+                openVideo(videoSrc, candidateVideo.getAttribute('aria-label'), candidateVideo.currentTime || 0);
+            }
         });
 
         closeButton.addEventListener('click', close);
         image.addEventListener('click', close);
+        video.addEventListener('click', close);
 
         lightbox.addEventListener('click', function(event) {
             if (event.target === lightbox || event.target === hint) close();

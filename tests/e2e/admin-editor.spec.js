@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
     page.on('requestfailed', (request) => console.log(`[requestfailed] ${request.url()} ${request.failure()?.errorText}`));
 });
 
-test('landing media tab saves captions and links without choosing files', async ({ page }) => {
+test('landing media order opens the URL editor and updates only the homepage', async ({ page }) => {
     await login(page);
     const adminNav = page.locator('.admin-nav');
     const downloadTab = adminNav.getByRole('link', { name: 'تنظیمات دانلود' });
@@ -30,6 +30,9 @@ test('landing media tab saves captions and links without choosing files', async 
 
     await mediaTab.click();
     await expect(mediaTab).toHaveAttribute('aria-current', 'page');
+    await page.locator('[data-media-order-item="slot-video"]').getByRole('link', { name: /^ویرایش/ }).click();
+    await expect(page.locator('#landing-source-video')).toBeFocused();
+    await expect(page.locator('#landing-source-video')).toHaveValue('/videos/store-demo.mp4');
     await page.locator('#landing-caption-video').fill('متن اسلاید پیش‌فرض');
     await page.locator('#landing-link-video').fill('https://example.com/featured');
     await page.locator('#landing-media-settings .form-actions button[type=submit]').click();
@@ -59,11 +62,37 @@ test('landing media tab saves captions and links without choosing files', async 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/admin/settings/landing-media');
     const savedVideo = page.locator('[data-media-order-item^="gallery-"]').filter({ hasText: 'رسانه video' });
-    await expect(savedVideo.getByRole('link')).toHaveAttribute('href', /\/videos\/store-demo\.mp4$/);
+    const savedSource = savedVideo.locator('.admin-media-order-source');
+    await expect(savedSource).toHaveAttribute('href', /\/videos\/store-demo\.mp4$/);
+    const savedId = await savedVideo.getAttribute('data-media-order-item');
+    await savedVideo.getByRole('link', { name: /^ویرایش/ }).click();
+
+    const editor = page.locator('#landing-gallery-video .admin-gallery-item').filter({ hasText: 'رسانه video' }).locator('details form');
+    const source = editor.locator('[data-gallery-source]');
+    const replacement = 'https://example.com/replacement.mp4';
+    await page.route(replacement, (route) => route.fulfill({ path: 'public/videos/store-demo.mp4' }));
+    await expect(source).toBeFocused();
+    await expect(source).toHaveValue('/videos/store-demo.mp4');
+    await source.fill(replacement);
+    await editor.locator('input[name$="[link_url]"]').fill('');
+    await editor.getByRole('button', { name: 'ذخیره تغییرات' }).click();
+    await expect(savedSource).toHaveAttribute('href', replacement);
+    await expect(savedVideo).toHaveAttribute('data-media-order-item', savedId);
+
+    await page.goto('/');
+    const editedSlide = page.locator('.landing-slide[data-caption="رسانه video"]');
+    await expect(editedSlide.locator('video')).toHaveAttribute('src', replacement);
+    await expect(editedSlide.locator('figcaption a')).toHaveCount(0);
+
+    await page.goto('/admin/settings/landing-media');
     page.once('dialog', (dialog) => dialog.accept());
     await savedVideo.getByRole('button', { name: /^حذف/ }).click();
     await expect(page).toHaveURL(/#landing-gallery-video$/);
     await expect(savedVideo).toHaveCount(0);
+    await page.goto('/');
+    await expect(editedSlide).toHaveCount(0);
+    await page.goto('/docs/start/shared-media');
+    await expect(page.locator('.doc-video video')).toHaveAttribute('src', '/videos/store-demo.mp4?docs-media');
 });
 
 test('landing media order saves the first and second slide', async ({ page }) => {
@@ -91,8 +120,8 @@ test('landing media order saves the first and second slide', async ({ page }) =>
         await page.goto('/');
         const gallery = page.locator('[data-portrait-gallery]');
         const slides = gallery.locator('.landing-slide');
-        await expect(slides.nth(0).locator('img')).toHaveAttribute('src', /\/landing\/catalog\.webp$/);
-        await expect(slides.nth(1).locator('img')).toHaveAttribute('data-image-src', /\/landing\/product\.webp$/);
+        await expect(slides.nth(0).locator('img')).toHaveAttribute('src', /\/images\/docs\/catalog\.webp$/);
+        await expect(slides.nth(1).locator('img')).toHaveAttribute('data-image-src', /\/images\/docs\/product\.webp$/);
         await expect(slides.nth(0)).not.toHaveAttribute('inert');
         await gallery.locator('[data-portrait-step="1"]').click();
         await expect(slides.nth(1)).not.toHaveAttribute('inert');
@@ -113,7 +142,7 @@ test('landing media order keeps the read link and confirms deletion', async ({ p
     await page.goto(adminPath);
     const row = page.locator('[data-media-order-item="slot-product"]');
     const remove = row.getByRole('button', { name: /^حذف/ });
-    await expect(row.getByRole('link')).toHaveAttribute('href', /\/landing\/product\.webp$/);
+    await expect(row.locator('.admin-media-order-source')).toHaveAttribute('href', /\/images\/docs\/product\.webp$/);
 
     page.once('dialog', (dialog) => dialog.dismiss());
     await remove.click();

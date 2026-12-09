@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <!-- اگر W را آبی می‌خواهید به جای #09090b بگذارید #1e4fa1 -->
+  <path d="M15 22V78H34V42H50V78H69V22" stroke="#09090b" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M85 22V78" stroke="#0ea5e9" stroke-width="10" stroke-linecap="round"/>
+</svg>

@@ -74,7 +74,7 @@
             </button>
             <a href="{{ route('home') }}" class="brand" data-header-tab="home" @if ($isLanding) aria-current="page" @endif>
                 <span class="brand-mark">
-                    <img src="{{ asset('favicon.svg') }}" class="brand-logo-image" alt="" aria-hidden="true">
+<img src="{{ asset('logo.svg') }}?v={{ filemtime(public_path('logo.svg')) }}" class="brand-logo-image" alt="" aria-hidden="true">
                 </span>
                 <span class="brand-name">{{ config('docs.name') }}</span>
                 <span class="nav-link-indicator" aria-hidden="true"></span>

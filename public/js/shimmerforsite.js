@@ -17,7 +17,7 @@
         var probe = new Image();
         probe.onload = probe.onerror = function() {
             posterCache.set(posterUrl, 'done');
-            root.querySelectorAll('video[poster]').forEach(sync);
+            root.querySelectorAll('video[poster], video[data-stage-poster]').forEach(sync);
         };
         probe.src = posterUrl;
         if (probe.complete) {
@@ -32,20 +32,25 @@
         var frame = frames.get(media);
         if (!frame) return;
 
-        var pending = !media.complete;
+        var pending = false;
         if (media instanceof HTMLImageElement) {
             var hasDeferredSrc = media.hasAttribute('data-image-src') && !media.getAttribute('src');
+            var hasSrc = !hasDeferredSrc && Boolean(media.currentSrc || media.getAttribute('src'));
             var failed = media.dataset.shimmerError === '1';
-            pending = !failed && !hasDeferredSrc && (!media.complete || media.naturalWidth === 0);
+            pending = !failed && hasSrc && !media.complete;
         } else if (media instanceof HTMLVideoElement) {
             var source = media.currentSrc || media.getAttribute('src') || media.querySelector('source[src]');
             var landing = frame.classList.contains('landing-frame');
             var stagePoster = media.hasAttribute('data-stage-poster') && media.closest('.landing-media-stage');
-            var posterUrl = landing && media.getAttribute('poster');
-            var ready = landing && !posterUrl ? HTMLMediaElement.HAVE_CURRENT_DATA : HTMLMediaElement.HAVE_METADATA;
-            var videoLoading = Boolean(source) && media.readyState < ready && !media.error && (landing || media.preload !== 'none');
+            var stagePosterImg = stagePoster ? frame.closest('.landing-slide')?.querySelector('.landing-stage-poster') : null;
+            var posterUrl = stagePoster
+                ? (stagePosterImg ? (stagePosterImg.currentSrc || stagePosterImg.getAttribute('src')) : '')
+                : (landing && media.getAttribute('poster'));
+            var needsFrame = landing && !posterUrl && media.preload !== 'metadata';
+            var ready = needsFrame ? HTMLMediaElement.HAVE_CURRENT_DATA : HTMLMediaElement.HAVE_METADATA;
+            var videoLoading = !stagePoster && Boolean(source) && media.readyState < ready && !media.error && media.preload !== 'none';
 
-            pending = !stagePoster && (isPosterPending(posterUrl) || videoLoading);
+            pending = isPosterPending(posterUrl) || videoLoading;
 
             if (!landing) {
                 if (media.hasAttribute('controls')) {
@@ -92,7 +97,7 @@
         return parent?.querySelector('img');
     }
 
-['load', 'loadedmetadata', 'loadeddata', 'canplay', 'loadstart', 'emptied', 'play', 'error'].forEach(function(name) {
+    ['load', 'loadedmetadata', 'loadeddata', 'canplay', 'loadstart', 'emptied', 'play', 'error'].forEach(function(name) {
         root.addEventListener(name, function(event) {
             var media = mediaFor(event.target);
             if (!media) return;
@@ -101,7 +106,9 @@
                 media.dataset.shimmerError = '1';
                 frames.get(media)?.classList.remove('is-loading');
             } else {
-                if (name === 'load') delete media.dataset.shimmerError;
+                if (name === 'load' || name === 'loadeddata' || name === 'canplay') {
+                    delete media.dataset.shimmerError;
+                }
                 sync(media);
             }
         }, true);
@@ -111,8 +118,16 @@
 
     new MutationObserver(function(records) {
         records.forEach(function(record) {
-            if (record.type === 'childList') record.addedNodes.forEach(scan);
-            else sync(mediaFor(record.target));
+            if (record.type === 'childList') {
+                record.addedNodes.forEach(scan);
+                return;
+            }
+            var media = mediaFor(record.target);
+            if (!media) return;
+            if (record.attributeName === 'src' || record.attributeName === 'srcset') {
+                delete media.dataset.shimmerError;
+            }
+            sync(media);
         });
     }).observe(root, {
         subtree: true,

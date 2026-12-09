@@ -1,5 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <rect width="256" height="256" rx="56" fill="#18181b"/>
-  <path d="M58 76v104h38v-64h28v64h38V76" fill="none" stroke="#ffffff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M198 76v104" stroke="#60a5fa" stroke-width="16" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="40 42 174 172">
+  <style>
+    .w { stroke: #09090b; }
+    .i { stroke: #0ea5e9; }
+    @media (prefers-color-scheme: dark) {
+      .w { stroke: #ffffff; }
+      .i { stroke: #60a5fa; }
+    }
+  </style>
+  <path class="w" d="M58 76v104h38v-64h28v64h38V76" fill="none" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="i" d="M198 76v104" fill="none" stroke-width="16" stroke-linecap="round"/>
 </svg>

@@ -596,6 +596,7 @@
 .landing-details {
     --landing-panel-gap: 32px;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--landing-panel-gap);
     width: min(100%, var(--landing-stage-width, clamp(760px, 66vw, 940px)));
     margin-inline: auto;
@@ -629,13 +630,7 @@
     color: var(--body-fg);
     max-width: 100%;
     padding-inline: 4px;
-    white-space: nowrap;
-}
-
-@media (width < 1400px) {
-    .landing-info-panel > p.landing-distribution-intro {
-        white-space: normal;
-    }
+    white-space: normal;
 }
 
 .landing-info-note {
@@ -708,7 +703,7 @@
 
 @media (width >= 1024px) {
     .landing-route .content-main {
---landing-stage-width: clamp(740px, min(72vw, calc((100dvh - 458px) * 1.91)), 1000px);
+        --landing-stage-width: clamp(740px, min(72vw, calc((100dvh - 458px) * 1.91)), 1000px);
     }
 
     .landing-preview {
@@ -957,4 +952,37 @@
 
 .landing-media:not([hidden]) ~ .landing-portraits {
     margin-top: 0;
+}
+
+.landing-desktop-demo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: min(100%, var(--landing-stage-width));
+    margin-inline: auto;
+}
+
+.landing-desktop-demo > .landing-showcase-card {
+    grid-column: 1;
+    padding-block-end: 12px;
+}
+
+.landing-desktop-stage {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    margin-top: 12px;
+    overflow: hidden;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #ffffff;
+}
+
+.landing-desktop-stage video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.landing-desktop-demo + .landing-portraits:not([hidden]) {
+    margin-top: var(--landing-section-gap);
 }

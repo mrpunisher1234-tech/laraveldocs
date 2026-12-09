@@ -47,8 +47,26 @@
             </button>
         </div>
     </div>
-    <div class="landing-media-spacer" data-landing-divider aria-hidden="true" @if (!$hasActiveStage || $landingPortraitSlides === []) hidden @endif></div>
-    <div class="landing-media landing-portraits" data-portrait-gallery role="group" aria-roledescription="آلبوم" aria-labelledby="landing-portraits-title" @if ($landingPortraitSlides === []) hidden @endif>
+<div class="landing-media-spacer" data-landing-divider aria-hidden="true" @if (!$hasActiveStage) hidden @endif></div>
+
+        @if (file_exists(public_path('videos/desktop-demo-1080p.mp4')))
+            <div class="landing-desktop-demo">
+                <div class="landing-showcase-card">
+                    <h2 class="landing-section-title" id="landing-desktop-demo-title">برنامه دسکتاپ ساخت اپلیکیشن</h2>
+                    <div class="landing-desktop-stage">
+                        <video
+                            src="{{ asset('videos/desktop-demo-1080p.mp4') }}"
+                            autoplay
+                            loop
+                            muted
+                            playsinline
+                            preload="metadata"
+                            aria-label="دموی برنامه دسکتاپی وردپرس به فلاتر"
+                        ></video>
+                    </div>
+                </div>
+            </div>
+        @endif    <div class="landing-media landing-portraits" data-portrait-gallery role="group" aria-roledescription="آلبوم" aria-labelledby="landing-portraits-title" @if ($landingPortraitSlides === []) hidden @endif>
         <button type="button" class="landing-media-arrow" data-portrait-step="-1" aria-label="رسانهٔ عمودی قبلی" hidden>
             <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 24h32M24 9l15 15-15 15"/></svg>
         </button>
@@ -69,7 +87,8 @@
 
 <div class="landing-details">
     <section class="landing-info-panel" aria-labelledby="landing-modes-title">
-        <h2 id="landing-modes-title">دو راه برای ساخت اپلیکیشن وردپرس</h2>
+<h2 id="landing-modes-title">۲ راه برای ساخت اپلیکیشن وردپرس</h2>
+
         <div class="landing-mode-grid">
             <div>
                 <h3>وب‌ویو برای همهٔ سایت‌های وردپرسی</h3>

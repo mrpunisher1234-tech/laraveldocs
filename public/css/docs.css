@@ -250,27 +250,14 @@ a:hover {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
-    background: linear-gradient(180deg, #000000 0%, #151718 100%);
-    color: #ffffff;
-    box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.2);
-}
-
-.brand-mark::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    pointer-events: none;
+    flex-shrink: 0;
 }
 
 .brand-logo-image {
     display: block;
     width: 100%;
     height: 100%;
-    object-fit: cover;
-    border-radius: inherit;
+    object-fit: contain;
 }
 
 .brand-name {
@@ -3545,3 +3532,5 @@ body.changelog-route .content-main {
 .hljs-strong {
     font-weight: 600;
 }
+
+

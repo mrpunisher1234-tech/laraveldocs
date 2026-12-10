@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Support\LandingContent;
 use App\Support\LandingMedia;
 use App\Support\UploadLimit;
 use Closure;
@@ -256,6 +257,46 @@ class SettingsController extends Controller
         return redirect()
             ->route('admin.settings.edit')
             ->with('success', 'تنظیمات دانلود ذخیره شد.');
+    }
+
+    public function editLandingContent(): View
+    {
+        return view('admin.settings-landing-content', [
+            'landingContent' => LandingContent::get(),
+            'faqLimit' => LandingContent::FAQ_LIMIT,
+        ]);
+    }
+
+    public function updateLandingContent(Request $request): RedirectResponse
+    {
+        $request->mergeIfMissing(['faq' => []]);
+        $title = ['required', 'string', 'max:160'];
+        $body = ['required', 'string', 'max:3000'];
+        $note = ['present', 'nullable', 'string', 'max:3000'];
+
+        $content = $request->validate([
+            'modes_title' => $title,
+            'webview_title' => $title,
+            'webview_body' => $body,
+            'native_title' => $title,
+            'native_body' => $body,
+            'modes_note' => $note,
+            'distribution_title' => $title,
+            'distribution_intro' => $body,
+            'distribution_stores' => $body,
+            'distribution_note' => $note,
+            'faq_title' => $title,
+            'faq' => ['present', 'array', 'max:'.LandingContent::FAQ_LIMIT],
+            'faq.*' => ['required', 'array:question,answer'],
+            'faq.*.question' => $title,
+            'faq.*.answer' => $body,
+        ]);
+
+        $content['faq'] = array_values($content['faq']);
+        LandingContent::save($content);
+
+        return redirect()->route('admin.settings.landing-content.edit')
+            ->with('success', 'تنظیمات لندینگ پیج ذخیره شد.');
     }
 
     public function editLandingMedia(): View

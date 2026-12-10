@@ -33,6 +33,12 @@ import {
 import persianTranslations from 'ckeditor5/translations/fa.js';
 import 'ckeditor5/ckeditor5.css';
 
+const persianEditorConfig = {
+    translations: [persianTranslations],
+    licenseKey: 'GPL',
+    language: { ui: 'fa', content: 'fa' },
+};
+
 const VIDEO_ICON = '<svg viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M2.5 4A1.5 1.5 0 0 0 1 5.5v9A1.5 1.5 0 0 0 2.5 16h10a1.5 1.5 0 0 0 1.5-1.5v-2.7l3.7 2.45A.8.8 0 0 0 19 13.58V6.42a.8.8 0 0 0-1.3-.67L14 8.2V5.5A1.5 1.5 0 0 0 12.5 4h-10Zm0 1.5h10v9h-10v-9Zm15 2.08v4.84l-3.5-2.32v-.2l3.5-2.32Z"/></svg>';
 
 function uploadMediaFile(file, uploadUrl, csrfToken, useArvan, onProgress) {
@@ -453,6 +459,7 @@ if (sourceElement) {
     });
 
     ClassicEditor.create(sourceElement, {
+            ...persianEditorConfig,
             plugins: [
                 Alignment,
                 Autoformat,
@@ -484,12 +491,6 @@ if (sourceElement) {
                 Table,
                 TableToolbar,
             ],
-            translations: [persianTranslations],
-            licenseKey: 'GPL',
-            language: {
-                ui: 'fa',
-                content: 'fa',
-            },
             arvanUploadUrl: uploadUrl,
             localMediaOnly: sourceElement.dataset.mediaLocalOnly === 'true',
             arvanCsrfToken: csrfToken,
@@ -577,4 +578,107 @@ if (sourceElement) {
             setSubmitDisabled(false);
             console.error('CKEditor initialization failed; Markdown textarea remains available.', error);
         });
+}
+
+function initLandingContentForm(form) {
+    const faqList = form.querySelector('[data-landing-faq-list]');
+    const faqTemplate = form.querySelector('[data-landing-faq-template]');
+    const addButton = form.querySelector('[data-landing-faq-add]');
+    const submitButton = form.querySelector('button[type="submit"]');
+    const faqLimit = Number(faqList.dataset.maxItems);
+    const editors = new WeakMap();
+    let nextIndex = faqList.childElementCount;
+    let busy = false;
+    let submitted = false;
+
+    const updateActions = () => {
+        const disabled = busy || submitted;
+        form.dataset.editorReady = busy ? 'loading' : 'true';
+        submitButton.disabled = disabled;
+        addButton.disabled = disabled || faqList.childElementCount >= faqLimit;
+        faqList.querySelectorAll('[data-landing-faq-remove]').forEach((button) => {
+            button.hidden = false;
+            button.disabled = disabled;
+        });
+    };
+
+    const mountEditors = async (container) => {
+        busy = true;
+        updateActions();
+        await Promise.all(Array.from(container.querySelectorAll('[data-landing-editor]'), async (source) => {
+            const required = source.required;
+            source.required = false;
+
+            try {
+                const editor = await ClassicEditor.create(source, {
+                    ...persianEditorConfig,
+                    label: source.labels[0].textContent.trim(),
+                    plugins: [Autoformat, Bold, Essentials, Italic, Link, List, Markdown, Paragraph],
+                    toolbar: ['bold', 'italic', 'link', '|', 'bulletedList', 'numberedList', '|', 'undo', 'redo'],
+                });
+                editors.set(source, editor);
+            } catch (error) {
+                source.required = required;
+                console.error('CKEditor initialization failed; Markdown textarea remains available.', error);
+            }
+        }));
+        busy = false;
+        updateActions();
+    };
+
+    addButton.hidden = false;
+    addButton.addEventListener('click', () => {
+        const row = faqTemplate.content.firstElementChild.cloneNode(true);
+        row.querySelectorAll('input, textarea').forEach((field) => {
+            const label = row.querySelector(`label[for="${field.id}"]`);
+            field.id = field.id.replace('__index__', nextIndex);
+            field.name = field.name.replace('__index__', nextIndex);
+            label.htmlFor = field.id;
+        });
+        nextIndex += 1;
+        faqList.append(row);
+        mountEditors(row);
+        row.querySelector('input').focus();
+    });
+
+    faqList.addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-landing-faq-remove]');
+        if (!button) return;
+
+        const row = button.closest('[data-landing-faq-row]');
+        const nextRow = row.nextElementSibling || row.previousElementSibling;
+        busy = true;
+        updateActions();
+
+        try {
+            await editors.get(row.querySelector('[data-landing-editor]'))?.destroy();
+        } finally {
+            row.remove();
+            busy = false;
+            updateActions();
+            (nextRow?.querySelector('input') || addButton).focus();
+        }
+    });
+
+    form.addEventListener('submit', (event) => {
+        if (busy || submitted) {
+            event.preventDefault();
+            return;
+        }
+
+        submitted = true;
+        updateActions();
+    });
+
+    window.addEventListener('pageshow', () => {
+        submitted = false;
+        updateActions();
+    });
+
+    mountEditors(form);
+}
+
+const landingContentForm = document.getElementById('landing-content-form');
+if (landingContentForm) {
+    initLandingContentForm(landingContentForm);
 }

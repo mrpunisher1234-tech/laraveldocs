@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex,nofollow">
 <title>@yield('title', 'پنل مدیریت') | مستندات</title>
+@foreach (['Regular', 'Medium', 'SemiBold', 'Bold'] as $weight)
+<link rel="preload" href="{{ asset('fonts/vazirmatn/Vazirmatn-'.$weight.'.woff2') }}" as="font" type="font/woff2" crossorigin>
+@endforeach
 <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
 <link rel="stylesheet" href="{{ asset('css/admin.css') }}?v={{ filemtime(public_path('css/admin.css')) }}">
 @stack('styles')
@@ -15,7 +18,8 @@
     <div class="admin-topbar-right">
         <a href="{{ route('admin.dashboard') }}" class="admin-logo">
             <span class="admin-logo-mark">
-                <img src="{{ asset('logo.svg') }}?v={{ filemtime(public_path('logo.svg')) }}" class="admin-logo-image" alt="" aria-hidden="true">
+                <img src="{{ asset('logo.svg') }}?v={{ filemtime(public_path('logo.svg')) }}" class="admin-logo-image" width="36" height="36" alt="" aria-hidden="true">
+                @include('partials.blood-logo')
             </span>
             پنل مستندات
         </a>
@@ -28,6 +32,7 @@
             <a href="{{ route('admin.reports.index') }}" @class(['active' => request()->routeIs('admin.reports.*')])>گزارش‌ها</a>
             <a href="{{ route('admin.settings.edit') }}" @class(['active' => request()->routeIs('admin.settings.edit')]) @if (request()->routeIs('admin.settings.edit')) aria-current="page" @endif>تنظیمات دانلود</a>
             <a href="{{ route('admin.settings.landing-media.edit') }}" @class(['active' => request()->routeIs('admin.settings.landing-media.*')]) @if (request()->routeIs('admin.settings.landing-media.*')) aria-current="page" @endif>رسانه‌های صفحهٔ اصلی</a>
+            <a href="{{ route('admin.settings.landing-content.edit') }}" @class(['active' => request()->routeIs('admin.settings.landing-content.*')]) @if (request()->routeIs('admin.settings.landing-content.*')) aria-current="page" @endif>تنظیمات لندینگ پیج</a>
         </nav>
     </div>
     <div class="admin-topbar-left">

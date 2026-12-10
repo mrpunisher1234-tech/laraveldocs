@@ -181,6 +181,49 @@ test('landing media confirms deletion and offers to restore hidden presets', asy
     }
 });
 
+test('landing page settings save CKEditor content and FAQ changes', async ({ page }) => {
+    await login(page);
+    await page.goto('/admin/settings/landing-media');
+    const nav = page.getByRole('navigation', { name: 'مدیریت مستندات' });
+    const settingsLink = nav.getByRole('link', { name: 'تنظیمات لندینگ پیج' });
+    await settingsLink.click();
+    await expect(settingsLink).toHaveAttribute('aria-current', 'page');
+
+    const form = page.locator('#landing-content-form');
+    const webviewField = form.locator('.field').filter({ has: page.locator('#webview_body') });
+    const webview = webviewField.locator('.ck-content');
+    await expect(form).toHaveAttribute('data-editor-ready', 'true');
+    await webview.fill('توضیحات تازهٔ وب‌ویو');
+    await webview.press('Control+a');
+    await webviewField.getByRole('button', { name: 'درشت', exact: true }).click();
+    await expect(webview.locator('strong')).toHaveText('توضیحات تازهٔ وب‌ویو');
+
+    const rows = form.locator('[data-landing-faq-row]');
+    const firstRow = rows.first();
+    await firstRow.getByLabel('سوال', { exact: true }).fill('چطور افزونه را نصب کنم؟');
+    await firstRow.locator('.ck-content').fill('راهنمای نصب را باز کنید.');
+    const removedQuestion = await rows.nth(1).getByLabel('سوال', { exact: true }).inputValue();
+    await rows.nth(1).getByRole('button', { name: 'حذف سوال' }).click();
+    await expect(rows).toHaveCount(4);
+
+    await form.getByRole('button', { name: 'افزودن سوال' }).click();
+    await expect(rows).toHaveCount(5);
+    const newRow = rows.last();
+    await newRow.getByLabel('سوال', { exact: true }).fill('مستندات کجاست؟');
+    await newRow.locator('.ck-content').fill('از منوی اصلی وارد شوید.');
+    await form.getByRole('button', { name: 'ذخیره تغییرات' }).click();
+    await expect(page.locator('.flash')).toHaveText('تنظیمات لندینگ پیج ذخیره شد.');
+    await expect(rows.last().locator('.ck-content')).toHaveText('از منوی اصلی وارد شوید.');
+
+    await page.goto('/');
+    await expect(page.locator('.landing-mode-grid strong')).toHaveText('توضیحات تازهٔ وب‌ویو');
+    const faq = page.locator('.landing-faq');
+    await expect(faq.getByRole('heading', { name: 'چطور افزونه را نصب کنم؟' })).toBeVisible();
+    await expect(faq.getByText('راهنمای نصب را باز کنید.')).toBeVisible();
+    await expect(faq.getByRole('heading', { name: 'مستندات کجاست؟' })).toBeVisible();
+    await expect(faq.getByRole('heading', { name: removedQuestion })).toHaveCount(0);
+});
+
 test('CKEditor saves Markdown, renders safely, and prevents duplicate submit', async ({ page }) => {
     await login(page);
     await page.goto('/admin/pages/create');

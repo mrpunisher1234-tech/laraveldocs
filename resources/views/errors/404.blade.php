@@ -13,6 +13,11 @@
     <a href="{{ route('docs.index') }}" class="brand" aria-label="{{ config('docs.name') }}">
         <span class="brand-mark">
             <img src="{{ asset('favicon.svg') }}" class="brand-logo-image" alt="" aria-hidden="true">
+            @include('partials.blood-logo', [
+                'bloodViewBox' => '40 42 174 172',
+                'bloodPath' => 'M58 76v104h38v-64h28v64h38V76H198V180',
+                'bloodStrokeWidth' => 17,
+            ])
         </span>
         <span class="brand-name">{{ config('docs.name') }}</span>
     </a>

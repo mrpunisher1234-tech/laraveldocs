@@ -75,6 +75,7 @@
             <a href="{{ route('home') }}" class="brand" data-header-tab="home" @if ($isLanding) aria-current="page" @endif>
                 <span class="brand-mark">
 <img src="{{ asset('logo.svg') }}?v={{ filemtime(public_path('logo.svg')) }}" class="brand-logo-image" alt="" aria-hidden="true">
+                    @include('partials.blood-logo')
                 </span>
                 <span class="brand-name">{{ config('docs.name') }}</span>
                 <span class="nav-link-indicator" aria-hidden="true"></span>

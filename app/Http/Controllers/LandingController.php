@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\DocGroup;
 use App\Models\Setting;
+use App\Support\LandingContent;
 use App\Support\LandingMedia;
 use App\Support\PageSeo;
 use Illuminate\Http\Request;
@@ -19,8 +20,8 @@ class LandingController extends Controller
         $title = 'تبدیل سایت وردپرس و ووکامرس به اپلیکیشن اندروید و iOS';
         $description = 'اپ اندروید و iOS برای هر سایت وردپرسی با وب‌ویو و ووکامرس با نیتیو. گوگل‌پلی، کافه‌بازار، مایکت و سیب‌اپ؛ اپ‌استور اپل نیازمند بیلد امضاشدهٔ جداگانه است.';
         $home = route('home');
-        $faq = $this->faq();
-        $seo = PageSeo::make($title, $description, $home, jsonLd: $this->structuredData($home, $description, $faq));
+        $content = LandingContent::render();
+        $seo = PageSeo::make($title, $description, $home, jsonLd: $this->structuredData($home, $description, $content['faq']));
         $gallery = LandingMedia::gallery();
         $slides = LandingMedia::slides(LandingMedia::slots(), $gallery);
         $ratios = [];
@@ -59,7 +60,7 @@ class LandingController extends Controller
             'landingPortraitImages' => $portraitImages,
             'landingStagePosters' => $stagePosters,
             'landingPurchaseUrl' => Setting::get('promo_banner_url'),
-            'landingFaq' => $faq,
+            'landingContent' => $content,
         ];
 
         if ($request->header('X-Docs-Partial') === '1') {
@@ -76,39 +77,13 @@ class LandingController extends Controller
         ])->header('Vary', 'X-Docs-Partial');
     }
 
-    private function faq(): array
-    {
-        return [
-            [
-                'question' => 'آیا افزونه فقط برای ووکامرس است؟',
-                'answer' => 'خیر. وب‌ویو هر سایت وردپرسی، از سایت خبری، آموزشی، شرکتی و وبلاگ تا فروشگاه، را در اپ نمایش می‌دهد. فقط حالت نیتیو مخصوص فروشگاه ووکامرس است.',
-            ],
-            [
-                'question' => 'اپ را در چه فروشگاه‌هایی می‌توانم منتشر کنم؟',
-                'answer' => 'اندروید را در گوگل‌پلی، کافه‌بازار و مایکت با حساب خودتان یا به‌صورت دانلود مستقیم منتشر کنید. خروجی IPA برای امضا و انتشار به سیب‌اپ ارسال می‌شود. اپ‌استور اپل به حساب توسعه‌دهندهٔ اپل و بیلد توزیع جداگانه با امضای اپل نیاز دارد.',
-            ],
-            [
-                'question' => 'تفاوت خروجی وب‌ویو و نیتیو چیست؟',
-                'answer' => 'وب‌ویو صفحات و امکانات فعلی سایت را نمایش می‌دهد. نیتیو ظاهر و مسیر خرید اختصاصی فلاتر را با داده‌های زندهٔ ووکامرس ارائه می‌کند و به قالب سایت وابسته نیست.',
-            ],
-            [
-                'question' => 'برای ساخت و به‌روزرسانی اپ باید کدنویسی بلد باشم؟',
-                'answer' => 'خیر. تنظیمات را در افزونهٔ وردپرس وارد کنید و ساخت ابری را از پیشخوان یا برنامهٔ دسکتاپ مدیریت کنید. بسیاری از تغییرات طراحی مانند بنرها و کارت‌های نیتیو بدون ساخت دوباره اعمال می‌شوند؛ تغییر نام، آیکون یا حالت اپ به بیلد تازه نیاز دارد.',
-            ],
-            [
-                'question' => 'آیا برای استفاده باید اشتراک ماهانهٔ دلاری بخرم؟',
-                'answer' => 'خیر. مجوز افزونه را از مارکت ایرانی راست‌چین (RTL-Theme) می‌خرید. برای استفاده از افزونه نیازی به اشتراک ماهانهٔ دلاری نیست؛ حساب و شرایط انتشار هر فروشگاه جداست.',
-            ],
-        ];
-    }
-
     private function structuredData(string $home, string $description, array $faq): array
     {
         $name = config('docs.name');
         $logo = asset('app-icon.png');
         $organization = ['@id' => $home.'#organization'];
 
-        return [
+        $schema = [
             [
                 '@context' => 'https://schema.org',
                 '@type' => 'WebSite',
@@ -149,7 +124,10 @@ class LandingController extends Controller
                     'ساخت ابری از افزونهٔ وردپرس یا برنامهٔ دسکتاپ برای Windows، macOS (Apple Silicon و Intel) و Linux',
                 ],
             ],
-            [
+        ];
+
+        if ($faq !== []) {
+            $schema[] = [
                 '@context' => 'https://schema.org',
                 '@type' => 'FAQPage',
                 '@id' => $home.'#faq',
@@ -158,10 +136,12 @@ class LandingController extends Controller
                 'mainEntity' => array_map(fn (array $item) => [
                     '@type' => 'Question',
                     'name' => $item['question'],
-                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => $item['answer']],
+                    'acceptedAnswer' => ['@type' => 'Answer', 'text' => $item['answer_text']],
                 ], $faq),
-            ],
-        ];
+            ];
+        }
+
+        return $schema;
     }
 
     private function localPreviewRatio(string $path): ?float

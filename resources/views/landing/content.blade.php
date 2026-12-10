@@ -87,44 +87,43 @@
 
 <div class="landing-details">
     <section class="landing-info-panel" aria-labelledby="landing-modes-title">
-<h2 id="landing-modes-title">۲ راه برای ساخت اپلیکیشن وردپرس</h2>
+        <h2 id="landing-modes-title">{{ $landingContent['modes_title'] }}</h2>
 
         <div class="landing-mode-grid">
-            <div>
-                <h3>وب‌ویو برای همهٔ سایت‌های وردپرسی</h3>
-                <p>وب‌ویو (WebView) همان نسخهٔ موبایل سایت را با قالب، محتوا و امکانات افزونه‌هایش در اپ نمایش می‌دهد. برای سایت شرکتی، خبری و مجله‌ای، آموزشی و LMS، وبلاگ، رزرو و خدمات، نمونه‌کار یا فروشگاه ووکامرسی با افزونه‌های سفارشی مناسب است.</p>
+            <div class="landing-info-rich">
+                <h3>{{ $landingContent['webview_title'] }}</h3>
+                {!! $landingContent['webview_body'] !!}
             </div>
-            <div>
-                <h3>نیتیو اختصاصی برای ووکامرس</h3>
-                <p>نیتیو (Native) رابط خرید سریع و مستقل از قالب سایت را با فلاتر می‌سازد. محصولات و سفارش‌ها به ووکامرس متصل‌اند؛ ۳۰ کارت تنظیمات، از چیدمان خانه و نمایش محصول تا پرداخت و ورود با رمز یک‌بارمصرف پیامکی (OTP)، در پیشخوان در دسترس‌اند.</p>
+            <div class="landing-info-rich">
+                <h3>{{ $landingContent['native_title'] }}</h3>
+                {!! $landingContent['native_body'] !!}
             </div>
         </div>
-        <p class="landing-info-note">نیتیو از چهار درگاه بانکی ایرانی (زرین‌پال، سداد، زیبال و ایران‌درگاه) و پرداخت درون‌برنامه‌ای کافه‌بازار در نسخهٔ اندروید پشتیبانی می‌کند؛ در مجموع پنج روش پرداخت قابل تنظیم است.</p>
+        @if (filled($landingContent['modes_note']))
+        <div class="landing-info-rich landing-info-note">{!! $landingContent['modes_note'] !!}</div>
+        @endif
     </section>
 
     <section class="landing-info-panel" aria-labelledby="landing-distribution-title">
-        <h2 id="landing-distribution-title">انتشار اپ اندروید و iOS بدون قفل به یک استور</h2>
-        <p class="landing-distribution-intro">اندروید را در قالب <bdi>APK</bdi> و <bdi>AAB</bdi> دریافت می‌کنید؛ هر دو با کلید اختصاصی سایت شما (<bdi>Android keystore</bdi>) امضا می‌شوند. مسیر انتشار به فرمت و شرایط هر فروشگاه بستگی دارد.</p>
-        <ul class="landing-stores">
-            <li><strong>گوگل‌پلی (Google Play):</strong> ارسال <bdi>AAB</bdi> با حساب توسعه‌دهندهٔ خودتان.</li>
-            <li><strong>کافه‌بازار (Cafe Bazaar):</strong> انتشار نسخهٔ اندروید و امکان فعال‌سازی پرداخت درون‌برنامه‌ای بازار برای محصولات دیجیتال.</li>
-            <li><strong>مایکت (Myket):</strong> انتشار نسخهٔ اندروید با حساب توسعه‌دهندهٔ خودتان.</li>
-            <li><strong>دانلود مستقیم:</strong> عرضهٔ فایل <bdi>APK</bdi> در وب‌سایت خودتان، بدون نیاز به فروشگاه.</li>
-            <li><strong>سیب‌اپ (SibApp):</strong> ارسال <bdi>IPA</bdi> بدون امضای اپل برای امضا و انتشار از طریق سیب‌اپ.</li>
-            <li><strong>اپ‌استور اپل (Apple App Store):</strong> نیازمند بیلد توزیع با امضای اپل و حساب توسعه‌دهندهٔ خودتان است؛ فایل سیب‌اپ آمادهٔ ارسال به اپ‌استور اپل نیست.</li>
-        </ul>
-        <p class="landing-info-note">افزونه در وردپرس نصب می‌شود و برنامهٔ ساخت دسکتاپ برای ویندوز، مک (اپل سیلیکون و اینتل) و لینوکس، ساخت را در سرویس ابری مدیریت می‌کند.</p>
+        <h2 id="landing-distribution-title">{{ $landingContent['distribution_title'] }}</h2>
+        <div class="landing-info-rich landing-distribution-intro">{!! $landingContent['distribution_intro'] !!}</div>
+        <div class="landing-info-rich landing-stores">{!! $landingContent['distribution_stores'] !!}</div>
+        @if (filled($landingContent['distribution_note']))
+        <div class="landing-info-rich landing-info-note">{!! $landingContent['distribution_note'] !!}</div>
+        @endif
     </section>
 
+    @if ($landingContent['faq'] !== [])
     <section class="landing-info-panel" aria-labelledby="landing-faq-title">
-        <h2 id="landing-faq-title">سوالات متداول</h2>
+        <h2 id="landing-faq-title">{{ $landingContent['faq_title'] }}</h2>
         <div class="landing-faq">
-            @foreach ($landingFaq as $item)
+            @foreach ($landingContent['faq'] as $item)
             <div class="landing-faq-item">
                 <h3>{{ $item['question'] }}</h3>
-                <p>{{ $item['answer'] }}</p>
+                {!! $item['answer_html'] !!}
             </div>
             @endforeach
         </div>
     </section>
+    @endif
 </div>

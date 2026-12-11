@@ -181,6 +181,99 @@ test('landing media confirms deletion and offers to restore hidden presets', asy
     }
 });
 
+test('Samandehi logo accepts SVG and a link and only shows on the wide landing page', async ({ page }) => {
+    const adminPath = '/admin/settings/landing-media';
+    const verificationUrl = 'https://example.test/samandehi/verify';
+    const settings = page.getByRole('region', { name: 'لوگوی ساماندهی', exact: true });
+    const logo = page.locator('.site-samandehi-logo');
+    const contentScroll = page.locator('.content-scroll');
+    await login(page);
+    await page.goto('/');
+    await expect(logo).toHaveCount(0);
+
+    await page.goto(adminPath);
+    await settings.getByLabel('کد SVG لوگو').fill('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 40"><rect width="80" height="40" fill="#008855"/></svg>');
+    await settings.getByLabel('نشانی پیوند لوگو (اختیاری)').fill(verificationUrl);
+    await settings.getByRole('button', { name: 'ذخیره تنظیمات لوگو' }).click();
+    await expect(page.locator('.flash')).toHaveText('لوگوی ساماندهی ذخیره شد.');
+    const logoUrl = await settings.getByRole('img', { name: 'پیش‌نمایش لوگوی ساماندهی' }).getAttribute('src');
+    expect(logoUrl).toMatch(/\.svg$/);
+
+    let releaseLogo;
+    const loading = new Promise((resolve) => { releaseLogo = resolve; });
+    await page.route(logoUrl, async (route) => {
+        await loading;
+        await route.continue();
+    });
+
+    try {
+        await page.setViewportSize({ width: 1099, height: 900 });
+        await page.goto('/', { waitUntil: 'domcontentloaded' });
+        await expect(logo).toHaveCSS('display', 'none');
+
+        await page.setViewportSize({ width: 1100, height: 900 });
+        await expect(logo).toBeVisible();
+        const frame = logo.locator('[data-media-frame]');
+        await expect(frame).toHaveClass(/\bis-loading\b/);
+        await expect.poll(() => frame.evaluate((element) => getComputedStyle(element, '::before').animationName)).toBe('docMediaShimmerRTL');
+
+        releaseLogo();
+        await expect(frame).not.toHaveClass(/\bis-loading\b/);
+        await expect.poll(() => logo.getByRole('img').evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+
+        for (const width of [1440, 1920]) {
+            await page.setViewportSize({ width, height: 1000 });
+            const logoBox = await logo.boundingBox();
+            const footerBox = await page.locator('.site-footer').boundingBox();
+            expect(logoBox).toMatchObject({ x: 16, width: 100, height: 100 });
+            expect(footerBox.y - logoBox.y - logoBox.height).toBe(12);
+            expect(await logo.locator('img').boundingBox()).toEqual(logoBox);
+            expect(await contentScroll.boundingBox()).toMatchObject({ x: 0, width });
+
+            for (const selector of ['.landing-hero', '.landing-preview']) {
+                const section = await page.locator(selector).boundingBox();
+                expect(section.x).toBeCloseTo(width - section.x - section.width, 1);
+            }
+        }
+        await expect(page.locator('.site-footer .site-samandehi-logo')).toHaveCount(0);
+
+        await expect(logo).toHaveAttribute('href', verificationUrl);
+        await page.context().route(verificationUrl, (route) => route.fulfill({ body: 'Verification page' }), { times: 1 });
+        const [verificationPage] = await Promise.all([page.context().waitForEvent('page'), logo.click()]);
+        await expect(verificationPage).toHaveURL(verificationUrl);
+        await verificationPage.close();
+
+        await logo.evaluate((element) => { element.dataset.softNavigation = 'preserved'; });
+        await page.locator('[data-header-tab="nav"]').click();
+        await expect(page).toHaveURL('/docs/start/introduction');
+        await expect(logo).toHaveCSS('display', 'none');
+        await expect(contentScroll).toHaveCSS('padding-left', '0px');
+
+        await page.locator('[data-header-tab="home"]').click();
+        await expect(page).toHaveURL('/');
+        await expect(logo).toHaveAttribute('data-soft-navigation', 'preserved');
+        await expect(logo).toBeVisible();
+
+        for (const path of ['/blog', '/changelog', '/search?q=Laravel']) {
+            await page.goto(path);
+            await expect(logo).toHaveCSS('display', 'none');
+            await expect(contentScroll).toHaveCSS('padding-left', '0px');
+        }
+    } finally {
+        releaseLogo();
+        await page.unroute(logoUrl);
+        await page.goto(adminPath);
+        await settings.getByRole('button', { name: 'حذف لوگو' }).click();
+    }
+
+    await expect(page.locator('.flash')).toHaveText('لوگوی ساماندهی حذف شد.');
+    await expect(settings.getByRole('img')).toHaveCount(0);
+    await expect(settings.getByLabel('نشانی پیوند لوگو (اختیاری)')).toHaveValue('');
+    expect((await page.request.get(logoUrl)).status()).toBe(404);
+    await page.goto('/');
+    await expect(logo).toHaveCount(0);
+});
+
 test('landing page settings save CKEditor content and FAQ changes', async ({ page }) => {
     await login(page);
     await page.goto('/admin/settings/landing-media');

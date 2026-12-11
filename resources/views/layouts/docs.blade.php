@@ -206,7 +206,7 @@
     </div>
 </header>
 
-<div class="shell">
+<div class="shell" data-media-shimmer-root>
     <div class="drawer-overlay" id="drawerOverlay" aria-hidden="true"></div>
 
     <aside class="sidebar" id="sidebar" aria-label="فهرست مستندات">
@@ -252,11 +252,20 @@
     </aside>
 
     <div class="content-scroll">
-        <main class="content-main" id="main-content" data-media-shimmer-root tabindex="-1">
+        <main class="content-main" id="main-content" tabindex="-1">
             @yield('content')
             @yield('toc')
         </main>
     </div>
+
+    @if ($samandehiLogoUrl !== null)
+    @php($samandehiLogoTag = $samandehiLogoLink === null ? 'div' : 'a')
+    <{{ $samandehiLogoTag }} class="site-samandehi-logo" @if ($samandehiLogoLink !== null) href="{{ $samandehiLogoLink }}" target="_blank" rel="noopener" @endif>
+        <div data-media-frame>
+            <img src="{{ $samandehiLogoUrl }}" alt="لوگوی ساماندهی" width="100" height="100" loading="lazy" decoding="async">
+        </div>
+    </{{ $samandehiLogoTag }}>
+    @endif
 
     {{-- گزارش مشکل: پایینِ چپ ناحیهٔ محتوا، بالای خط فوتر --}}
 

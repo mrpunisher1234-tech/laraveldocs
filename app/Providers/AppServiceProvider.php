@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Setting;
+use App\Support\SamandehiLogo;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
@@ -32,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
                 $gaMeasurementId = strtoupper(trim((string) Setting::get('ga_measurement_id')));
                 $gaActive = $gaEnabled && preg_match('/^G-[A-Z0-9]{4,20}$/', $gaMeasurementId) === 1;
                 $cookieBannerEnabled = Setting::get('cookie_banner_enabled') === '1';
+                $samandehiLogoUrl = SamandehiLogo::url();
 
                 $view->with([
                     'downloadWindowsUrl' => Setting::get('download_windows_url'),
@@ -42,6 +44,8 @@ class AppServiceProvider extends ServiceProvider
                     'cookieBannerEnabled' => $cookieBannerEnabled,
                     'gaActive' => $gaActive,
                     'gaMeasurementId' => $gaMeasurementId,
+                    'samandehiLogoUrl' => $samandehiLogoUrl,
+                    'samandehiLogoLink' => $samandehiLogoUrl === null ? null : SamandehiLogo::link(),
                 ]);
             } catch (QueryException $exception) {
                 Log::warning('خواندن تنظیمات دانلود ناموفق بود: '.$exception->getMessage());
@@ -55,6 +59,8 @@ class AppServiceProvider extends ServiceProvider
                     'cookieBannerEnabled' => false,
                     'gaActive' => false,
                     'gaMeasurementId' => '',
+                    'samandehiLogoUrl' => null,
+                    'samandehiLogoLink' => null,
                 ]);
             }
         });

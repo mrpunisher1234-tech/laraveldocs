@@ -204,6 +204,8 @@ Route::prefix('admin')->group(function () {
             ->where('item', 'wide|[a-f0-9-]{36}')->name('admin.settings.landing-media.destroy');
         Route::delete('settings/landing-media/slots/{slot}', [SettingsController::class, 'deleteLandingSlot'])
             ->whereIn('slot', array_keys(LandingMedia::SLOTS))->name('admin.settings.landing-media.slot.destroy');
+        Route::put('settings/samandehi-logo', [SettingsController::class, 'updateSamandehiLogo'])->name('admin.settings.samandehi-logo.update');
+        Route::delete('settings/samandehi-logo', [SettingsController::class, 'deleteSamandehiLogo'])->name('admin.settings.samandehi-logo.destroy');
         Route::get('settings/landing-content', [SettingsController::class, 'editLandingContent'])->name('admin.settings.landing-content.edit');
         Route::put('settings/landing-content', [SettingsController::class, 'updateLandingContent'])->name('admin.settings.landing-content.update');
         Route::post('settings/downloads/{download}/unlink', [SettingsController::class, 'unlinkDownload'])

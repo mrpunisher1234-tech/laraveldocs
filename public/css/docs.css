@@ -63,6 +63,7 @@
     --header-h: 48px;
     --sidebar-w: 280px;
     --toc-w: 220px;
+    --blog-article-width: 1040px;
     --radius: 8px;
     --font-sans: 'Vazirmatn', 'Segoe UI', Tahoma, sans-serif;
     --font-mono: 'Cascadia Code', 'JetBrains Mono', Consolas, 'Courier New', monospace;
@@ -1569,6 +1570,45 @@ a:hover {
     line-height: 1.9;
 }
 
+
+.site-samandehi-logo {
+    display: none;
+}
+
+@media (min-width: 1100px) {
+    body.landing-route .content-scroll {
+        scrollbar-gutter: stable both-edges;
+    }
+
+    body.landing-route .site-samandehi-logo {
+        display: block;
+        position: absolute;
+        left: 16px;
+        bottom: 12px;
+        width: 100px;
+        height: 100px;
+        z-index: 20;
+        pointer-events: none;
+    }
+
+    body.landing-route .site-samandehi-logo[href] {
+        pointer-events: auto;
+    }
+
+    body.landing-route .site-samandehi-logo > [data-media-frame] {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        border-radius: 0;
+    }
+
+    body.landing-route .site-samandehi-logo img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+}
 
 /* ---------- فوتر ---------- */
 
@@ -3278,7 +3318,7 @@ body.changelog-route .content-main {
 
 .blog-article-wrap {
     width: 100%;
-    max-width: 1040px;
+    max-width: var(--blog-article-width);
     margin: 0 auto;
 }
 

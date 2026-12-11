@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Support\LandingContent;
 use App\Support\LandingMedia;
+use App\Support\SamandehiLogo;
 use App\Support\UploadLimit;
 use Closure;
 use Illuminate\Contracts\Filesystem\Filesystem;
@@ -308,8 +309,56 @@ class SettingsController extends Controller
             'landingMedia' => $slots,
             'landingGallery' => $gallery,
             'landingSlides' => LandingMedia::slides($slots, $gallery),
+            'samandehiLogoUrl' => SamandehiLogo::url(),
+            'samandehiLogoLink' => SamandehiLogo::link(),
             'maxUploadLabel' => UploadLimit::label(UploadLimit::maxBytes()),
         ]);
+    }
+
+    public function updateSamandehiLogo(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'samandehi_logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=2048,max_height=2048'],
+            'samandehi_logo_svg' => ['nullable', 'string', 'max:65536', 'prohibits:samandehi_logo'],
+            'samandehi_logo_link' => ['nullable', 'string', 'max:2048', 'url:http,https'],
+        ], attributes: [
+            'samandehi_logo' => 'فایل لوگوی ساماندهی',
+            'samandehi_logo_svg' => 'کد SVG لوگو',
+            'samandehi_logo_link' => 'نشانی پیوند لوگو',
+        ]);
+
+        $redirect = redirect()->to(route('admin.settings.landing-media.edit').'#samandehi-logo-settings');
+
+        try {
+            SamandehiLogo::save(
+                $validated['samandehi_logo'] ?? $validated['samandehi_logo_svg'] ?? null,
+                $validated['samandehi_logo_link'] ?? null,
+                saveLink: array_key_exists('samandehi_logo_link', $validated),
+            );
+        } catch (ValidationException $exception) {
+            throw $exception;
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $redirect->with('error', 'ذخیرهٔ لوگوی ساماندهی انجام نشد.');
+        }
+
+        return $redirect->with('success', 'لوگوی ساماندهی ذخیره شد.');
+    }
+
+    public function deleteSamandehiLogo(): RedirectResponse
+    {
+        $redirect = redirect()->to(route('admin.settings.landing-media.edit').'#samandehi-logo-settings');
+
+        try {
+            SamandehiLogo::delete();
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return $redirect->with('error', 'حذف فایل لوگوی ساماندهی انجام نشد.');
+        }
+
+        return $redirect->with('success', 'لوگوی ساماندهی حذف شد.');
     }
 
     public function updateLandingOrder(Request $request): RedirectResponse

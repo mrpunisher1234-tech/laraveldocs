@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
-function buttonColors(locator) {
+function elementColors(locator) {
     return locator.evaluate((element) => {
         const style = getComputedStyle(element);
         return {
@@ -12,24 +12,32 @@ function buttonColors(locator) {
     });
 }
 
-test('current platform button matches portable in normal and hover states', async ({ page }) => {
+test('Windows download button opens matching setup and portable links', async ({ page }) => {
     await page.goto('/docs/start/introduction');
 
-    const windows = page.locator('a.download-btn[data-platform="windows"]');
-    const portable = page.locator('a.download-btn', { hasText: 'نسخه پرتابل' });
+    const windows = page.getByRole('button', { name: 'دانلود برای ویندوز', exact: true });
+    const menu = page.locator('#windowsGroupMenu');
+    const setup = menu.getByRole('link', { name: 'دانلود نصبی (Setup)', exact: true });
+    const portable = menu.getByRole('link', { name: 'نسخه پرتابل', exact: true });
 
     await expect(windows).toBeVisible();
+    await expect(windows).toHaveAttribute('aria-controls', 'windowsGroupMenu');
+    await expect(windows).toHaveAttribute('aria-expanded', 'false');
+    await expect(menu).toBeHidden();
+    await windows.click();
+    await expect(windows).toHaveAttribute('aria-expanded', 'true');
+    await expect(setup).toBeVisible();
     await expect(portable).toBeVisible();
+    await expect(setup).toHaveAttribute('href', 'https://example.com/windows-test.exe');
+    await expect(portable).toHaveAttribute('href', 'https://example.com/portable-test.exe');
 
-    expect(await buttonColors(windows)).toEqual(await buttonColors(portable));
+    expect(await elementColors(setup)).toEqual(await elementColors(portable));
 
-    await windows.hover();
-    const windowsHover = await buttonColors(windows);
+    await setup.hover();
+    const setupHover = await elementColors(setup);
 
     await portable.hover();
-    const portableHover = await buttonColors(portable);
-
-    expect(windowsHover).toEqual(portableHover);
+    expect(await elementColors(portable)).toEqual(setupHover);
 });
 
 test('one TOC click applies active color and aria-current immediately', async ({ page }) => {
@@ -50,24 +58,18 @@ test('one TOC click applies active color and aria-current immediately', async ({
     expect(color).toBe('rgb(2, 132, 199)');
 });
 
-test('TOC click shows a gray underline for two seconds and removes it', async ({ page }) => {
+test('TOC click flashes the heading background and clears the highlight', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/docs/start/introduction');
 
     await page.locator('.toc-link[data-target="sec-4"]').click();
     const heading = page.locator('#sec-4');
 
     await expect(heading).toHaveClass(/toc-flash/);
-
-    await page.waitForTimeout(320);
-    const underline = await heading.evaluate((element) => {
-        const style = getComputedStyle(element, '::after');
-        return { color: style.backgroundColor, width: parseFloat(style.width) };
-    });
-
-    expect(underline.color).toBe('rgb(228, 228, 231)');
-    expect(underline.width).toBeGreaterThan(0);
-
-    await expect(heading).not.toHaveClass(/toc-flash/, { timeout: 2500 });
+    await expect(heading).toHaveCSS('animation-name', 'search-hit-blink');
+    await expect(heading).toHaveCSS('animation-duration', '2.6s');
+    await expect(heading).toHaveCSS('background-color', /^rgba\(14, 165, 233, /);
+    await expect(heading).not.toHaveClass(/toc-flash/, { timeout: 3500 });
 });
 
 test('back to top returns to the real page top and shows the promo banner', async ({ page }) => {
@@ -106,6 +108,7 @@ test('TOC stays visible at every width and shows the page title when no headings
 });
 
 test('home swaps fade the content without dimming the promo banner', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.goto('/');
 
     const main = page.locator('#main-content');
@@ -120,7 +123,9 @@ test('home swaps fade the content without dimming the promo banner', async ({ pa
     });
 
     for (const [from, to] of [['home', 'nav'], ['nav', 'home'], ['home', 'changelog'], ['changelog', 'home']]) {
-        const link = page.locator(`[data-header-tab=${to}]`);
+        const currentLink = page.locator(`[data-header-tab="${from}"]`);
+        const link = page.locator(`[data-header-tab="${to}"]`);
+        const outgoing = main.locator(content[from]);
         const href = await link.evaluate((element) => element.href);
         let releaseRequest;
         const heldRequest = new Promise((resolve) => {
@@ -133,9 +138,11 @@ test('home swaps fade the content without dimming the promo banner', async ({ pa
 
         try {
             await link.click();
-            await expect(link).toHaveAttribute('aria-current', 'page');
             await expect(main).toHaveClass(/is-navigating/);
-            await expect(main.locator(content[from])).toHaveCSS('opacity', '0.55');
+            await expect(currentLink).toHaveAttribute('aria-current', 'page');
+            await expect(link).not.toHaveAttribute('aria-current', 'page');
+            await expect(outgoing).toHaveAttribute('data-opacity-transition', 'started');
+            await expect(outgoing).toHaveCSS('opacity', '0.55');
 
             if (from === 'home') {
                 await expect(body).toHaveClass(/landing-route/);
@@ -156,7 +163,8 @@ test('home swaps fade the content without dimming the promo banner', async ({ pa
         }
 
         const incoming = main.locator(content[to]);
-        await expect(incoming).toHaveAttribute('data-opacity-transition', 'started');
+        await expect(link).toHaveAttribute('aria-current', 'page');
+        await expect(currentLink).not.toHaveAttribute('aria-current', 'page');
         await expect(incoming).toHaveCSS('opacity', '1');
         await expect(main).not.toHaveClass(/is-navigating/);
 
@@ -299,6 +307,7 @@ test('landing keeps the landscape video and caption above the portrait gallery',
     const row = page.locator('[data-portrait-gallery]');
     const scroller = page.locator('.content-scroll');
     const cards = page.locator('.landing-showcase-card, .landing-info-panel');
+    const desktopDemoCount = await page.locator('.landing-desktop-demo').count();
     await expect(showcase).toBeVisible();
     await expect(showcase.locator('.landing-slide')).toHaveCount(1);
     await expect(showcase.locator('[data-gallery-step="1"]')).toBeHidden();
@@ -319,7 +328,7 @@ test('landing keeps the landscape video and caption above the portrait gallery',
             const { left, width } = element.getBoundingClientRect();
             return { left, width };
         }));
-        expect(otherCards).toHaveLength(4);
+        expect(otherCards).toHaveLength(4 + desktopDemoCount);
         for (const card of otherCards) {
             expect(card.left).toBeCloseTo(showcaseBox.left, 0);
             expect(card.width).toBeCloseTo(showcaseBox.width, 0);
@@ -371,6 +380,7 @@ test('landing portrait carousel keeps controls close and supports video and ligh
     await expect(slides.nth(3).locator('img')).toHaveAttribute('loading', 'lazy');
     await expect(slides.nth(3).locator('img')).not.toHaveAttribute('src', /.+/);
 
+    await track.scrollIntoViewIfNeeded();
     await expect.poll(() => video.evaluate((element) => element.videoWidth)).toBe(406);
     const videoBox = await videoFrame.boundingBox();
     expect(videoBox.width / videoBox.height).toBeCloseTo(406 / 704, 2);
@@ -558,19 +568,20 @@ test('landing video and image show the Docs shimmer only while loading', async (
         await videoResponse;
         await route.continue();
     });
-    await page.route('**/images/docs/product.webp', async (route) => {
+    await page.route((url) => url.pathname === '/images/docs/product.webp', async (route) => {
         await imageResponse;
         await route.continue();
     });
 
-    const row = page.locator('[data-portrait-gallery]');
-    const video = row.locator('video').first();
-    const image = row.locator('img[src$="/images/docs/product.webp"]');
+    const track = page.locator('[data-portrait-track]');
+    const video = track.locator('video').first();
+    const image = track.locator('.landing-slide:not([inert]) img[src*="/images/docs/product.webp"]');
     const animation = (media) => media.evaluate((element) => getComputedStyle(element.closest('.landing-frame'), '::before').animationName);
 
     try {
         await page.goto('/docs/start/introduction', { waitUntil: 'domcontentloaded' });
         await page.locator('[data-header-tab="home"]').click();
+        await track.scrollIntoViewIfNeeded();
         await expect(video).toHaveCSS('opacity', '0');
         await expect.poll(() => animation(video)).toBe('docMediaShimmerRTL');
         await expect(image).toHaveCSS('opacity', '0');
@@ -593,7 +604,9 @@ test('landing shimmer clears when a video fails to load', async ({ page }) => {
     await page.route('**/videos/store-demo.mp4', (route) => route.abort());
     await page.goto('/');
 
-    const frame = page.locator('[data-portrait-track] .landing-frame').filter({ has: page.locator('video') }).first();
+    const track = page.locator('[data-portrait-track]');
+    const frame = track.locator('.landing-frame').filter({ has: page.locator('video') }).first();
+    await track.scrollIntoViewIfNeeded();
     await expect.poll(() => frame.locator('video').evaluate((element) => Boolean(element.error))).toBe(true);
     await expect(frame).not.toHaveClass(/is-loading/);
 });

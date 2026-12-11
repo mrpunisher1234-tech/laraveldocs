@@ -12,9 +12,6 @@ use Symfony\Component\HttpFoundation\Response;
 
 class LandingController extends Controller
 {
-    private const STAGE_VIDEO_RATIO = 1.912;
-    private const SAMPLE_VIDEO_RATIO = 406 / 704;
-
     public function __invoke(Request $request): Response
     {
         $title = 'تبدیل سایت وردپرس و ووکامرس به اپلیکیشن اندروید و iOS';
@@ -24,27 +21,15 @@ class LandingController extends Controller
         $seo = PageSeo::make($title, $description, $home, jsonLd: $this->structuredData($home, $description, $content['faq']));
         $gallery = LandingMedia::gallery();
         $slides = LandingMedia::slides(LandingMedia::slots(), $gallery);
-        $ratios = [];
-        $stageSlides = [];
-        $portraitSlides = [];
-        $portraitImages = [];
+        $layout = LandingMedia::layout($slides);
+        $portraitSlides = $layout['portrait'];
+        $portraitVideos = array_filter(LandingMedia::portraitPosterSlides($portraitSlides), fn (array $slide) => $slide['kind'] === 'video');
+        foreach (LandingMedia::portraitPosters(array_keys($portraitVideos)) as $id => $poster) {
+            $portraitSlides[$id]['poster'] = $poster;
+        }
+
         $stagePosters = [];
         foreach ($slides as $id => $slide) {
-            $path = LandingMedia::localLandingMediaPath($slide['url']);
-            $isImage = $slide['kind'] === 'image';
-            $ratios[$id] = $isImage
-                ? $this->localPreviewRatio($path)
-                : ($path === LandingMedia::SLOTS['video']['default']
-                    ? self::SAMPLE_VIDEO_RATIO : self::STAGE_VIDEO_RATIO);
-            if ($isImage && str_starts_with($path, '/images/docs/')) {
-                $portraitImages[$id] = true;
-            }
-            if (isset($portraitImages[$id]) || ($ratios[$id] !== null && $ratios[$id] < 1)) {
-                $portraitSlides[$id] = $slide;
-            } else {
-                $stageSlides[$id] = $slide;
-            }
-
             if ($slide['kind'] === 'video' && str_starts_with($id, 'gallery-')) {
                 $item = $gallery[substr($id, strlen('gallery-'))] ?? [];
                 if (filled($item['poster'] ?? null)) {
@@ -54,10 +39,10 @@ class LandingController extends Controller
         }
         $data = [
             'landingSlides' => $slides,
-            'landingRatios' => $ratios,
-            'landingStageSlides' => $stageSlides,
+            'landingRatios' => $layout['ratios'],
+            'landingStageSlides' => $layout['stage'],
             'landingPortraitSlides' => $portraitSlides,
-            'landingPortraitImages' => $portraitImages,
+            'landingPortraitImages' => $layout['portraitImages'],
             'landingStagePosters' => $stagePosters,
             'landingPurchaseUrl' => Setting::get('promo_banner_url'),
             'landingContent' => $content,
@@ -142,22 +127,5 @@ class LandingController extends Controller
         }
 
         return $schema;
-    }
-
-    private function localPreviewRatio(string $path): ?float
-    {
-        if (! str_starts_with($path, '/images/') || str_contains($path, "\0")) {
-            return null;
-        }
-
-        $public = realpath(public_path());
-        $file = realpath(public_path(ltrim($path, '/')));
-        if ($public === false || $file === false || ! str_starts_with($file, $public.DIRECTORY_SEPARATOR) || ! is_file($file)) {
-            return null;
-        }
-
-        $dimensions = @getimagesize($file);
-
-        return ! empty($dimensions[0]) && ! empty($dimensions[1]) ? $dimensions[0] / $dimensions[1] : null;
     }
 }

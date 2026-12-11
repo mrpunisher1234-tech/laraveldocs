@@ -200,6 +200,8 @@ Route::prefix('admin')->group(function () {
         Route::get('settings/landing-media', [SettingsController::class, 'editLandingMedia'])->name('admin.settings.landing-media.edit');
         Route::put('settings/landing-media', [SettingsController::class, 'updateLandingMedia'])->name('admin.settings.landing-media.update');
         Route::put('settings/landing-media/order', [SettingsController::class, 'updateLandingOrder'])->name('admin.settings.landing-media.order');
+        Route::match(['put', 'delete'], 'settings/landing-media/portrait-posters/{slide}', [SettingsController::class, 'updateLandingPortraitPoster'])
+            ->name('admin.settings.landing-media.portrait-poster');
         Route::delete('settings/landing-media/gallery/{item}', [SettingsController::class, 'deleteLandingGalleryItem'])
             ->where('item', 'wide|[a-f0-9-]{36}')->name('admin.settings.landing-media.destroy');
         Route::delete('settings/landing-media/slots/{slot}', [SettingsController::class, 'deleteLandingSlot'])

@@ -304,11 +304,15 @@ class SettingsController extends Controller
     {
         $slots = LandingMedia::slots();
         $gallery = LandingMedia::gallery();
+        $slides = LandingMedia::slides($slots, $gallery);
+        $portraitPosterSlides = LandingMedia::portraitPosterSlides(LandingMedia::layout($slides)['portrait']);
 
         return view('admin.settings-landing-media', [
             'landingMedia' => $slots,
             'landingGallery' => $gallery,
-            'landingSlides' => LandingMedia::slides($slots, $gallery),
+            'landingSlides' => $slides,
+            'portraitPosterSlides' => $portraitPosterSlides,
+            'portraitPosters' => LandingMedia::portraitPosters(array_keys($portraitPosterSlides)),
             'samandehiLogoUrl' => SamandehiLogo::url(),
             'samandehiLogoLink' => SamandehiLogo::link(),
             'maxUploadLabel' => UploadLimit::label(UploadLimit::maxBytes()),
@@ -387,7 +391,7 @@ class SettingsController extends Controller
         $sourceRule = ['nullable', 'string', 'max:2048'];
         $linkRule = [...$sourceRule, 'url:http,https'];
         $posterRules = [
-            'poster_file' => ['nullable', 'file', 'mimetypes:'.LandingMedia::MIME_TYPES['image']],
+            'poster_file' => ['nullable', ...$this->landingPosterFileRules()],
             'poster_url' => $sourceRule,
             'poster_clear' => ['nullable', 'in:1'],
             'poster_width' => ['nullable', 'integer', 'between:1,2400'],
@@ -409,6 +413,7 @@ class SettingsController extends Controller
             'landing_alt' => ['array:'.$allowedSlots],
             'landing_alt.*' => $captionRule,
             'landing_kind' => ['in:image,video'],
+            'landing_portrait_video' => ['nullable', 'string'],
             'landing_gallery_complete' => ['required_with:landing_gallery', 'in:1'],
             'landing_gallery' => ['array'],
             'landing_gallery.*' => ['array:kind,file,source_url,image_url,link_url,alt,caption,'.implode(',', array_keys($posterRules))],
@@ -430,18 +435,20 @@ class SettingsController extends Controller
         $maxKb = UploadLimit::maxKb();
         if ($maxKb !== null) {
             $rules['landing_gallery.*.file'][] = 'max:'.$maxKb;
-            $posterRules['poster_file'][] = 'max:'.$maxKb;
         }
         foreach ($posterRules as $field => $fieldRules) {
             $rules['landing_gallery.*.'.$field] = $fieldRules;
         }
 
-        foreach (LandingMedia::SLOTS as $slot => $media) {
+        $savedSlots = LandingMedia::slots();
+        $slotKinds = [];
+        foreach ($savedSlots as $slot => $media) {
+            $slotKinds[$slot] = $request->input('landing_portrait_video') === 'slot-'.$slot ? 'video' : $media['kind'];
             $field = 'landing_media.'.$slot;
             $rules[$field] = [
                 'nullable',
                 'file',
-                'mimetypes:'.LandingMedia::MIME_TYPES[$media['kind']],
+                'mimetypes:'.LandingMedia::MIME_TYPES[$slotKinds[$slot]],
             ];
             if ($maxKb !== null) {
                 $rules[$field][] = 'max:'.$maxKb;
@@ -451,28 +458,47 @@ class SettingsController extends Controller
         }
 
         $data = $request->validate($rules, [], $attributes);
-        $slotSources = [];
-        $savedSlots = isset($data['landing_source']) ? LandingMedia::slots() : [];
-        foreach ($data['landing_source'] ?? [] as $slot => $source) {
-            $media = $savedSlots[$slot];
-            if ($source !== null && ! isset($data['landing_media'][$slot]) && ($media['hidden'] || $source !== $media['url'])) {
-                $slotSources[$slot] = $this->landingSource($request, $source, $media['kind'], 'landing_source.'.$slot);
+        $portraitVideo = $data['landing_portrait_video'] ?? null;
+        $galleryRows = $data['landing_gallery'] ?? [];
+        $savedGallery = $galleryRows !== [] || $portraitVideo !== null ? LandingMedia::gallery() : [];
+        $replacementRequired = 'برای جایگزینی با ویدیوی عمودی، یک فایل یا نشانی جدید وارد کنید.';
+        if ($portraitVideo !== null) {
+            $slides = LandingMedia::slides($savedSlots, $savedGallery);
+            $eligible = LandingMedia::portraitPosterSlides(LandingMedia::layout($slides)['portrait']);
+            if (! isset($eligible[$portraitVideo])) {
+                throw ValidationException::withMessages(['landing_portrait_video' => 'جایگزینی با ویدیوی عمودی فقط برای سه اسلاید اول گالری عمودی در دسترس است.']);
             }
         }
 
-        $galleryRows = $data['landing_gallery'] ?? [];
-        $savedGallery = $galleryRows !== [] ? LandingMedia::gallery() : [];
+        $slotSources = [];
+        foreach ($data['landing_source'] ?? [] as $slot => $source) {
+            $media = $savedSlots[$slot];
+            if ($source !== null && ! isset($data['landing_media'][$slot]) && ($media['hidden'] || $source !== $media['url'])) {
+                $slotSources[$slot] = $this->landingSource($request, $source, $slotKinds[$slot], 'landing_source.'.$slot);
+            }
+        }
+        if ($portraitVideo !== null) {
+            $id = substr($portraitVideo, strpos($portraitVideo, '-') + 1);
+            $hasReplacement = str_starts_with($portraitVideo, 'slot-')
+                ? isset($data['landing_media'][$id]) || isset($slotSources[$id])
+                : isset($galleryRows[$id]);
+            if (! $hasReplacement) {
+                throw ValidationException::withMessages(['landing_portrait_video' => $replacementRequired]);
+            }
+        }
+
         $gallerySources = [];
         $posterSources = [];
         foreach ($galleryRows as $id => $row) {
             $saved = $savedGallery[$id] ?? null;
-            $kind = $row['kind'] ?? $saved['kind'] ?? 'image';
-            $external = array_key_exists('image_url', $row) ? $row['image_url'] : ($saved['image_url'] ?? null);
+            $isPortraitReplacement = $portraitVideo === 'gallery-'.$id;
+            $kind = $isPortraitReplacement ? 'video' : ($row['kind'] ?? $saved['kind'] ?? 'image');
+            $external = array_key_exists('image_url', $row) ? $row['image_url'] : ($isPortraitReplacement ? null : ($saved['image_url'] ?? null));
             $errorKey = 'landing_gallery.'.$id;
             if ($saved === null && ! preg_match('/\A(?:new-)?\d+\z/', (string) $id)) {
                 throw ValidationException::withMessages([$errorKey => 'این رسانه دیگر در گالری وجود ندارد. صفحه را تازه کنید.']);
             }
-            if ($saved !== null && $kind !== $saved['kind']) {
+            if ($saved !== null && $kind !== $saved['kind'] && ! $isPortraitReplacement) {
                 throw ValidationException::withMessages([$errorKey.'.kind' => 'نوع رسانهٔ ذخیره‌شده را نمی‌توان تغییر داد.']);
             }
             if ($kind === 'video' && $external !== null) {
@@ -491,23 +517,30 @@ class SettingsController extends Controller
             if (isset($row['source_url']) && ! isset($row['file']) && ($saved === null || $row['source_url'] !== LandingMedia::gallerySource($saved))) {
                 $gallerySources[$id] = $this->landingSource($request, $row['source_url'], $kind, $errorKey.'.source_url');
             }
+            if ($isPortraitReplacement && ! isset($row['file']) && ! isset($gallerySources[$id])) {
+                throw ValidationException::withMessages(['landing_portrait_video' => $replacementRequired]);
+            }
             if (! isset($row['file']) && $external === null && ! isset($saved['path']) && ! isset($saved['source_url']) && ! isset($gallerySources[$id])) {
                 throw ValidationException::withMessages([$errorKey.'.file' => 'یک فایل انتخاب کنید یا نشانی مستقیم آن را وارد کنید.']);
             }
         }
 
         $updates = [];
-        foreach (LandingMedia::SLOTS as $slot => $media) {
+        foreach (array_keys($savedSlots) as $slot) {
             $file = $data['landing_media'][$slot] ?? null;
             if ($file instanceof UploadedFile) {
-                $updates[LandingMedia::key($slot)] = $this->storeLandingUpload($file, $slot, $media['kind']);
+                $updates[LandingMedia::key($slot)] = $this->storeLandingUpload($file, $slot, $slotKinds[$slot]);
             } elseif (isset($slotSources[$slot])) {
                 $updates[LandingMedia::key($slot)] = $slotSources[$slot];
             } elseif (isset($data['landing_reset'][$slot])) {
                 $updates[LandingMedia::key($slot)] = null;
                 $updates[LandingMedia::altKey($slot)] = null;
+                $updates[LandingMedia::portraitVideoKey($slot)] = null;
             } else {
                 continue;
+            }
+            if ($portraitVideo === 'slot-'.$slot) {
+                $updates[LandingMedia::portraitVideoKey($slot)] = '1';
             }
             $updates[LandingMedia::hiddenKey($slot)] = null;
         }
@@ -528,7 +561,9 @@ class SettingsController extends Controller
         $gallery = [];
         foreach ($galleryRows as $id => $row) {
             $saved = $savedGallery[$id] ?? [];
-            $kind = $row['kind'] ?? $saved['kind'] ?? 'image';
+            $isPortraitReplacement = $portraitVideo === 'gallery-'.$id;
+            $isPortraitVideo = $isPortraitReplacement || ($saved['portrait_video'] ?? false);
+            $kind = $isPortraitReplacement ? 'video' : ($row['kind'] ?? $saved['kind'] ?? 'image');
             $imageUrl = array_key_exists('image_url', $row) ? $row['image_url'] : ($saved['image_url'] ?? null);
             $sourceUrl = $gallerySources[$id] ?? $saved['source_url'] ?? null;
             $path = $saved['path'] ?? null;
@@ -547,7 +582,7 @@ class SettingsController extends Controller
                 'path' => $path,
                 'source_url' => $sourceUrl,
                 'image_url' => $imageUrl,
-            ]);
+            ] + ($isPortraitVideo ? ['portrait_video' => true] : []));
         }
 
         [$obsoleteMedia, $obsoletePosters] = DB::transaction(function () use ($updates, $gallery): array {
@@ -621,38 +656,94 @@ class SettingsController extends Controller
         return ['poster' => $poster, 'poster_uploaded' => $uploaded] + LandingMedia::posterLayout($row, $saved);
     }
 
+    private function landingPosterFileRules(): array
+    {
+        $rules = ['file', 'mimetypes:'.LandingMedia::MIME_TYPES['image']];
+        $maxKb = UploadLimit::maxKb();
+        if ($maxKb !== null) {
+            $rules[] = 'max:'.$maxKb;
+        }
+
+        return $rules;
+    }
+
+    public function updateLandingPortraitPoster(Request $request, string $slide): RedirectResponse
+    {
+        $slides = LandingMedia::slides(LandingMedia::slots());
+        abort_unless(isset(LandingMedia::portraitPosterSlides(LandingMedia::layout($slides)['portrait'])[$slide]), 404);
+
+        $poster = null;
+        if ($request->isMethod('PUT')) {
+            $field = 'portrait_poster_file.'.$slide;
+            $request->validate([$field => ['required', ...$this->landingPosterFileRules()]], [], [$field => 'فایل تصویر بندانگشتی']);
+            $poster = $this->storeLandingUpload($request->file($field), 'poster');
+        }
+
+        try {
+            $previous = DB::transaction(fn (): ?string => $this->replaceLandingPortraitPoster($slide, $poster));
+        } catch (Throwable $exception) {
+            if ($poster !== null) {
+                File::delete(public_path(ltrim($poster, '/')));
+            }
+
+            throw $exception;
+        }
+
+        $redirect = redirect()->to(route('admin.settings.landing-media.edit').'#landing-media-row-'.$slide);
+        if (! $this->deleteUnusedLandingUploads($request, [], [$previous])) {
+            return $redirect->with('error', 'تغییرات ذخیره شد، اما پاک کردن تصویر بندانگشتی قبلی ممکن نبود.');
+        }
+
+        return $redirect->with('success', $poster === null ? 'تصویر بندانگشتی حذف شد.' : 'تصویر بندانگشتی ذخیره شد.');
+    }
+
+    private function replaceLandingPortraitPoster(string $slide, ?string $poster = null): ?string
+    {
+        $key = LandingMedia::portraitPosterKey($slide);
+        $record = Setting::query()->where('key', $key)->lockForUpdate()->first();
+        $previous = $record?->value;
+        if ($poster === null) {
+            $record?->delete();
+        } else {
+            Setting::put($key, $poster);
+        }
+
+        return $previous;
+    }
+
     public function deleteLandingSlot(Request $request, string $slot): RedirectResponse
     {
-        $source = DB::transaction(function () use ($slot): ?string {
+        [$source, $poster] = DB::transaction(function () use ($slot): array {
             $source = Setting::query()->where('key', LandingMedia::key($slot))->lockForUpdate()->first()?->value;
             Setting::put(LandingMedia::key($slot), null);
             Setting::put(LandingMedia::hiddenKey($slot), '1');
             Setting::put(LandingMedia::altKey($slot), null);
+            Setting::put(LandingMedia::portraitVideoKey($slot), null);
 
-            return $source;
+            return [$source, $this->replaceLandingPortraitPoster('slot-'.$slot)];
         });
 
-        return $this->finishLandingMediaDeletion($request, $source);
+        return $this->finishLandingMediaDeletion($request, $source, $poster);
     }
 
     public function deleteLandingGalleryItem(Request $request, string $item): RedirectResponse
     {
-        $media = DB::transaction(function () use ($item): array {
+        [$media, $poster] = DB::transaction(function () use ($item): array {
             LandingMedia::importLegacyGallery();
             $record = Setting::query()->where('key', LandingMedia::itemKey($item))->lockForUpdate()->firstOrFail();
             $media = json_decode($record->value, true, flags: JSON_THROW_ON_ERROR);
             $record->delete();
 
-            return $media;
+            return [$media, $this->replaceLandingPortraitPoster('gallery-'.$item)];
         });
 
-        return $this->finishLandingMediaDeletion($request, LandingMedia::gallerySource($media), LandingMedia::uploadedPoster($media));
+        return $this->finishLandingMediaDeletion($request, LandingMedia::gallerySource($media), LandingMedia::uploadedPoster($media), $poster);
     }
 
-    private function finishLandingMediaDeletion(Request $request, ?string $source, ?string $poster = null): RedirectResponse
+    private function finishLandingMediaDeletion(Request $request, ?string $source, ?string ...$posters): RedirectResponse
     {
         $redirect = redirect()->to(route('admin.settings.landing-media.edit').'#landing-media-order');
-        if (! $this->deleteUnusedLandingUploads($request, [$source], [$poster])) {
+        if (! $this->deleteUnusedLandingUploads($request, [$source], $posters)) {
             return $redirect->with('error', 'رسانه از صفحهٔ اصلی حذف شد، اما پاک کردن فایل از سرور ممکن نبود.');
         }
 
@@ -676,7 +767,12 @@ class SettingsController extends Controller
         }
 
         $gallery = LandingMedia::gallery();
-        $references = array_merge(array_column(LandingMedia::slots(), 'url'), array_map(LandingMedia::gallerySource(...), $gallery), array_column($gallery, 'poster'));
+        $references = array_merge(
+            array_column(LandingMedia::slots(), 'url'),
+            array_map(LandingMedia::gallerySource(...), $gallery),
+            array_column($gallery, 'poster'),
+            LandingMedia::portraitPosters(),
+        );
         foreach ($references as $reference) {
             if (is_string($reference)) {
                 unset($paths[$pathKey(LandingMedia::localLandingMediaPath($reference, $request->root()))]);
@@ -702,7 +798,7 @@ class SettingsController extends Controller
         $path = LandingMedia::localLandingMediaPath($source, $request->root());
         $pattern = $poster
             ? '~\A/images/docs/landing-poster-[a-f0-9-]{36}\.(?:jpe?g|png|webp|gif)\z~'
-            : '~\A(?:/images/docs/landing-(?:catalog|product|gallery|wide)-[a-f0-9-]{36}\.(?:jpe?g|png|webp|gif)|/videos/landing-(?:video|gallery)-[a-f0-9-]{36}\.(?:mp4|webm))\z~';
+            : '~\A(?:/images/docs/landing-(?:catalog|product|gallery|wide)-[a-f0-9-]{36}\.(?:jpe?g|png|webp|gif)|/videos/landing-(?:video|gallery|catalog|product)-[a-f0-9-]{36}\.(?:mp4|webm))\z~';
 
         return preg_match($pattern, $path) ? $path : null;
     }

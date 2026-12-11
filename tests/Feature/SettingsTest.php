@@ -624,6 +624,34 @@ class SettingsTest extends TestCase
         $this->assertNull($item['link_url']);
     }
 
+    public function test_editing_gallery_portrait_video_metadata_preserves_portrait_placement(): void
+    {
+        $this->actingAs($this->makeUser());
+        $itemId = 'ad18a192-7c20-40cc-a18a-93acc864699e';
+        $slideId = 'gallery-'.$itemId;
+        $source = '/videos/custom-portrait.mp4';
+        $caption = 'Updated portrait video';
+        $link = 'https://example.com/new-details';
+        LandingMedia::saveItem($itemId, [
+            'kind' => 'video',
+            'source_url' => $source,
+            'portrait_video' => true,
+            'caption' => 'Original portrait video',
+            'link_url' => 'https://example.com/old-details',
+        ]);
+
+        $this->put(route('admin.settings.landing-media.update'), [
+            'landing_gallery_complete' => '1',
+            'landing_gallery' => [$itemId => ['kind' => 'video', 'source_url' => $source, 'caption' => $caption, 'link_url' => $link]],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertTrue(LandingMedia::gallery()[$itemId]['portrait_video'] ?? false);
+        $this->get(route('home'))->assertOk()
+            ->assertViewHas('landingPortraitSlides', fn (array $slides) => isset($slides[$slideId]))
+            ->assertViewHas('landingStageSlides', fn (array $slides) => ! isset($slides[$slideId]))
+            ->assertSeeInOrder(['data-portrait-track>', 'data-caption="'.$caption.'"', 'src="'.asset($source).'"', 'href="'.$link.'"'], false);
+    }
+
     public function test_gallery_caption_reindex_uses_saved_order_and_preserves_media(): void
     {
         $legacyId = '66b5d6ee-a9b8-423b-9841-4e146134b7f2';
@@ -723,6 +751,167 @@ class SettingsTest extends TestCase
         LandingMedia::saveItem($newImage, ['kind' => 'image', 'source_url' => '/images/docs/product.webp']);
         $this->assertSame([...array_slice($order, 1), 'gallery-'.$newImage], array_keys(LandingMedia::slides(LandingMedia::slots())));
         $this->assertLandingSlideOrder($this->get(route('home'))->assertOk()->getContent(), ['data-caption="ویدیوی گالری"', 'data-caption="عکس اول"']);
+    }
+
+    public function test_portrait_thumbnail_upload_replacement_and_deletion_preserve_the_video(): void
+    {
+        $slide = 'slot-video';
+        $endpoint = route('admin.settings.landing-media.portrait-poster', ['slide' => $slide]);
+        $tab = route('admin.settings.landing-media.edit');
+        $anchor = $tab.'#landing-media-row-'.$slide;
+        $this->put($endpoint)->assertRedirect(route('login'));
+        $this->delete($endpoint)->assertRedirect(route('login'));
+        $this->actingAs($this->makeUser());
+
+        $disk = Storage::fake('public');
+        $publicPath = public_path();
+        $video = LandingMedia::SLOTS['video']['default'];
+        $disk->put(ltrim($video, '/'), file_get_contents($publicPath.$video));
+        $upload = fn (UploadedFile $file) => $this->from($tab)->put($endpoint, ['portrait_poster_file' => [$slide => $file]]);
+
+        $this->app->usePublicPath($disk->path(''));
+        try {
+            $upload(UploadedFile::fake()->image('portrait.png', 90, 160))->assertRedirect($anchor)->assertSessionHasNoErrors();
+            $poster = LandingMedia::portraitPosters()[$slide];
+            $this->assertStringStartsWith('/images/docs/landing-poster-', $poster);
+            $disk->assertExists(ltrim($poster, '/'));
+            $upload(UploadedFile::fake()->create('not-an-image.mp4', 2, 'video/mp4'))->assertSessionHasErrors('portrait_poster_file.'.$slide);
+            $this->assertSame($poster, LandingMedia::portraitPosters()[$slide]);
+            $disk->assertExists(ltrim($poster, '/'));
+
+            $this->app->usePublicPath($publicPath);
+            $this->get($tab)->assertOk()->assertSee('src="'.asset($poster).'"', false)->assertSee('حذف تصویر بندانگشتی');
+            $home = $this->get('/')->assertOk()->getContent();
+            $attribute = 'data-video-poster="'.asset($poster).'"';
+            $this->assertMatchesRegularExpression('/data-portrait-track>.*?<video[^>]*'.preg_quote($attribute, '/').'/s', $home);
+            $this->assertStringNotContainsString(' poster="', $home);
+            $this->assertStringContainsString($attribute, $this->get('/', ['X-Docs-Partial' => '1'])->assertOk()->json('html'));
+            $this->app->usePublicPath($disk->path(''));
+
+            $upload(UploadedFile::fake()->image('replacement.jpg'))->assertRedirect($anchor)->assertSessionHasNoErrors();
+            $replacement = LandingMedia::portraitPosters()[$slide];
+            $this->assertNotSame($poster, $replacement);
+            $disk->assertMissing(ltrim($poster, '/'));
+            $disk->assertExists(ltrim($replacement, '/'));
+
+            $this->delete($endpoint)->assertRedirect($anchor)->assertSessionHas('success');
+            $disk->assertMissing(ltrim($replacement, '/'));
+            $disk->assertExists(ltrim($video, '/'));
+            $this->assertSame([], LandingMedia::portraitPosters());
+        } finally {
+            $this->app->usePublicPath($publicPath);
+        }
+        $this->get('/')->assertOk()->assertDontSee('data-video-poster', false)->assertSee($video, false);
+    }
+
+    public function test_only_the_first_three_portraits_support_thumbnails_even_when_they_are_images(): void
+    {
+        $this->actingAs($this->makeUser());
+        $tab = route('admin.settings.landing-media.edit');
+        $update = route('admin.settings.landing-media.update');
+        $landscape = 'c82fa67b-87ab-463b-bc62-be16ca1b459b';
+        $image = '14be5033-dda1-4da8-9f2b-3fb367e4d13f';
+        $later = 'cc2dc8fd-12c9-4d8a-a555-e90a79986950';
+        $posterRoute = fn (string $id) => route('admin.settings.landing-media.portrait-poster', ['slide' => $id]);
+        $upload = fn (string $id, array $headers = []) => $this->put($posterRoute($id), [
+            'portrait_poster_file' => [$id => UploadedFile::fake()->image('portrait.jpg')],
+        ], $headers);
+
+        LandingMedia::saveItem($landscape, ['kind' => 'video', 'source_url' => 'https://example.test/landscape.mp4']);
+        LandingMedia::saveItem($image, ['kind' => 'image', 'source_url' => '/images/docs/catalog.webp', 'caption' => 'Indexed portrait']);
+        LandingMedia::saveItem($later, ['kind' => 'video', 'source_url' => '/videos/store-demo.mp4']);
+        $order = ['gallery-'.$landscape, 'slot-video', 'slot-product', 'gallery-'.$image, 'gallery-'.$later, 'slot-catalog'];
+        LandingMedia::saveOrder($order);
+
+        $admin = $this->get($tab)->assertOk()->getContent();
+        $this->assertSame(3, substr_count($admin, 'name="portrait_poster_file['));
+        foreach (array_slice($order, 1, 3) as $id) {
+            $this->assertStringContainsString('name="portrait_poster_file['.$id.']"', $admin);
+        }
+
+        $disk = Storage::fake('public');
+        $publicPath = public_path();
+        $this->app->usePublicPath($disk->path(''));
+        try {
+            foreach (['gallery-'.$landscape, 'gallery-'.$later, 'slot-catalog'] as $id) {
+                $upload($id, ['Accept' => 'application/json'])->assertNotFound();
+                $this->delete($posterRoute($id), [], ['Accept' => 'application/json'])->assertNotFound();
+            }
+            $this->put($update, ['landing_portrait_video' => 'slot-catalog'])->assertSessionHasErrors('landing_portrait_video');
+            $upload('slot-product')->assertSessionHas('success');
+            $upload('gallery-'.$image)->assertSessionHas('success');
+            $posters = LandingMedia::portraitPosters();
+            $this->assertCount(2, $posters);
+            $html = $this->get('/', ['X-Docs-Partial' => '1'])->assertOk()->json('html');
+            $this->assertStringContainsString('data-image-src="'.asset('/images/docs/product.webp').'"', $html);
+            $this->assertStringNotContainsString('data-video-poster', $html);
+            foreach ($posters as $poster) {
+                $this->assertStringNotContainsString($poster, $html);
+                $disk->assertExists(ltrim($poster, '/'));
+            }
+
+            $this->put($update, [
+                'landing_portrait_video' => 'slot-product',
+                'landing_source' => ['product' => '/images/docs/product.webp'],
+            ])->assertSessionHasErrors('landing_portrait_video');
+            $this->put($update, [
+                'landing_portrait_video' => 'slot-product',
+                'landing_media' => ['product' => UploadedFile::fake()->create('portrait.mp4', 2, 'video/mp4')],
+            ])->assertSessionHasNoErrors();
+            $this->put($update, [
+                'landing_portrait_video' => 'gallery-'.$image,
+                'landing_gallery_complete' => '1',
+                'landing_gallery' => [$image => ['kind' => 'image', 'file' => UploadedFile::fake()->create('portrait.webm', 2, 'video/webm')]],
+            ])->assertSessionHasNoErrors();
+
+            $portraitHtml = $this->get('/', ['X-Docs-Partial' => '1'])->assertOk()->json('html');
+            $this->assertSame(2, substr_count($portraitHtml, 'data-portrait-video'));
+            foreach ($posters as $poster) {
+                $this->assertStringContainsString('data-video-poster="'.asset($poster).'"', $portraitHtml);
+            }
+
+            $this->put(route('admin.settings.landing-media.order'), ['landing_order' => [$order[0], $order[1], $order[2], $order[4], $order[3], $order[5]]])
+                ->assertSessionHasNoErrors();
+            $reordered = $this->get('/', ['X-Docs-Partial' => '1'])->assertOk()->json('html');
+            $this->assertStringNotContainsString($posters['gallery-'.$image], $reordered);
+            $disk->assertExists(ltrim($posters['gallery-'.$image], '/'));
+
+            $galleryVideo = LandingMedia::gallerySource(LandingMedia::gallery()[$image]);
+            $slotVideo = LandingMedia::slots()['product']['url'];
+            $this->delete(route('admin.settings.landing-media.destroy', ['item' => $image]))->assertSessionHas('success');
+            $this->delete(route('admin.settings.landing-media.slot.destroy', ['slot' => 'product']))->assertSessionHas('success');
+            $disk->assertMissing(array_map(fn (string $path) => ltrim($path, '/'), [...array_values($posters), $galleryVideo, $slotVideo]));
+            $this->assertSame([], LandingMedia::portraitPosters());
+        } finally {
+            $this->app->usePublicPath($publicPath);
+        }
+    }
+
+    public function test_portrait_thumbnail_cleanup_never_deletes_shared_or_preset_assets(): void
+    {
+        $this->actingAs($this->makeUser());
+        $disk = Storage::fake('public');
+        $publicPath = public_path();
+        $preset = LandingMedia::SLOTS['catalog']['default'];
+        $disk->put(ltrim($preset, '/'), file_get_contents($publicPath.$preset));
+        $slide = 'slot-video';
+        $endpoint = route('admin.settings.landing-media.portrait-poster', ['slide' => $slide]);
+        $this->app->usePublicPath($disk->path(''));
+        try {
+            Setting::put(LandingMedia::portraitPosterKey($slide), $preset);
+            $this->put($endpoint, ['portrait_poster_file' => [$slide => UploadedFile::fake()->image('portrait.png')]])->assertSessionHas('success');
+            $disk->assertExists(ltrim($preset, '/'));
+
+            $poster = LandingMedia::portraitPosters()[$slide];
+            LandingMedia::saveItem('c82fa67b-87ab-463b-bc62-be16ca1b459b', [
+                'kind' => 'video', 'source_url' => 'https://example.test/landscape.mp4', 'poster' => $poster,
+            ]);
+            $this->delete($endpoint)->assertSessionHas('success');
+            $disk->assertExists(ltrim($poster, '/'));
+            $this->assertSame([], LandingMedia::portraitPosters());
+        } finally {
+            $this->app->usePublicPath($publicPath);
+        }
     }
 
     public function test_gallery_video_thumbnail_upload_preserves_video_and_cleans_up_replaced_files(): void

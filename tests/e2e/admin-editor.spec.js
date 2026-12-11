@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 const credentials = {
     email: 'editor-e2e@example.test',
@@ -17,6 +18,99 @@ test.beforeEach(async ({ page }) => {
     page.on('console', (message) => console.log(`[browser:${message.type()}] ${message.text()}`));
     page.on('pageerror', (error) => console.log(`[browser:error] ${error.message}`));
     page.on('requestfailed', (request) => console.log(`[requestfailed] ${request.url()} ${request.failure()?.errorText}`));
+});
+
+test('portrait thumbnail loads lazily and can be deleted without removing the video', async ({ page }) => {
+    const adminPath = '/admin/settings/landing-media';
+    await login(page);
+    await page.goto(adminPath);
+    const order = page.locator('#landing-media-order');
+    const row = order.locator('[data-media-order-item="slot-video"]');
+    await expect(order.locator('input[name^="portrait_poster_file["]')).toHaveCount(3);
+    await expect(order.locator('[data-media-order-item="slot-product"] input[name^="portrait_poster_file["]')).toHaveCount(1);
+    await row.locator('summary').click();
+    await row.getByLabel('فایل تصویر بندانگشتی عمودی').setInputFiles('public/images/docs/catalog.webp');
+    await row.getByRole('button', { name: 'ذخیره تصویر بندانگشتی' }).click();
+    await expect(page).toHaveURL(/#landing-media-row-slot-video$/);
+    const poster = await row.locator('.admin-media-order-preview img').getAttribute('src');
+    expect(poster).toMatch(/\/images\/docs\/landing-poster-.*\.webp$/);
+
+    const preview = await page.context().newPage();
+    let releasePoster;
+    let releaseVideo;
+    const posterResponse = new Promise((resolve) => { releasePoster = resolve; });
+    const videoResponse = new Promise((resolve) => { releaseVideo = resolve; });
+    try {
+        const html = await (await preview.request.get('/')).text();
+        expect(html).toContain(`data-video-poster="${poster}"`);
+        expect(html).not.toContain(` poster="${poster}"`);
+
+        await preview.route(poster, async (route) => {
+            await posterResponse;
+            await route.continue();
+        });
+        await preview.route('**/videos/store-demo.mp4', async (route) => {
+            await videoResponse;
+            await route.continue();
+        });
+        await preview.goto('/', { waitUntil: 'domcontentloaded' });
+        const track = preview.locator('[data-portrait-track]');
+        const frame = track.locator('.landing-frame').first();
+        const video = frame.locator('video');
+        const play = frame.locator('[data-gallery-play]');
+        await track.scrollIntoViewIfNeeded();
+        await expect(video).toHaveAttribute('poster', poster);
+        await expect(frame).toHaveClass(/is-loading/);
+        await expect(play).toBeHidden();
+
+        releasePoster();
+        await expect(frame).not.toHaveClass(/is-loading/);
+        await expect(play).toBeVisible();
+        expect(await video.evaluate((element) => element.readyState)).toBe(0);
+        await expect(video).toHaveCSS('object-fit', 'contain');
+        const frameBox = await frame.boundingBox();
+        expect(frameBox.width / frameBox.height).toBeCloseTo(9 / 16, 2);
+        const columns = await track.locator('.landing-slide:not([inert])').evaluateAll((slides) => slides.map((slide) => ({
+            width: slide.getBoundingClientRect().width,
+            captionTop: slide.querySelector('figcaption').getBoundingClientRect().top,
+        })));
+        expect(columns).toHaveLength(3);
+        expect(columns[1].width).toBeCloseTo(columns[0].width, 1);
+        expect(columns[2].width).toBeCloseTo(columns[0].width, 1);
+        expect(columns[1].captionTop).toBeCloseTo(columns[0].captionTop, 1);
+        expect(columns[2].captionTop).toBeCloseTo(columns[0].captionTop, 1);
+
+        releaseVideo();
+        await play.click();
+        await expect.poll(() => video.evaluate((element) => element.paused)).toBe(false);
+
+        await preview.unroute(poster);
+        await preview.route(poster, (route) => route.abort());
+        await preview.reload({ waitUntil: 'domcontentloaded' });
+        await track.scrollIntoViewIfNeeded();
+        await expect(video).toHaveAttribute('poster', poster);
+        await expect.poll(() => video.evaluate((element) => element.videoWidth)).toBe(406);
+        await expect(frame).not.toHaveClass(/is-loading/);
+        await expect(play).toBeVisible();
+
+        const landscape = Buffer.from(readFileSync(new URL('./fixtures/landscape.webm.base64', import.meta.url), 'utf8'), 'base64');
+        await preview.unroute('**/videos/store-demo.mp4');
+        await preview.route('**/videos/store-demo.mp4', (route) => route.fulfill({ contentType: 'video/webm', body: landscape }));
+        await preview.reload({ waitUntil: 'domcontentloaded' });
+        await track.scrollIntoViewIfNeeded();
+        const stageVideo = preview.locator('[data-landing-gallery] video');
+        await expect(stageVideo).toBeVisible();
+        await expect(stageVideo).not.toHaveAttribute('poster');
+    } finally {
+        releasePoster();
+        releaseVideo();
+        await preview.close();
+        await row.locator('summary').click();
+        await row.getByRole('button', { name: 'حذف تصویر بندانگشتی', exact: true }).click();
+        await expect(page.getByRole('status').filter({ hasText: 'تصویر بندانگشتی حذف شد.' })).toBeVisible();
+    }
+    expect((await page.request.get(poster)).status()).toBe(404);
+    expect((await page.request.get('/videos/store-demo.mp4')).ok()).toBe(true);
 });
 
 test('landing media has one list for adding, editing, and deleting homepage slides', async ({ page }) => {

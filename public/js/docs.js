@@ -1572,6 +1572,7 @@
         var stage = gallery.querySelector('.landing-media-stage');
         var portraits = showcases.querySelector('[data-portrait-gallery]');
         var track = portraits.querySelector('[data-portrait-track]');
+        var portraitPosterSlot = '[data-portrait-track] > .landing-slide:nth-child(-n+3)';
         var divider = showcases.querySelector('[data-landing-divider]');
         var slides = Array.from(showcases.querySelectorAll('[data-gallery-order]')).sort(function(first, second) {
             return Number(first.dataset.galleryOrder) - Number(second.dataset.galleryOrder);
@@ -1600,7 +1601,9 @@
         }
 
         function loadVideoPoster(video) {
-            if (video.dataset.videoPoster && !video.hasAttribute('poster')) video.poster = video.dataset.videoPoster;
+            if (video.dataset.videoPoster && !video.hasAttribute('poster') && video.closest(portraitPosterSlot)) {
+                video.poster = video.dataset.videoPoster;
+            }
         }
 
         function intrinsicRatio(media) {
@@ -1610,8 +1613,9 @@
         }
 
         function place(slide, frame, media, ratio, initializing) {
-            if (ratio > 0) frame.style.setProperty('--landing-media-ratio', ratio);
-            var target = slide.hasAttribute('data-portrait-image') || ratio < 1 ? track : stage;
+            var portraitVideo = slide.hasAttribute('data-portrait-video');
+            if (!portraitVideo && ratio > 0) frame.style.setProperty('--landing-media-ratio', ratio);
+            var target = portraitVideo || slide.hasAttribute('data-portrait-image') || ratio < 1 ? track : stage;
             var landscape = target === track && media.tagName === 'IMG' && ratio >= 1;
             var resized = slide.classList.contains('is-landscape') !== landscape;
             if (resized) slide.classList.toggle('is-landscape', landscape);
@@ -1675,6 +1679,9 @@
         }
 
         function refreshSections() {
+            showcases.querySelectorAll('video[data-video-poster][poster]').forEach(function(video) {
+                if (!video.closest(portraitPosterSlot)) video.removeAttribute('poster');
+            });
             var firstLandscape = stage.firstElementChild;
             var active = userSelected && stage.contains(current) ? current : firstLandscape;
             gallery.hidden = !firstLandscape;
@@ -1827,7 +1834,10 @@
             cards.forEach(function(card) {
                 card.slide.inert = false;
                 loadImage(card.image);
-                if (card.video) videoPreviews.observe(card.video);
+                if (card.video) {
+                    if (card.video.dataset.videoPoster && !card.video.hasAttribute('poster')) videoPreviews.unobserve(card.video);
+                    videoPreviews.observe(card.video);
+                }
             });
             activeCards = cards;
             updateArrowReach();

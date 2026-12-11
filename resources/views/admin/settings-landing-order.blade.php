@@ -15,10 +15,14 @@
             $item = $isDefault ? [] : $landingGallery[$itemId];
             $kind = $slide['kind'];
             $mediaLabel = $kind === 'video' ? 'ویدیو' : 'تصویر';
-            $preview = $kind === 'image' ? $slide['url'] : ($item['poster'] ?? null);
+            $hasPortraitPosterControls = isset($portraitPosterSlides[$id]);
+            $portraitPoster = $portraitPosters[$id] ?? null;
+            $canReplaceWithPortraitVideo = $hasPortraitPosterControls && ! $slide['portrait_video'];
+            $preview = $kind === 'image' ? $slide['url'] : ($portraitPoster ?? $item['poster'] ?? null);
             $filename = rawurldecode(basename(parse_url($slide['url'], PHP_URL_PATH) ?: $slide['url']));
             $label = $slide['caption'] ?? $slide['label'] ?? $slide['alt'];
             $editing = $isDefault ? array_key_exists($itemId, (array) old('landing_source', [])) : is_array(old('landing_gallery.'.$itemId));
+            $editing = $editing || $errors->has('portrait_poster_file.'.$id);
             $deleteUrl = $isDefault
                 ? route('admin.settings.landing-media.slot.destroy', ['slot' => $itemId])
                 : route('admin.settings.landing-media.destroy', ['item' => $itemId]);
@@ -46,16 +50,25 @@
                     </form>
                     <details class="admin-media-order-editor" @if ($editing) open @endif>
                         <summary class="btn btn-sm" aria-label="ویرایش {{ $label }}">ویرایش</summary>
+                        @if ($canReplaceWithPortraitVideo)
+                            <label class="hint">
+                                <input type="checkbox" name="landing_portrait_video" value="{{ $id }}" form="landing-media-form-{{ $id }}" @checked(old('landing_portrait_video') === $id)>
+                                جایگزینی با ویدیوی عمودی (۹:۱۶) با انتخاب فایل MP4 یا WebM یا وارد کردن نشانی آن
+                            </label>
+                        @endif
                         @if ($isDefault)
                             @include('admin.settings-landing-slot', ['slot' => $itemId, 'media' => $landingMedia[$itemId]])
                         @else
-                            <form action="{{ route('admin.settings.landing-media.update') }}" method="post" enctype="multipart/form-data">
+                            <form id="landing-media-form-{{ $id }}" action="{{ route('admin.settings.landing-media.update') }}" method="post" enctype="multipart/form-data">
                                 @csrf
                                 @method('PUT')
                                 @include('admin.settings-gallery-row', ['rowId' => $itemId, 'row' => (array) old('landing_gallery.'.$itemId, ['source_url' => $slide['url']] + $item), 'isNew' => false, 'savedPoster' => $item['poster'] ?? null])
                                 <input type="hidden" name="landing_gallery_complete" value="1">
                                 <button type="submit" class="btn btn-sm btn-primary">ذخیره تغییرات</button>
                             </form>
+                        @endif
+                        @if ($hasPortraitPosterControls)
+                            @include('admin.settings-portrait-poster')
                         @endif
                     </details>
                 </div>

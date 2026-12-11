@@ -12,7 +12,7 @@
         <div class="field">
             <label>
                 {{ $isNew ? 'فایل' : 'جایگزینی فایل' }} {{ $mediaLabel }}
-                <input type="file" name="landing_gallery[{{ $rowId }}][file]" accept="{{ \App\Support\LandingMedia::MIME_TYPES[$kind] }}">
+                <input type="file" name="landing_gallery[{{ $rowId }}][file]" accept="{{ ($canReplaceWithPortraitVideo ?? false) ? implode(',', \App\Support\LandingMedia::MIME_TYPES) : \App\Support\LandingMedia::MIME_TYPES[$kind] }}">
             </label>
         </div>
     </div>
@@ -42,7 +42,7 @@
             </label>
         </div>
     </div>
-    @elseif ($kind === 'video')
+    @elseif ($kind === 'video' && ! ($row['portrait_video'] ?? false))
     @php
         $posterUrl = $row['poster_url'] ?? (($row['poster_uploaded'] ?? false) ? '' : ($row['poster'] ?? ''));
         $posterSideLabels = ['top' => 'بالا', 'right' => 'راست', 'bottom' => 'پایین', 'left' => 'چپ'];

@@ -95,7 +95,7 @@
 }
 
 .landing-preview {
-    --landing-portrait-ratio: calc(406 / 704);
+    --landing-portrait-ratio: calc(9 / 16);
     --landing-stage-ratio: 1.91;
     --landing-stage-max-height: 480px;
     --landing-arrow-size: 52px;
@@ -268,8 +268,8 @@
     --landing-media-ratio: 1.77778;
 }
 
-.landing-portrait-track .landing-frame:has(video[poster]) {
-    --landing-media-ratio: var(--landing-portrait-ratio);
+.landing-portrait-track > .landing-slide:nth-child(-n+3) .landing-frame:has(video:is([poster], [data-video-poster])) {
+    --portrait-frame-ratio: var(--landing-portrait-ratio);
 }
 
 .landing-media-stage:has(> [data-gallery-position='current'] > .landing-stage-poster-wrap) {

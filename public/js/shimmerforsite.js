@@ -11,17 +11,17 @@
     function isPosterPending(posterUrl) {
         if (!posterUrl) return false;
         var state = posterCache.get(posterUrl);
-        if (state === 'done') return false;
+        if (state === 'done' || state === 'error') return false;
         if (state === 'loading') return true;
 
         var probe = new Image();
         probe.onload = probe.onerror = function() {
-            posterCache.set(posterUrl, 'done');
+            posterCache.set(posterUrl, probe.naturalWidth ? 'done' : 'error');
             root.querySelectorAll('video[poster], video[data-stage-poster]').forEach(sync);
         };
         probe.src = posterUrl;
         if (probe.complete) {
-            posterCache.set(posterUrl, 'done');
+            posterCache.set(posterUrl, probe.naturalWidth ? 'done' : 'error');
             return false;
         }
         posterCache.set(posterUrl, 'loading');
@@ -46,11 +46,13 @@
             var posterUrl = stagePoster
                 ? (stagePosterImg ? (stagePosterImg.currentSrc || stagePosterImg.getAttribute('src')) : '')
                 : (landing && media.getAttribute('poster'));
-            var needsFrame = landing && !posterUrl && media.preload !== 'metadata';
+            var posterLoading = isPosterPending(posterUrl);
+            var hasPoster = posterUrl && posterCache.get(posterUrl) !== 'error';
+            var needsFrame = landing && !hasPoster && media.preload !== 'metadata';
             var ready = needsFrame ? HTMLMediaElement.HAVE_CURRENT_DATA : HTMLMediaElement.HAVE_METADATA;
-            var videoLoading = !stagePoster && Boolean(source) && media.readyState < ready && !media.error && media.preload !== 'none';
+            var videoLoading = !stagePoster && !hasPoster && Boolean(source) && media.readyState < ready && !media.error && media.preload !== 'none';
 
-            pending = isPosterPending(posterUrl) || videoLoading;
+            pending = posterLoading || videoLoading;
 
             if (!landing) {
                 if (media.hasAttribute('controls')) {
@@ -104,7 +106,8 @@
             if (name === 'error') {
                 if (event.target.matches('source') && (!(media instanceof HTMLVideoElement) || event.target.nextElementSibling?.matches('source'))) return;
                 media.dataset.shimmerError = '1';
-                frames.get(media)?.classList.remove('is-loading');
+                if (media instanceof HTMLVideoElement && media.hasAttribute('poster')) sync(media);
+                else frames.get(media)?.classList.remove('is-loading');
             } else {
                 if (name === 'load' || name === 'loadeddata' || name === 'canplay') {
                     delete media.dataset.shimmerError;
@@ -133,6 +136,6 @@
         subtree: true,
         childList: true,
         attributes: true,
-        attributeFilter: ['src', 'srcset', 'sizes', 'preload', 'data-stage-poster']
+        attributeFilter: ['src', 'srcset', 'sizes', 'preload', 'poster', 'data-stage-poster']
     });
 })();

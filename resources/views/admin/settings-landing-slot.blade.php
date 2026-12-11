@@ -1,7 +1,7 @@
 @php($source = old('landing_source.'.$slot, $media['url']))
 @php($caption = old('landing_caption.'.$slot, $media['caption_override']))
 @php($link = old('landing_link.'.$slot, $media['link']))
-<form action="{{ route('admin.settings.landing-media.update') }}" method="post" enctype="multipart/form-data">
+<form id="landing-media-form-{{ $id }}" action="{{ route('admin.settings.landing-media.update') }}" method="post" enctype="multipart/form-data">
     @csrf
     @method('PUT')
     <fieldset class="admin-gallery-row">
@@ -16,7 +16,7 @@
             <div class="field">
                 <label for="landing-media-{{ $slot }}">بارگذاری فایل جدید</label>
                 <input type="file" id="landing-media-{{ $slot }}" name="landing_media[{{ $slot }}]"
-                       accept="{{ \App\Support\LandingMedia::MIME_TYPES[$media['kind']] }}">
+                       accept="{{ $canReplaceWithPortraitVideo ? implode(',', \App\Support\LandingMedia::MIME_TYPES) : \App\Support\LandingMedia::MIME_TYPES[$media['kind']] }}">
                 @if ($media['custom'])
                 <label class="hint"><input type="checkbox" name="landing_reset[{{ $slot }}]" value="1" @checked(old('landing_reset.'.$slot))> بازگشت به فایل پیش‌فرض</label>
                 @endif

@@ -9,6 +9,11 @@ final class LandingMedia
     public const GALLERY_KEY = 'landing_media_gallery';
     private const ITEM_PREFIX = 'landing-gallery-item-';
     private const ORDER_KEY = 'landing_media_order';
+    private const PORTRAIT_POSTER_PREFIX = 'landing-portrait-poster-';
+    private const PORTRAIT_POSTER_LIMIT = 3;
+    private const STAGE_VIDEO_RATIO = 1.912;
+    private const SAMPLE_VIDEO_RATIO = 406 / 704;
+    private const PORTRAIT_VIDEO_RATIO = 9 / 16;
 
     public const MIME_TYPES = [
         'image' => 'image/jpeg,image/png,image/webp,image/gif',
@@ -66,6 +71,11 @@ final class LandingMedia
         return self::key($slot).'_hidden';
     }
 
+    public static function portraitVideoKey(string $slot): string
+    {
+        return self::key($slot).'_portrait_video';
+    }
+
     public static function slots(): array
     {
         $saved = Setting::query()->whereIn('key', [
@@ -74,6 +84,7 @@ final class LandingMedia
             ...array_map(self::altKey(...), array_keys(self::SLOTS)),
             ...array_map(self::linkKey(...), array_keys(self::SLOTS)),
             ...array_map(self::hiddenKey(...), array_keys(self::SLOTS)),
+            ...array_map(self::portraitVideoKey(...), array_keys(self::SLOTS)),
         ])->pluck('value', 'key');
         $slots = self::SLOTS;
 
@@ -81,6 +92,10 @@ final class LandingMedia
             $url = $saved->get(self::key($slot));
             $slots[$slot]['custom'] = filled($url);
             $slots[$slot]['hidden'] = $saved->get(self::hiddenKey($slot)) === '1';
+            $slots[$slot]['portrait_video'] = filled($url) && $saved->get(self::portraitVideoKey($slot)) === '1';
+            if ($slots[$slot]['portrait_video']) {
+                $slots[$slot]['kind'] = 'video';
+            }
             $slots[$slot]['url'] = $slots[$slot]['custom'] ? self::normalizeSource($url) : $media['default'];
             $slots[$slot]['link'] = $saved->get(self::linkKey($slot));
             $slots[$slot]['alt_override'] = $saved->get(self::altKey($slot));
@@ -160,6 +175,24 @@ final class LandingMedia
         return ($item['kind'] ?? null) === 'video' && ($item['poster_uploaded'] ?? false) === true
             ? ($item['poster'] ?? null)
             : null;
+    }
+
+    public static function portraitPosterKey(string $id): string
+    {
+        return self::PORTRAIT_POSTER_PREFIX.$id;
+    }
+
+    public static function portraitPosters(?array $ids = null): array
+    {
+        return Setting::query()->where('key', 'like', self::PORTRAIT_POSTER_PREFIX.'%')
+            ->when($ids !== null, fn ($query) => $query->whereIn('key', array_map(self::portraitPosterKey(...), $ids)))
+            ->whereNotNull('value')->pluck('value', 'key')
+            ->mapWithKeys(fn (string $poster, string $key) => [substr($key, strlen(self::PORTRAIT_POSTER_PREFIX)) => $poster])->all();
+    }
+
+    public static function portraitPosterSlides(array $portraitSlides): array
+    {
+        return array_slice($portraitSlides, 0, self::PORTRAIT_POSTER_LIMIT, true);
     }
 
     public static function posterLayout(array $input, array $saved): array
@@ -244,6 +277,7 @@ final class LandingMedia
 
             $slides['gallery-'.$id] = [
                 'kind' => $kind,
+                'portrait_video' => $kind === 'video' && ($item['portrait_video'] ?? false),
                 'url' => $source,
                 'link' => $item['link_url'] ?? null,
                 'alt' => self::firstText($item['alt'] ?? null, $item['caption'] ?? null, self::defaultAlt($source)) ?? $fallback,
@@ -263,6 +297,48 @@ final class LandingMedia
         }
 
         return $ordered + $slides;
+    }
+
+    public static function layout(array $slides): array
+    {
+        $ratios = $stage = $portrait = $portraitImages = [];
+        foreach ($slides as $id => $slide) {
+            $path = self::localLandingMediaPath($slide['url']);
+            $isImage = $slide['kind'] === 'image';
+            $ratios[$id] = match (true) {
+                $isImage => self::localPreviewRatio($path),
+                $slide['portrait_video'] => self::PORTRAIT_VIDEO_RATIO,
+                $path === self::SLOTS['video']['default'] => self::SAMPLE_VIDEO_RATIO,
+                default => self::STAGE_VIDEO_RATIO,
+            };
+            if ($isImage && str_starts_with($path, '/images/docs/')) {
+                $portraitImages[$id] = true;
+            }
+            if (isset($portraitImages[$id]) || ($ratios[$id] !== null && $ratios[$id] < 1)) {
+                $portrait[$id] = $slide;
+            } else {
+                $stage[$id] = $slide;
+            }
+        }
+
+        return compact('ratios', 'stage', 'portrait', 'portraitImages');
+    }
+
+    private static function localPreviewRatio(string $path): ?float
+    {
+        if (! str_starts_with($path, '/images/') || str_contains($path, "\0")) {
+            return null;
+        }
+
+        $public = realpath(public_path());
+        $file = realpath(public_path(ltrim($path, '/')));
+        if ($public === false || $file === false || ! str_starts_with($file, $public.DIRECTORY_SEPARATOR) || ! is_file($file)) {
+            return null;
+        }
+
+        $dimensions = @getimagesize($file);
+
+        return ! empty($dimensions[0]) && ! empty($dimensions[1]) ? $dimensions[0] / $dimensions[1] : null;
     }
 
     private static function slotSlide(string $slot, array $media): array

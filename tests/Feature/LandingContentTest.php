@@ -4,12 +4,72 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Support\LandingContent;
+use App\Support\LandingMedia;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Vite;
 use Tests\TestCase;
 
 class LandingContentTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_home_inlines_built_styles_in_gzip_responses_and_only_preloads_the_regular_font(): void
+    {
+        if (! function_exists('gzencode')) {
+            $this->markTestSkipped('The gzip response requires PHP zlib.');
+        }
+
+        $font = Vite::asset('public/fonts/vazirmatn/Vazirmatn-Regular.woff2');
+        $stylesheet = Vite::asset('resources/css/docs-site.css');
+
+        $response = $this->get(route('home'), ['Accept-Encoding' => 'gzip, br'])->assertOk()
+            ->assertHeader('Content-Encoding', 'gzip')
+            ->assertHeader('Vary', 'X-Docs-Partial, Accept-Encoding');
+        $html = gzdecode($response->getContent());
+
+        $this->assertStringContainsString('<style data-docs-site', $html);
+        $this->assertStringContainsString('href="'.$font.'" as="font"', $html);
+        $this->assertStringNotContainsString('href="'.$stylesheet.'"', $html);
+        $this->assertSame(1, substr_count($html, 'as="font"'));
+
+        $this->get(route('home'), ['Accept-Encoding' => 'gzip;q=0'])->assertOk()
+            ->assertHeaderMissing('Content-Encoding')
+            ->assertSee('href="'.$stylesheet.'"', false)
+            ->assertDontSee('<style data-docs-site', false);
+
+        $this->get(route('home'), ['Accept-Encoding' => 'gzip', 'X-Docs-Partial' => '1'])->assertOk()
+            ->assertHeaderMissing('Content-Encoding')
+            ->assertJsonStructure(['html']);
+    }
+
+    public function test_home_preloads_only_the_current_landscape_poster(): void
+    {
+        $firstPoster = 'https://example.com/current.webp';
+        $secondPoster = 'https://example.com/later.webp';
+        foreach ([$firstPoster, $secondPoster] as $index => $poster) {
+            LandingMedia::saveItem('stage-'.($index + 1), [
+                'kind' => 'video',
+                'source_url' => 'https://example.com/demo-'.($index + 1).'.mp4',
+                'poster' => $poster,
+            ]);
+        }
+
+        $this->get(route('home'))->assertOk()->assertSeeInOrder([
+            '<link rel="preload" as="image" fetchpriority="high"',
+            'href="'.$firstPoster.'"',
+            '</head>',
+            'data-gallery-position="current"',
+            'class="landing-stage-poster-wrap"',
+            '<img class="landing-stage-poster" src="'.$firstPoster.'"',
+            'loading="eager"',
+            'fetchpriority="high"',
+            'data-gallery-position="offstage"',
+            '<template data-gallery-poster>',
+            '<img class="landing-stage-poster" src="'.$secondPoster.'"',
+            'loading="lazy"',
+        ], false)->assertDontSee('href="'.$secondPoster.'"', false)
+            ->assertDontSee('<a data-gallery-link', false);
+    }
 
     public function test_guests_cannot_edit_landing_content(): void
     {

@@ -108,6 +108,14 @@
         <p class="hint" style="margin:6px 0 18px;">بنری که بالای همهٔ صفحه‌های مستندات، پیش از عنوان صفحه نمایش داده می‌شود.</p>
 
         <div class="field">
+            <label for="landing_purchase_url">نشانی دکمهٔ خرید صفحهٔ اصلی</label>
+            <input type="text" id="landing_purchase_url" name="landing_purchase_url" dir="ltr" inputmode="url"
+                   value="{{ old('landing_purchase_url', $landingPurchaseUrl) }}"
+                   placeholder="https://www.rtl-theme.com/">
+            <p class="hint">برای دکمهٔ «خرید از مارکت راست‌چین» در صفحهٔ اصلی است. اگر خالی باشد، نشانی لینک بنر استفاده می‌شود.</p>
+        </div>
+
+        <div class="field">
             <label for="promo_banner_url">نشانی لینک بنر</label>
             <input type="text" id="promo_banner_url" name="promo_banner_url" dir="ltr"
                    value="{{ old('promo_banner_url', $promoBannerUrl) }}"

@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
+const isDocsScript = (url) => /\/(?:js\/docs\.js|build\/assets\/docs-site-[^/]+\.js)$/.test(url.pathname);
+
 function elementColors(locator) {
     return locator.evaluate((element) => {
         const style = getComputedStyle(element);
@@ -178,6 +180,27 @@ test('home swaps fade the content without dimming the promo banner', async ({ pa
     }
 });
 
+test('home loads the highlighter only after soft navigation to code', async ({ page }) => {
+    const highlightRequests = [];
+    page.on('request', (request) => {
+        if (/\/highlight(?:-[^/]+)?\.js$/.test(new URL(request.url()).pathname)) {
+            highlightRequests.push(request.url());
+        }
+    });
+    await page.goto('/');
+    const codePage = '/docs/app-types/native';
+    await page.locator('.landing-actions a[href$="/docs"]').evaluate((link, url) => { link.href = url; }, codePage);
+    expect(highlightRequests).toEqual([]);
+    const [partial] = await Promise.all([
+        page.waitForResponse((response) => response.url().endsWith(codePage)
+            && response.request().headers()['x-docs-partial'] === '1', { timeout: 10000 }),
+        page.locator(`.landing-actions a[href="${codePage}"]`).click(),
+    ]);
+    expect(partial.ok()).toBe(true);
+    await expect(page.locator('.doc-body pre > code[data-highlighted="yes"]').first()).toHaveClass(/\bhljs\b/);
+    expect(highlightRequests).toHaveLength(1);
+});
+
 test('landing info panels fade with the showcase during navigation', async ({ page }) => {
     await page.goto('/');
 
@@ -250,7 +273,7 @@ test('going back to home closes an open mobile drawer', async ({ page }) => {
 test('landing renders the portrait layout before gallery JavaScript loads', async ({ page }) => {
     let releaseScript;
     const heldScript = new Promise((resolve) => { releaseScript = resolve; });
-    await page.route('**/js/docs.js?*', async (route) => {
+    await page.route(isDocsScript, async (route) => {
         await heldScript;
         await route.continue();
     });
@@ -357,6 +380,33 @@ test('landing keeps the landscape video and caption above the portrait gallery',
     await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
 });
 
+test('desktop demo waits for scrolling before requesting and autoplaying the video', async ({ page }) => {
+    await page.setViewportSize({ width: 412, height: 430 });
+    const requests = [];
+    page.on('request', (request) => {
+        if (new URL(request.url()).pathname === '/videos/desktop-demo-1080p.mp4') requests.push(request.url());
+    });
+
+    await page.goto('/');
+    const demo = page.locator('.landing-desktop-stage video');
+    test.skip(await demo.count() === 0, 'The desktop demo file is an optional host asset.');
+    await demo.evaluate((video) => {
+        const scroller = video.closest('.content-scroll');
+        const frame = video.getBoundingClientRect();
+        const visibleBottom = scroller.getBoundingClientRect().bottom;
+        scroller.scrollTo({ top: scroller.scrollTop + frame.top - visibleBottom + frame.height / 10, behavior: 'instant' });
+    });
+    await expect(demo).toBeInViewport({ ratio: 0.05 });
+    await expect(demo).not.toBeInViewport({ ratio: 0.25 });
+    await expect(demo).toHaveAttribute('preload', 'none');
+    expect(await demo.getAttribute('src')).toBeNull();
+    expect(requests).toEqual([]);
+
+    await demo.scrollIntoViewIfNeeded();
+    await expect.poll(() => demo.evaluate((video) => video.muted && !video.paused && video.currentTime > 0)).toBe(true);
+    expect(requests.length).toBeGreaterThan(0);
+});
+
 test('landing portrait carousel keeps controls close and supports video and lightbox', async ({ page }, testInfo) => {
     await page.goto('/');
     const row = page.locator('[data-portrait-gallery]');
@@ -421,7 +471,7 @@ test('landing requests only the active page and jumps directly when wrapping', a
     let releaseLandscape;
     const heldScript = new Promise((resolve) => { releaseScript = resolve; });
     const heldLandscape = new Promise((resolve) => { releaseLandscape = resolve; });
-    await page.route('**/js/docs.js?*', async (route) => {
+    await page.route(isDocsScript, async (route) => {
         await heldScript;
         await route.continue();
     });

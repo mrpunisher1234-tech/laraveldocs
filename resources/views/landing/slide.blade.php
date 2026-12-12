@@ -1,11 +1,14 @@
 @php
     $ratio = $landingRatios[$id];
     $isLandscape = $isPortrait && $slide['kind'] === 'image' && $ratio >= 1;
+    $stagePoster = $landingStagePosters[$id] ?? null;
+    $eagerStagePoster = $isCurrent && ! $isPortrait && $stagePoster !== null;
 @endphp
-<figure @class(['landing-slide', 'is-landscape' => $isLandscape]) @if (isset($landingPortraitImages[$id])) data-portrait-image @endif @if ($slide['portrait_video']) data-portrait-video @endif @if (!$isPortrait) data-gallery-position="{{ $isCurrent ? 'current' : 'offstage' }}" @endif data-caption="{{ $slide['caption'] }}" data-link="{{ $slide['link'] ?? '' }}" data-gallery-ratio="{{ $ratio }}" data-gallery-order="{{ $slideOrder[$id] }}" tabindex="-1" @if (!$isPortrait && !$isCurrent) inert @endif>
+<figure @class(['landing-slide', 'is-landscape' => $isLandscape]) @if (isset($landingPortraitImages[$id])) data-portrait-image @endif @if ($slide['portrait_video']) data-portrait-video @endif @if (!$isPortrait) data-gallery-position="{{ $isCurrent ? 'current' : 'offstage' }}" @endif data-caption="{{ $slide['caption'] }}" data-link="{{ $slide['link'] ?? '' }}" data-gallery-ratio="{{ $ratio }}" data-gallery-order="{{ $slideOrder[$id] }}" tabindex="-1" @if (!$isPortrait && !$isCurrent) inert @endif @if ($eagerStagePoster) style="--landing-poster-frame-ratio: {{ $ratio }}" @endif>
     <div class="landing-frame" data-media-frame @if ($ratio) style="--landing-media-ratio: {{ $ratio }}" @endif>
         @if ($slide['kind'] === 'video')
         <video src="{{ asset($slide['url']) }}" playsinline preload="none" aria-label="{{ $slide['alt'] }}"
+               @if ($eagerStagePoster) data-stage-poster @endif
                @if ($slide['poster']) data-video-poster="{{ asset($slide['poster']) }}" @endif>
             <a href="{{ asset($slide['url']) }}">دریافت ویدیوی نمونه</a>
         </video>
@@ -18,9 +21,8 @@
         </a>
         @endif
     </div>
-    @if (isset($landingStagePosters[$id]))
+    @if ($stagePoster !== null)
     @php
-        $stagePoster = $landingStagePosters[$id];
         $posterStyles = [];
         foreach (['poster_width' => '--poster-w', 'poster_height' => '--poster-h'] as $field => $property) {
             if (isset($stagePoster[$field])) {
@@ -35,11 +37,17 @@
             }
         }
     @endphp
-    <template data-gallery-poster>
+    @unless ($eagerStagePoster)
+        <template data-gallery-poster>
+    @endunless
         <div class="landing-stage-poster-wrap" data-no-shimmer @style($posterStyles)>
-            <img class="landing-stage-poster" src="{{ asset($stagePoster['poster']) }}" alt="" loading="lazy" decoding="async" draggable="false">
+            <img class="landing-stage-poster" src="{{ asset($stagePoster['poster']) }}"
+                @if ($stagePoster['poster_srcset']) srcset="{{ $stagePoster['poster_srcset'] }}" sizes="{{ \App\Support\LandingMedia::STAGE_POSTER_SIZES }}" @endif
+                alt="" loading="{{ $eagerStagePoster ? 'eager' : 'lazy' }}" @if ($eagerStagePoster) fetchpriority="high" @endif decoding="async" draggable="false">
         </div>
-    </template>
+    @unless ($eagerStagePoster)
+        </template>
+    @endunless
     @endif
     @if (filled($slide['caption']) || filled($slide['link'] ?? null))
     <figcaption class="landing-media-caption landing-slide-caption">

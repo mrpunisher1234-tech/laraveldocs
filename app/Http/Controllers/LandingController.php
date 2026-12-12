@@ -8,6 +8,7 @@ use App\Support\LandingContent;
 use App\Support\LandingMedia;
 use App\Support\PageSeo;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\AcceptHeader;
 use Symfony\Component\HttpFoundation\Response;
 
 class LandingController extends Controller
@@ -33,6 +34,7 @@ class LandingController extends Controller
             if ($slide['kind'] === 'video' && str_starts_with($id, 'gallery-')) {
                 $item = $gallery[substr($id, strlen('gallery-'))] ?? [];
                 if (filled($item['poster'] ?? null)) {
+                    $item['poster_srcset'] = LandingMedia::stagePosterSrcset($item['poster']);
                     $stagePosters[$id] = $item;
                 }
             }
@@ -44,7 +46,8 @@ class LandingController extends Controller
             'landingPortraitSlides' => $portraitSlides,
             'landingPortraitImages' => $layout['portraitImages'],
             'landingStagePosters' => $stagePosters,
-            'landingPurchaseUrl' => Setting::get('promo_banner_url'),
+            'landingPreloadPoster' => $stagePosters[array_key_first($layout['stage'])] ?? null,
+            'landingPurchaseUrl' => Setting::get('landing_purchase_url') ?? Setting::get('promo_banner_url'),
             'landingContent' => $content,
         ];
 
@@ -56,10 +59,22 @@ class LandingController extends Controller
             ])->header('Vary', 'X-Docs-Partial');
         }
 
-        return response()->view('landing', $data + [
+        $encodings = AcceptHeader::fromString(strtolower($request->header('Accept-Encoding', '')));
+        $gzipQuality = $encodings->get('gzip')?->getQuality() ?? 0;
+        $compress = function_exists('gzencode') && $gzipQuality > 0
+            && $gzipQuality >= ($encodings->get('identity')?->getQuality() ?? 0);
+
+        $response = response()->view('landing', $data + [
             'seo' => $seo,
             'nav' => DocGroup::sidebarNavigation(),
-        ])->header('Vary', 'X-Docs-Partial');
+            'inlineLandingStyles' => $compress,
+        ])->header('Vary', 'X-Docs-Partial, Accept-Encoding');
+
+        if ($compress && ($encoded = gzencode($response->getContent())) !== false) {
+            $response->setContent($encoded)->header('Content-Encoding', 'gzip');
+        }
+
+        return $response;
     }
 
     private function structuredData(string $home, string $description, array $faq): array

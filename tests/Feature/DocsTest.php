@@ -6,6 +6,8 @@ use App\Models\DocGroup;
 use App\Models\DocPage;
 use Database\Seeders\DocsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Vite;
 use Tests\TestCase;
 
 class DocsTest extends TestCase
@@ -26,9 +28,59 @@ class DocsTest extends TestCase
             ->assertOk()
             ->assertSee('lang="fa" dir="rtl"', false)
             ->assertSeeText('سایت وردپرس شما تبدیل به یک اپ موبایل همه‌کاره می‌شود.')
-            ->assertSee('css/docs.css', false)
-            ->assertSee('fonts/vazirmatn', false)
+            ->assertSee('href="'.Vite::asset('resources/css/docs-site.css').'"', false)
+            ->assertSee('href="'.Vite::asset('public/fonts/vazirmatn/Vazirmatn-Regular.woff2').'"', false)
+            ->assertSee('src="'.Vite::asset('resources/js/docs-site.js').'"', false)
+            ->assertDontSee('src="'.asset('js/docs.js').'?v=', false)
+            ->assertDontSee('src="'.asset('js/shimmerforsite.js').'?v=', false)
             ->assertSee('/images/wordpress-app-architecture.png', false);
+    }
+
+    public function test_public_pages_fall_back_to_plain_assets_without_a_complete_vite_build(): void
+    {
+        $public = Storage::fake('docs-public');
+        foreach (['css/docs.css', 'css/landing.css', 'css/shimmerforsite.css', 'js/docs.js', 'js/shimmerforsite.js', 'logo.svg'] as $path) {
+            $public->put($path, file_get_contents(public_path($path)));
+        }
+
+        $publicPath = public_path();
+        $this->app->usePublicPath($public->path(''));
+
+        try {
+            $manifests = [
+                null,
+                ['resources/css/app.css' => ['file' => 'assets/app-old.css']],
+                [
+                    'resources/css/docs-site.css' => ['file' => 'assets/docs-site-missing.css'],
+                    'resources/js/docs-site.js' => ['file' => 'assets/docs-site-missing.js'],
+                ],
+            ];
+            foreach ($manifests as $manifest) {
+                if ($manifest !== null) {
+                    $public->put('build/manifest.json', json_encode($manifest));
+                }
+
+                foreach (['/', '/docs/start/introduction'] as $url) {
+                    $this->get($url)->assertOk()
+                        ->assertSee('href="'.asset('css/docs.css').'?v=', false)
+                        ->assertSee('href="'.asset('css/landing.css').'?v=', false)
+                        ->assertSee('href="'.asset('css/shimmerforsite.css').'?v=', false)
+                        ->assertSee('href="'.asset('fonts/vazirmatn/Vazirmatn-Regular.woff2').'"', false)
+                        ->assertSeeInOrder(['src="'.asset('js/shimmerforsite.js').'?v=', 'src="'.asset('js/docs.js').'?v='], false)
+                        ->assertDontSee('data-highlight-src=', false)
+                        ->assertDontSee('data-docs-site', false);
+                }
+            }
+
+            $public->put('hot', 'http://localhost:5173');
+            $this->get('/')->assertOk()
+                ->assertSee('href="http://localhost:5173/resources/css/docs-site.css"', false)
+                ->assertSee('data-highlight-src="http://localhost:5173/resources/js/highlight.js"', false)
+                ->assertSeeInOrder(['src="'.asset('js/shimmerforsite.js').'?v=', 'src="'.asset('js/docs.js').'?v='], false)
+                ->assertDontSee('href="'.asset('css/docs.css').'?v=', false);
+        } finally {
+            $this->app->usePublicPath($publicPath);
+        }
     }
 
     public function test_every_seeded_page_renders_successfully(): void

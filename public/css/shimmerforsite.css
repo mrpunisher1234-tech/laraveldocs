@@ -59,7 +59,7 @@
     opacity: 0;
 }
 
-.landing-slide:has(> .landing-frame.is-loading) > .landing-stage-poster-wrap {
+.landing-slide:has(> .landing-frame.is-loading) > .landing-stage-poster-wrap:has(> .landing-stage-poster[loading='lazy']) {
     opacity: 0;
 }
 

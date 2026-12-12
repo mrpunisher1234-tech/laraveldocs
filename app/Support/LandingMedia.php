@@ -21,6 +21,7 @@ final class LandingMedia
     ];
 
     public const POSTER_SIDES = ['top', 'right', 'bottom', 'left'];
+    public const STAGE_POSTER_SIZES = '(max-width: 640px) calc(100vw - 54px), 984px';
 
     public const DEFAULT_CAPTIONS = [
         'catalog' => 'عکس اول',
@@ -322,6 +323,22 @@ final class LandingMedia
         }
 
         return compact('ratios', 'stage', 'portrait', 'portraitImages');
+    }
+
+    public static function stagePosterSrcset(string $source): ?string
+    {
+        if (! preg_match('~\A(/images/docs/landing-poster-[a-f0-9-]{36})\.(?:jpe?g|png|webp)\z~', $source, $match)) {
+            return null;
+        }
+
+        $small = $match[1].'-640.webp';
+        if (! is_file(public_path(ltrim($small, '/')))) {
+            return null;
+        }
+
+        $width = @getimagesize(public_path(ltrim($source, '/')))[0] ?? 0;
+
+        return $width > 640 ? asset($small).' 640w, '.asset($source).' '.$width.'w' : null;
     }
 
     private static function localPreviewRatio(string $path): ?float

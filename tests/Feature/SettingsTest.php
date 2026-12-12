@@ -114,6 +114,40 @@ class SettingsTest extends TestCase
         ])->assertSessionHasErrors('promo_banner_url');
     }
 
+    public function test_admin_can_change_the_homepage_purchase_url_independently_of_the_docs_banner(): void
+    {
+        $this->seed(\Database\Seeders\DocsSeeder::class);
+        $settings = route('admin.settings.edit');
+        $update = route('admin.settings.update');
+        $home = route('home');
+        $purchaseUrl = 'https://www.rtl-theme.com/app-builder/';
+        $bannerUrl = 'https://example.com/docs-banner';
+        $homepageLink = 'class="landing-primary" href="'.$purchaseUrl.'" target="_blank" rel="noopener noreferrer"';
+
+        $this->actingAs($this->makeUser())->get($settings)->assertOk()
+            ->assertSeeInOrder(['بنر بالای مستندات', 'name="landing_purchase_url"', 'name="promo_banner_url"'], false);
+
+        $this->put($update, [
+            'landing_purchase_url' => $purchaseUrl,
+            'promo_banner_url' => $bannerUrl,
+        ])->assertRedirect($settings)->assertSessionHasNoErrors();
+        $this->get($settings)->assertOk()->assertSee('value="'.$purchaseUrl.'"', false);
+        $this->get($home)->assertOk()->assertSee($homepageLink, false);
+        $fragment = $this->get($home, ['X-Docs-Partial' => '1'])->assertOk()->json('html');
+        $this->assertStringContainsString($homepageLink, $fragment);
+        $this->get(route('docs.page', ['group' => 'start', 'page' => 'welcome']))->assertOk()
+            ->assertSee('href="'.$bannerUrl.'"', false)->assertDontSee($purchaseUrl, false);
+
+        $this->put($update, ['landing_purchase_url' => 'javascript:alert(1)'])->assertSessionHasErrors('landing_purchase_url');
+        $this->assertSame($purchaseUrl, Setting::get('landing_purchase_url'));
+
+        $this->put($update, [
+            'landing_purchase_url' => '',
+            'promo_banner_url' => $bannerUrl,
+        ])->assertRedirect($settings)->assertSessionHasNoErrors();
+        $this->get($home)->assertOk()->assertSee('class="landing-primary" href="'.$bannerUrl.'"', false);
+    }
+
     public function test_promo_banner_is_a_link_only_when_its_url_is_set(): void
     {
         $this->seed(\Database\Seeders\DocsSeeder::class);

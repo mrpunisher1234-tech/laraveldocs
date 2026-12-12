@@ -11,12 +11,17 @@ use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\ChangelogController;
 use App\Http\Controllers\BlogController;
 use App\Http\Controllers\DocsController;
+use App\Http\Controllers\DownloadRedirectController;
 use App\Http\Controllers\IssueReportController;
 use App\Http\Controllers\LandingController;
 use App\Support\LandingMedia;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', LandingController::class)->name('home');
+
+Route::get('/download/{platform}', DownloadRedirectController::class)
+    ->whereIn('platform', ['windows', 'windows-portable', 'macos', 'macos-intel', 'linux'])
+    ->name('downloads.redirect');
 
 Route::get('/login', fn () => redirect()->route('admin.login'))->name('login');
 

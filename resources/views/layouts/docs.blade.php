@@ -1,12 +1,48 @@
-@php($isLanding = request()->routeIs('home'))
+@use('Illuminate\Support\Facades\Vite')
+
+@php
+    $isLanding = request()->routeIs('home');
+    $docsStylesEntry = 'resources/css/docs-site.css';
+    $docsScriptsEntry = 'resources/js/docs-site.js';
+    $highlightEntry = 'resources/js/highlight.js';
+    $viteHot = Vite::isRunningHot();
+    $manifestPath = public_path('build/manifest.json');
+    $viteManifest = ! $viteHot && is_file($manifestPath) && is_readable($manifestPath)
+        ? json_decode(file_get_contents($manifestPath), true)
+        : [];
+    $hasBuiltAsset = static function (string $entry) use ($viteManifest): bool {
+        $file = $viteManifest[$entry]['file'] ?? null;
+        $path = is_string($file) ? public_path('build/'.$file) : null;
+
+        return $path !== null && is_file($path) && is_readable($path);
+    };
+    $hasBuiltDocsStyles = $hasBuiltAsset($docsStylesEntry);
+    $hasBuiltDocsScripts = $hasBuiltAsset($docsScriptsEntry);
+    $highlightSrc = $viteHot || is_string($viteManifest[$highlightEntry]['file'] ?? null) ? Vite::asset($highlightEntry) : null;
+    $fontWeights = $viteHot ? [] : ($isLanding ? ['Regular'] : ['Regular', 'Medium', 'SemiBold', 'Bold']);
+@endphp
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-@foreach ($isLanding ? ['Regular', 'Medium', 'Bold'] : ['Regular', 'Medium', 'SemiBold', 'Bold'] as $weight)
-<link rel="preload" href="{{ asset('fonts/vazirmatn/Vazirmatn-'.$weight.'.woff2') }}" as="font" type="font/woff2" crossorigin>
+@if ($isLanding && isset($landingPreloadPoster))
+<link rel="preload" as="image" fetchpriority="high" @if ($landingPreloadPoster['poster_srcset']) imagesrcset="{{ $landingPreloadPoster['poster_srcset'] }}" imagesizes="{{ \App\Support\LandingMedia::STAGE_POSTER_SIZES }}" @else href="{{ asset($landingPreloadPoster['poster']) }}" @endif>
+@endif
+@foreach ($fontWeights as $weight)
+@php($font = 'fonts/vazirmatn/Vazirmatn-'.$weight.'.woff2')
+<link rel="preload" href="{{ $hasBuiltDocsStyles && is_string($viteManifest['public/'.$font]['file'] ?? null) ? Vite::asset('public/'.$font) : asset($font) }}" as="font" type="font/woff2" crossorigin>
 @endforeach
+@if ($isLanding && $hasBuiltDocsStyles && ! empty($inlineLandingStyles))
+<style data-docs-site @if ($nonce = Vite::cspNonce()) nonce="{{ $nonce }}" @endif>{!! Vite::content($docsStylesEntry) !!}</style>
+@elseif ($viteHot || $hasBuiltDocsStyles)
+@vite($docsStylesEntry)
+@else
+@foreach (['docs', 'landing', 'shimmerforsite'] as $stylesheet)
+@php($path = 'css/'.$stylesheet.'.css')
+<link rel="stylesheet" href="{{ asset($path) }}?v={{ filemtime(public_path($path)) }}">
+@endforeach
+@endif
 <title>{{ $seo['title'] }}</title>
 <meta name="description" content="{{ $seo['description'] }}">
 <link rel="canonical" href="{{ $seo['canonical'] }}">
@@ -28,10 +64,9 @@
 <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
 <link rel="icon" href="{{ asset('favicon.ico') }}" type="image/x-icon">
 <link rel="apple-touch-icon" href="{{ asset('app-icon.png') }}">
-<link rel="stylesheet" href="{{ asset('css/docs.css') }}?v={{ filemtime(public_path('css/docs.css')) }}">
-<link rel="stylesheet" href="{{ asset('css/landing.css') }}?v={{ filemtime(public_path('css/landing.css')) }}">
-<link rel="stylesheet" href="{{ asset('css/shimmerforsite.css') }}?v={{ filemtime(public_path('css/shimmerforsite.css')) }}">
+@unless ($hasBuiltDocsScripts)
 <script src="{{ asset('js/shimmerforsite.js') }}?v={{ filemtime(public_path('js/shimmerforsite.js')) }}" defer></script>
+@endunless
 @stack('styles')
 @if (! empty($gaActive))
 <script>
@@ -59,13 +94,12 @@
 </script>
 <script async src="https://www.googletagmanager.com/gtag/js?id={{ urlencode($gaMeasurementId) }}"></script>
 @endif
-@vite(['resources/js/highlight.js'])
 </head>
 <body id="top" @class([
     'landing-route' => $isLanding,
     'changelog-route' => request()->routeIs('changelog.*'),
     'blog-route' => request()->routeIs('blog.*'),
-])>
+]) @if ($highlightSrc) data-highlight-src="{{ $highlightSrc }}" @endif>
 <header class="site-header">
     <div class="header-inner">
         <div class="header-start">
@@ -94,7 +128,7 @@
 
         <div class="header-search">
             <div class="header-search-wrap">
-                <button type="button" class="header-search-button" id="headerSearchButton" aria-label="باز کردن جستجوی مستندات و وبلاگ" aria-haspopup="dialog">
+                <button type="button" class="header-search-button" id="headerSearchButton" aria-haspopup="dialog">
                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="header-search-icon" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
                     <span class="header-search-text">جستجو در مستندات و وبلاگ...</span>
                     <kbd class="header-search-kbd" dir="ltr">Ctrl K</kbd>
@@ -329,7 +363,11 @@
     </div>
 </div>
 
+@if ($hasBuiltDocsScripts)
+<script type="module" src="{{ Vite::asset($docsScriptsEntry) }}" fetchpriority="low" @if ($nonce = Vite::cspNonce()) nonce="{{ $nonce }}" @endif></script>
+@else
 <script src="{{ asset('js/docs.js') }}?v={{ filemtime(public_path('js/docs.js')) }}" defer></script>
+@endif
 @stack('scripts')
 @if (! empty($cookieBannerEnabled))
 <div class="cookie-banner" id="cookieBanner" role="region" aria-label="رضایت استفاده از کوکی‌ها" hidden>

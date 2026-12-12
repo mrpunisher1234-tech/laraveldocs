@@ -325,7 +325,7 @@ a:hover {
     border: 1px solid var(--border);
     border-radius: 6px;
     background: var(--bg);
-    color: var(--muted-fg);
+    color: #52525b;
     font-family: var(--font-sans);
     font-size: 13px;
     text-align: start;
@@ -367,7 +367,7 @@ a:hover {
     font-size: 11px;
     font-weight: 500;
     line-height: 1.3;
-    color: var(--muted-fg);
+    color: #52525b;
     direction: ltr;
 }
 

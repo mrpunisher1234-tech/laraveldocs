@@ -17,7 +17,7 @@
         var probe = new Image();
         probe.onload = probe.onerror = function() {
             posterCache.set(posterUrl, probe.naturalWidth ? 'done' : 'error');
-            root.querySelectorAll('video[poster], video[data-stage-poster]').forEach(sync);
+            root.querySelectorAll('video[poster]').forEach(sync);
         };
         probe.src = posterUrl;
         if (probe.complete) {
@@ -43,10 +43,8 @@
             var landing = frame.classList.contains('landing-frame');
             var stagePoster = media.hasAttribute('data-stage-poster') && media.closest('.landing-media-stage');
             var stagePosterImg = stagePoster ? frame.closest('.landing-slide')?.querySelector('.landing-stage-poster') : null;
-            var posterUrl = stagePoster
-                ? (stagePosterImg ? (stagePosterImg.currentSrc || stagePosterImg.getAttribute('src')) : '')
-                : (landing && media.getAttribute('poster'));
-            var posterLoading = isPosterPending(posterUrl);
+            var posterUrl = !stagePoster && landing && media.getAttribute('poster');
+            var posterLoading = stagePosterImg ? !stagePosterImg.complete : isPosterPending(posterUrl);
             var hasPoster = posterUrl && posterCache.get(posterUrl) !== 'error';
             var needsFrame = landing && !hasPoster && media.preload !== 'metadata';
             var ready = needsFrame ? HTMLMediaElement.HAVE_CURRENT_DATA : HTMLMediaElement.HAVE_METADATA;
@@ -66,7 +64,15 @@
         frame.classList.toggle('is-loading', pending);
     }
 
+    function stageVideoForPoster(poster) {
+        return poster.closest('.landing-slide')?.querySelector('video[data-stage-poster]');
+    }
+
     function register(media) {
+        if (media.classList.contains('landing-stage-poster')) {
+            sync(stageVideoForPoster(media));
+            return;
+        }
         if (frames.get(media)?.contains(media) || media.closest('[data-no-shimmer], [aria-hidden="true"]')) return;
 
         var frame = media.closest('[data-media-frame]');
@@ -101,6 +107,10 @@
 
     ['load', 'loadedmetadata', 'loadeddata', 'canplay', 'loadstart', 'emptied', 'play', 'error'].forEach(function(name) {
         root.addEventListener(name, function(event) {
+            if (event.target instanceof HTMLImageElement && event.target.classList.contains('landing-stage-poster')) {
+                sync(stageVideoForPoster(event.target));
+                return;
+            }
             var media = mediaFor(event.target);
             if (!media) return;
             if (name === 'error') {

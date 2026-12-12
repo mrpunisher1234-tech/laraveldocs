@@ -37,9 +37,11 @@
                         @include('landing.slide', ['isPortrait' => false, 'isCurrent' => $hasActiveStage && $loop->first])
                     @endforeach
                 </div>
-                <div class="landing-media-caption">
+                <div class="landing-media-caption" data-gallery-link-label="باز کردن پیوند اسلاید">
                     <p data-gallery-caption aria-live="polite" aria-atomic="true" dir="auto">{{ $firstSlide['caption'] ?? '' }}</p>
-                    <a data-gallery-link target="_blank" rel="noopener noreferrer" @if ($firstSlide['link'] ?? null) href="{{ $firstSlide['link'] }}" @else hidden @endif>باز کردن پیوند اسلاید</a>
+                    @if (filled($firstSlide['link'] ?? null))
+                        <a data-gallery-link href="{{ $firstSlide['link'] }}" target="_blank" rel="noopener noreferrer">باز کردن پیوند اسلاید</a>
+                    @endif
                 </div>
             </div>
             <button type="button" class="landing-media-arrow" data-gallery-step="1" aria-label="رسانهٔ بعدی" hidden>
@@ -55,12 +57,12 @@
                     <h2 class="landing-section-title" id="landing-desktop-demo-title">برنامه دسکتاپ ساخت اپلیکیشن</h2>
                     <div class="landing-desktop-stage">
                         <video
-                            src="{{ asset('videos/desktop-demo-1080p.mp4') }}"
+                            data-video-src="{{ asset('videos/desktop-demo-1080p.mp4') }}"
                             autoplay
                             loop
                             muted
                             playsinline
-                            preload="metadata"
+                            preload="none"
                             aria-label="دموی برنامه دسکتاپی وردپرس به فلاتر"
                         ></video>
                     </div>
